@@ -59,6 +59,8 @@ fn design_package_keys_exist_in_both_languages() {
                 "palette-review",
                 "palette-brief",
                 "menu-new-from-brief",
+                "verify-",
+                "palette-verify",
             ]
             .iter()
             .any(|p| key.starts_with(p))

@@ -64,6 +64,13 @@ impl DuCADApp {
     /// penanda tutorial (dipakai juga untuk menyisihkan dokumen kerja saat
     /// tutorial dimulai).
     pub(crate) fn write_native_file(&mut self, path: &std::path::Path) -> anyhow::Result<()> {
+        let json = self.native_json()?;
+        ducad_io::native::write_atomic_with_backup(path, json.as_bytes())
+    }
+
+    /// Isi berkas `.ducad` dokumen ini, persis yang ditulis "Simpan" (juga
+    /// dipakai panel Verify untuk memverifikasi model terbuka).
+    pub(crate) fn native_json(&mut self) -> anyhow::Result<String> {
         // `design` yang ditulis harus mencerminkan oplog live (perubahan di
         // luar command seperti `note_rigid_move` menandai `oplog_fp_dirty`).
         self.sync_agent_meta();
@@ -77,8 +84,7 @@ impl DuCADApp {
         let ordered = self.plane_ordered_sketches();
         // Datum (bidang + sketsanya, sumbu, titik) ikut tersimpan (Paritas 1.5).
         let datums = self.native_datums();
-        ducad_io::native::save_full(
-            path,
+        ducad_io::native::serialize_full_to_json(
             &ordered,
             &body_exports,
             self.design.as_ref(),

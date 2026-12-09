@@ -23,6 +23,10 @@ pub enum OpenPurpose {
     DesignTableCsv,
     ExternalPart,
     Font,
+    /// Panel Verify: part, spec, dan baseline.
+    VerifyPart,
+    VerifySpec,
+    VerifyBaseline,
 }
 
 /// Event dari jembatan Apple Pencil (`apple_ios.rs`).
@@ -310,6 +314,15 @@ impl DuCADApp {
             OpenPurpose::DesignTableCsv => self.import_design_table_csv_path(path),
             OpenPurpose::ExternalPart => self.add_external_part_path(path),
             OpenPurpose::Font => self.load_custom_font_path(path),
+            OpenPurpose::VerifyPart => {
+                self.set_verify_path(crate::verify_ui::VerifyFile::Part, path)
+            }
+            OpenPurpose::VerifySpec => {
+                self.set_verify_path(crate::verify_ui::VerifyFile::Spec, path)
+            }
+            OpenPurpose::VerifyBaseline => {
+                self.set_verify_path(crate::verify_ui::VerifyFile::Baseline, path)
+            }
         }
     }
 

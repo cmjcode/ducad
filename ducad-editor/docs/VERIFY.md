@@ -252,6 +252,42 @@ the job if any part does not pass. Inputs: `specs`, `version`,
 
 Any other CI: run `ducad-cli verify` and use the exit code.
 
+## From the editor
+
+Command palette → **Verify part (release gate)** opens the Verify panel. It
+runs the same engine as `ducad-cli verify` and saves byte-identical report
+files.
+
+1. **Part**: the open model, or a `.step`/`.stp`/`.ducad`/`.ops.json` file.
+   The open model is verified as the `.ducad` that *Save* would write. If it
+   is unsaved or differs from the file on disk, the panel says so: the
+   SHA-256 in the report is then of the model in memory.
+2. **Spec**: a `*.verify.json`. The panel shows how many requirements, checks
+   and rule packs it holds, or why it is invalid. *Draft from model checks*
+   writes a spec from the model's design checks and its brief requirements;
+   review it against the real requirements before relying on it.
+3. **Baseline** (optional, under "Regression"): an earlier revision.
+4. **Verify** runs in the background. *Cancel* discards the result; a large
+   STEP import keeps running until it finishes.
+
+The result reads top-down:
+
+- a verdict banner (icon, word and colour): PASS, FAIL or ERROR, with one
+  sentence saying how many checks failed and the part's SHA-256;
+- **Requirements**: each requirement met / not met / untraced, with its
+  failing checks underneath;
+- **Checks**: failures first, then not-measured, warnings, and passes
+  (folded). Each row shows the stable reason text, measured vs expected,
+  the reason code (copyable) and the citation. Rows from the open model
+  move the camera to the location when clicked;
+- **Regression**: metric, baseline, this revision, limit;
+- **Scope**: what the report does not cover, STEP import notes, and the
+  digest of every input.
+
+When the open model changes after a run, the banner dims and asks you to
+verify again. *Save report* writes the JSON and a `.md` beside it; *Copy
+summary* copies the Markdown for a pull request or chat.
+
 ## AI agents (MCP)
 
 The `ducad-mcp` server has a `verify` tool backed by the same engine. It

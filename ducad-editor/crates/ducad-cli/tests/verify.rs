@@ -483,3 +483,68 @@ fn timeout_exits_with_code_5() {
     ]);
     assert_eq!(o.status.code(), Some(5));
 }
+
+/// GUI memanggil `verify_bytes` + `report_files`; berkasnya harus identik
+/// byte dengan `ducad-cli verify --out` untuk masukan yang sama.
+#[test]
+fn engine_bytes_path_matches_cli_files() {
+    use ducad_engine::verify::{report_files, verify_bytes, NamedBytes, VerifyRequest};
+    let named = |p: &str| NamedBytes {
+        name: Path::new(p).file_name().unwrap().to_str().unwrap().to_string(),
+        bytes: std::fs::read(p).unwrap(),
+    };
+    for (part, baseline) in [
+        ("plate-1-ok.step", None),
+        ("plate-1-drop_hole.step", Some("plate-1-ok.step")),
+    ] {
+        let d = tmpdir(&format!("bytes-{part}"));
+        let mut args = vec![
+            "verify".to_string(),
+            fx(part),
+            "--spec".into(),
+            fx("plate-1.verify.json"),
+            "--out".into(),
+            s(&d).to_string(),
+        ];
+        if let Some(b) = baseline {
+            args.extend(["--baseline".to_string(), fx(b)]);
+        }
+        let argv: Vec<&str> = args.iter().map(String::as_str).collect();
+        cli(&argv);
+        let report = verify_bytes(&VerifyRequest {
+            part: named(&fx(part)),
+            spec: named(&fx("plate-1.verify.json")),
+            baseline: baseline.map(|b| named(&fx(b))),
+        })
+        .unwrap();
+        let (json, md) = report_files(&report).unwrap();
+        assert_eq!(
+            json,
+            std::fs::read_to_string(d.join("verify-report.json")).unwrap(),
+            "{part}"
+        );
+        assert_eq!(
+            md,
+            std::fs::read_to_string(d.join("verify-report.md")).unwrap(),
+            "{part}"
+        );
+    }
+    // Part rusak: laporan `error`, bukan Err.
+    let r = verify_bytes(&VerifyRequest {
+        part: NamedBytes {
+            name: "broken.step".into(),
+            bytes: b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n".to_vec(),
+        },
+        spec: named(&fx("plate-1.verify.json")),
+        baseline: None,
+    })
+    .unwrap();
+    assert_eq!(r.verdict, ducad_engine::verify::Verdict::Error);
+    // Spec rusak: Err.
+    assert!(verify_bytes(&VerifyRequest {
+        part: named(&fx("plate-1-ok.step")),
+        spec: NamedBytes { name: "x.verify.json".into(), bytes: b"{}".to_vec() },
+        baseline: None,
+    })
+    .is_err());
+}

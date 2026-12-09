@@ -1179,6 +1179,85 @@ pub fn load_part(file_name: &str, bytes: &[u8]) -> LoadedPart {
     (Session::from_json_strict(&text), "ducad", None)
 }
 
+/// Jalankan gerbang pada part yang sudah dimuat. Part atau baseline yang
+/// gagal dimuat menjadi laporan `error` (tidak pernah `Err`); `Err` hanya
+/// untuk spec yang tidak bisa dijalankan. CLI dan GUI memakai fungsi ini
+/// supaya laporannya identik byte untuk masukan yang sama.
+pub fn verify_loaded(
+    spec: &VerifySpec,
+    part: LoadedPart,
+    baseline: Option<OpResult<Session>>,
+    inputs: Vec<InputDigest>,
+) -> OpResult<VerifyReport> {
+    let (loaded, format, import) = part;
+    let mut session = match loaded {
+        Ok(s) => s,
+        Err(e) => return Ok(VerifyReport::load_failed(inputs, &e)),
+    };
+    let baseline = match baseline {
+        None => None,
+        Some(Ok(s)) => Some(s),
+        Some(Err(mut e)) => {
+            e.message = format!("baseline: {}", e.message);
+            return Ok(VerifyReport::load_failed(inputs, &e));
+        }
+    };
+    run_verify(
+        spec,
+        VerifyInput {
+            part: &mut session,
+            format,
+            import,
+            baseline: baseline.as_ref(),
+            inputs,
+        },
+    )
+}
+
+/// Satu berkas masukan berupa nama (tanpa folder) dan isinya.
+#[derive(Debug, Clone)]
+pub struct NamedBytes {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
+
+/// Permintaan verifikasi dari isi berkas (GUI, layanan): tanpa akses disk.
+#[derive(Debug, Clone)]
+pub struct VerifyRequest {
+    pub part: NamedBytes,
+    pub spec: NamedBytes,
+    pub baseline: Option<NamedBytes>,
+}
+
+/// Verifikasi dari isi berkas, urutan sidik sama dengan `ducad-cli verify`
+/// (part, spec, baseline). `Err` = spec tidak sah.
+pub fn verify_bytes(req: &VerifyRequest) -> OpResult<VerifyReport> {
+    let spec = VerifySpec::parse(&String::from_utf8_lossy(&req.spec.bytes))?;
+    let mut inputs = vec![
+        input_digest("part", req.part.name.clone(), &req.part.bytes),
+        input_digest("spec", req.spec.name.clone(), &req.spec.bytes),
+    ];
+    if let Some(b) = &req.baseline {
+        inputs.push(input_digest("baseline", b.name.clone(), &b.bytes));
+    }
+    let part = load_part(&req.part.name, &req.part.bytes);
+    let baseline = req
+        .baseline
+        .as_ref()
+        .map(|b| load_part(&b.name, &b.bytes).0);
+    verify_loaded(&spec, part, baseline, inputs)
+}
+
+/// Isi `verify-report.json` dan `verify-report.md` persis seperti yang
+/// ditulis `ducad-cli verify --out` (JSON rapi + baris baru di akhir).
+pub fn report_files(report: &VerifyReport) -> OpResult<(String, String)> {
+    let value =
+        serde_json::to_value(report).map_err(|e| OpError::invalid(e.to_string()))?;
+    let json =
+        serde_json::to_string_pretty(&value).map_err(|e| OpError::invalid(e.to_string()))?;
+    Ok((json + "\n", report_markdown(&value)))
+}
+
 /// SHA-256 heksadesimal (huruf kecil) dari isi berkas.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest as _;

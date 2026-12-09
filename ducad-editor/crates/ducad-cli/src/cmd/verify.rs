@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use ducad_engine::verify::{
-    run_verify, InputDigest, StepImportInfo, VerifyInput, VerifyReport, VerifySpec,
+    verify_loaded, InputDigest, StepImportInfo, VerifyReport, VerifySpec,
 };
 use ducad_engine::{OpError, Session};
 use serde_json::Value;
@@ -184,42 +184,22 @@ pub fn exec(a: Args) -> CliResult {
             .map_err(|e| CliError::usage(format!("failed to create {}: {e}", out.display())))?;
     }
 
-    let (loaded, format, import) = load_part(part)?;
-    let mut session = match loaded {
-        Ok(s) => s,
-        Err(e) => {
-            let report = VerifyReport::load_failed(inputs, &e);
-            emit(&a, &report)?;
-            eprintln!("ducad-cli: {}", e.message);
-            return Ok(Exit::OpFailed);
-        }
-    };
+    let loaded = load_part(part)?;
+    // Galat muat part/baseline menjadi laporan `error` (exit 1).
     let baseline = match &a.baseline {
         None => None,
-        Some(b) => match load_part(b)?.0 {
-            Ok(s) => Some(s),
-            Err(e) => {
-                let mut err = e;
-                err.message = format!("baseline: {}", err.message);
-                let report = VerifyReport::load_failed(inputs, &err);
-                emit(&a, &report)?;
-                eprintln!("ducad-cli: {}", err.message);
-                return Ok(Exit::OpFailed);
-            }
-        },
+        Some(b) => Some(load_part(b)?.0),
     };
-    let report = run_verify(
-        &spec,
-        VerifyInput {
-            part: &mut session,
-            format,
-            import,
-            baseline: baseline.as_ref(),
-            inputs,
-        },
-    )
-    .map_err(|e| CliError::usage(e.message))?;
+    let report = verify_loaded(&spec, loaded, baseline, inputs)
+        .map_err(|e| CliError::usage(e.message))?;
     emit(&a, &report)?;
+    if let Some(e) = &report.error {
+        eprintln!(
+            "ducad-cli: {}",
+            e.get("message").and_then(Value::as_str).unwrap_or("")
+        );
+        return Ok(Exit::OpFailed);
+    }
     if a.package && !report.is_blocking() {
         if let Some(out) = &a.out {
             package(part, out)?;

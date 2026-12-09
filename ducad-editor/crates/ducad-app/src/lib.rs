@@ -37,6 +37,7 @@ pub mod freehand;
 pub mod history_db;
 pub mod import_worker;
 pub mod industry_ui;
+pub mod verify_ui;
 pub mod ink;
 pub mod input;
 pub mod inspect_tools;

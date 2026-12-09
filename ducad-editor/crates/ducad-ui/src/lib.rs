@@ -20,6 +20,7 @@ pub mod canvas_hud;
 pub mod chat_panel;
 pub mod brief_studio;
 pub mod checks_panel;
+pub mod verify_panel;
 pub mod review_panel;
 pub mod mass_properties_panel;
 pub mod industry_panel;
@@ -73,6 +74,11 @@ pub use chat_panel::{
     CliMeta,
 };
 pub use checks_panel::{checks_summary, CheckRowStatus, CheckRowUi, ChecksPanel, ChecksPanelEvent};
+pub use verify_panel::{
+    short_sha, RequirementStatusUi, VerdictUi, VerifyCounts, VerifyData, VerifyEvent,
+    VerifyInputUi, VerifyPanel, VerifyPartSource, VerifyRegressionUi, VerifyRequirementUi,
+    VerifyResultUi, VerifyRowStatus, VerifyRowUi, VerifyTab,
+};
 pub use brief_studio::{
     BriefLogUi, BriefMark, BriefPhase, BriefStage, BriefStepState, BriefStepUi, BriefStudio,
     BriefStudioData, BriefStudioEvent, BriefStudioState, SceneView, BRIEF_PROCESSES,

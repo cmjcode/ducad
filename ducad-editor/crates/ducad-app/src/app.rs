@@ -218,6 +218,8 @@ pub struct DuCADApp {
     pub industry: crate::industry_ui::IndustryState,
     /// Panel Review & Rilis (W0–W5): brief, redline, persetujuan paket.
     pub review: crate::review_ui::ReviewState,
+    /// Panel Verify: gerbang rilis `ducad.verify/1`.
+    pub verify: crate::verify_ui::VerifyState,
     /// Layar "Proyek baru dari brief".
     pub brief: crate::brief_studio_ui::BriefStudioApp,
     /// Asisten AI lokal (P11.4).
@@ -704,6 +706,7 @@ impl DuCADApp {
             sim: crate::sim_ui::SimState::default(),
             industry: crate::industry_ui::IndustryState::default(),
             review: crate::review_ui::ReviewState::default(),
+            verify: crate::verify_ui::VerifyState::default(),
             brief: crate::brief_studio_ui::BriefStudioApp::default(),
             ai: crate::assist_ui::AiState::default(),
             chat: crate::chat_ui::ChatState::default(),
@@ -1080,6 +1083,7 @@ impl DuCADApp {
             sim: crate::sim_ui::SimState::default(),
             industry: crate::industry_ui::IndustryState::default(),
             review: crate::review_ui::ReviewState::default(),
+            verify: crate::verify_ui::VerifyState::default(),
             brief: crate::brief_studio_ui::BriefStudioApp::default(),
             ai: crate::assist_ui::AiState::default(),
             chat: crate::chat_ui::ChatState::default(),
@@ -2199,6 +2203,7 @@ impl eframe::App for DuCADApp {
         self.refresh_sim();
         self.refresh_industry();
         self.refresh_checks(&ctx);
+        self.refresh_verify(&ctx);
         let check_rows = self.check_rows();
         let checks_summary = (!check_rows.is_empty()).then(|| ducad_ui::checks_summary(&check_rows));
 
@@ -2477,6 +2482,23 @@ impl eframe::App for DuCADApp {
                 self.review.panel = panel;
                 if let Some(ev) = panel_event {
                     self.handle_review_event(ev);
+                }
+            }
+
+            if self.verify.panel_open {
+                // Kiri atas area kerja (sudut yang sama dengan panel Review).
+                let top = header_band.max.y + 8.0;
+                let data = self.verify_panel_data();
+                let mut panel = std::mem::take(&mut self.verify.panel);
+                let panel_event = egui::Area::new(egui::Id::new("ducad-verify-panel-area"))
+                    .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
+                    .pivot(egui::Align2::LEFT_TOP)
+                    .order(egui::Order::Foreground)
+                    .show(&ctx, |ui| panel.show(ui, &data))
+                    .inner;
+                self.verify.panel = panel;
+                if let Some(ev) = panel_event {
+                    self.handle_verify_event(ev, &ctx);
                 }
             }
 

@@ -44,6 +44,11 @@ impl DuCADApp {
                 PaletteAction::ToggleReviewPanel,
             ),
             (
+                ducad_i18n::t!("palette-verify"),
+                String::new(),
+                PaletteAction::ToggleVerifyPanel,
+            ),
+            (
                 ducad_i18n::t!("palette-brief"),
                 String::new(),
                 PaletteAction::OpenBriefStudio,
@@ -585,6 +590,7 @@ impl DuCADApp {
                 // Kedua panel menempati sudut yang sama.
                 if self.sim.panel_open {
                     self.industry.panel_open = false;
+                    self.verify.panel_open = false;
                 }
             }
             PaletteAction::ToggleIndustryPanel => {
@@ -592,17 +598,20 @@ impl DuCADApp {
                 if self.industry.panel_open {
                     self.sim.panel_open = false;
                     self.review.panel_open = false;
+                    self.verify.panel_open = false;
                 }
             }
             PaletteAction::OpenBriefStudio => self.open_brief_studio(),
             PaletteAction::ToggleReviewPanel => {
                 self.review.panel_open = !self.review.panel_open;
-                // Ketiga panel menempati sudut yang sama.
+                // Panel-panel ini menempati sudut yang sama.
                 if self.review.panel_open {
                     self.sim.panel_open = false;
                     self.industry.panel_open = false;
+                    self.verify.panel_open = false;
                 }
             }
+            PaletteAction::ToggleVerifyPanel => self.toggle_verify_panel(),
             PaletteAction::SetAppMode(mode) => self.set_app_mode(mode),
             PaletteAction::ConvertToClosedObjects => {
                 self.convert_to_closed_objects();

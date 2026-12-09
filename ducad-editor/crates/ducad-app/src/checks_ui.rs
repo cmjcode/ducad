@@ -32,7 +32,7 @@ pub struct ChecksState {
 impl DuCADApp {
     /// Tanda tangan murah keadaan model: body (id, nama, visibilitas,
     /// alamat `Arc` mesh — berganti setiap geometri diganti) + design.
-    fn checks_signature(&self) -> u64 {
+    pub(crate) fn checks_signature(&self) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         for (id, b) in self.model.doc.bodies.iter() {
             format!("{id:?}").hash(&mut h);
@@ -55,7 +55,7 @@ impl DuCADApp {
         h.finish()
     }
 
-    fn design_doc(&self) -> Option<DesignDoc> {
+    pub(crate) fn design_doc(&self) -> Option<DesignDoc> {
         serde_json::from_value(self.design.clone()?).ok()
     }
 

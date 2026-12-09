@@ -261,6 +261,8 @@ pub enum PaletteAction {
     ToggleIndustryPanel,
     /// Buka/tutup panel Review & Rilis (brief, redline, persetujuan).
     ToggleReviewPanel,
+    /// Buka/tutup panel Verify (gerbang rilis `ducad.verify/1`).
+    ToggleVerifyPanel,
     /// Buka layar "Proyek baru dari brief".
     OpenBriefStudio,
     SetTool(ToolKind),
@@ -625,6 +627,7 @@ impl PaletteAction {
             | PaletteAction::ToggleSimPanel
             | PaletteAction::ToggleIndustryPanel
             | PaletteAction::ToggleReviewPanel
+            | PaletteAction::ToggleVerifyPanel
             | PaletteAction::ToggleZebraView => PaletteGroup::Analysis,
             PaletteAction::SetTool(
                 ToolKind::Extrude
