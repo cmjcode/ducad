@@ -1,0 +1,62 @@
+{
+  "schema": "ducad.verify/1",
+  "units": "mm",
+  "process": "cnc",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "center bore 30 mm through"
+    },
+    {
+      "id": "R2",
+      "text": "4 x 6.6 mm holes on PCD 60 mm, evenly spaced"
+    },
+    {
+      "id": "R3",
+      "text": "disk 80 mm x 10 mm"
+    }
+  ],
+  "checks": [
+    {
+      "id": "bore",
+      "requirement": "R1",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 30,
+      "at": [
+        0,
+        0,
+        5.0
+      ],
+      "axis": "z",
+      "through": true
+    },
+    {
+      "id": "bolt-circle",
+      "requirement": "R2",
+      "check": "hole_pattern",
+      "body": "*",
+      "diameter": 6.6,
+      "count": 4,
+      "pcd": 60,
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "through": true
+    },
+    {
+      "id": "size",
+      "requirement": "R3",
+      "check": "bbox_size",
+      "body": "*",
+      "expect": [
+        80,
+        80,
+        10
+      ],
+      "tol": 0.05
+    }
+  ]
+}

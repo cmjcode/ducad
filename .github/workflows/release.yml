@@ -151,6 +151,12 @@ jobs:
           ./target/release/ducad-cli${{ matrix.exe }} build crates/ducad-engine/tests/fixtures/plate.ops.json \
             --out "$RUNNER_TEMP/smoke" --date 2026-01-01
           test -s "$RUNNER_TEMP/smoke/plate.step"
+          # Gerbang verifikasi: STEP asing (CadQuery) lulus terhadap spec-nya.
+          ./target/release/ducad-cli${{ matrix.exe }} verify \
+            crates/ducad-cli/tests/verify-corpus/fixtures/plate-1-ok.step \
+            --spec crates/ducad-cli/tests/verify-corpus/fixtures/plate-1.verify.json \
+            --out "$RUNNER_TEMP/smoke-verify"
+          test -s "$RUNNER_TEMP/smoke-verify/verify-report.json"
 
       # Isi paket = isi folder instalasi yang ditimpa updater: `ducad<exe>`
       # wajib ada (updater menolak paket tanpa executable yang berjalan).

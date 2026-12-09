@@ -3,12 +3,14 @@
 //! stdout hanya berisi hasil (JSON untuk laporan / `--json`); semua log ke
 //! stderr. Kode keluar: 0 sukses · 1 operasi/replay gagal (laporan tetap
 //! ditulis) · 2 salah pakai argumen atau I/O · 3 ada check yang gagal (P7) ·
-//! 4 `build --release` pada paket yang belum disetujui (W5).
+//! 4 `build --release` pada paket yang belum disetujui (W5) · 5 `verify --timeout`
+//! terlampaui.
 
 // Prinsip "jangan pernah crash" (ADR 0009): tidak ada unwrap/expect/panic di
 // kode produksi; modul tes dikecualikan.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::todo, clippy::unimplemented)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+mod attest;
 mod cmd;
 
 use std::process::ExitCode;
@@ -39,6 +41,15 @@ pub fn set_lang(lang: CliLang) {
 
 pub fn is_id() -> bool {
     CLI_LANG.load(Ordering::Relaxed) == CliLang::Id as u8
+}
+
+/// Seperti [`tr`] untuk teks yang sudah diformat.
+pub fn tr2(en: String, id: String) -> String {
+    if is_id() {
+        id
+    } else {
+        en
+    }
 }
 
 pub fn tr<'a>(en: &'a str, id: &'a str) -> &'a str {
@@ -80,6 +91,8 @@ pub enum Exit {
     ChecksFailed = 3,
     /// `build --release` pada paket yang belum disetujui / ceklis belum bersih.
     NotReleased = 4,
+    /// `verify --timeout` terlampaui.
+    Timeout = 5,
 }
 
 /// Error CLI beserta kode keluarnya.
@@ -171,8 +184,13 @@ enum Command {
     Golden(cmd::golden::Args),
     /// Migrate `.ducad` files to v4 format (oplog-derived bodies without embedded STEP).
     MigrateFile(cmd::migrate::Args),
-    /// Print the OpFile JSON Schema.
-    Schema,
+    /// Verify a part (.ducad, .ops.json, .step) against a verify spec; signed, versioned report
+    /// (exit 3 on fail, 1 when the part cannot be loaded, 5 on timeout).
+    Verify(cmd::verify::Args),
+    /// Create an Ed25519 key pair for signing verify reports (`<prefix>.key`, `<prefix>.pub`).
+    Keygen(cmd::verify::KeygenArgs),
+    /// Print the OpFile JSON Schema (or the verify spec / report schema).
+    Schema(cmd::verify::SchemaArgs),
 }
 
 fn main() -> ExitCode {
@@ -204,7 +222,9 @@ fn main() -> ExitCode {
         Command::Chat(a) => cmd::chat::exec(a),
         Command::Golden(a) => cmd::golden::exec(a),
         Command::MigrateFile(a) => cmd::migrate::exec(a),
-        Command::Schema => cmd::print_json(&ducad_engine::ops::op_schema()).map(|_| Exit::Ok),
+        Command::Verify(a) => cmd::verify::exec(a),
+        Command::Keygen(a) => cmd::verify::keygen(a),
+        Command::Schema(a) => cmd::verify::schema(a),
     };
     match result {
         Ok(code) => ExitCode::from(code as u8),

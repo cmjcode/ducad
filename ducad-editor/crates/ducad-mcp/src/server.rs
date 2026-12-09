@@ -19,7 +19,7 @@ const INVALID_PARAMS: i64 = -32602;
 /// Tambahan `instructions` khusus mode `--attach`.
 pub const ATTACH_INSTRUCTIONS: &str = " LIVE MODE: you are connected to the DUCAD app that is open right now; every change is visible to the user immediately and each `run_ops`/`set_params`/`replace_op`/`remove_op` is one undo step. `new_part`/`open_part`/`close_part`, `undo`/`redo`, `export`, `diff`, and `list_parts` are not available (ask the user to do it in the app). `propose_ops` shows the user a colored preview and only returns after the user presses Accept/Reject; `accept_proposal` and `approve_package` are not available to agents. When the user says \"this\"/\"the selected one\", call `get_selection`; `document_info` gives the document state; after creating geometry, call `set_view` so the result is visible; `screenshot` shows what the user sees.";
 
-pub const INSTRUCTIONS: &str = "DUCAD is a parametric B-rep CAD. Units: mm, angles in degrees. Workflow: (1) call `get_schema` with no arguments once: a summary of every op kind (required/optional fields), the selector cheatsheet, and the list of tested examples; get one kind in detail with `get_schema {\"op\":\"hole\"}` and a full example with `{\"example\":\"flange\"}`; (2) `new_part` or `open_part`; (3) turn the user's requirements into checks with `set_checks` before modeling; (4) `run_ops` with `dry_run: true` to validate, then without `dry_run`; (5) `inspect`, `run_checks`, and `render_view` to verify the result against the spec; (6) `save_part`. Bodies are referenced by the `id` of the op that created them; a boolean consumes bodies `a` and `b` (use the boolean's `id` afterwards). Faces/edges are referenced with selectors such as `>Z`, `|Z`, `of(>Z)`, `all[kind=cylinder][r=2.75]`; test a selector with `query_geometry` before using it. A `run_ops` batch is atomic: if one op fails the whole batch is rolled back and `error` explains the cause, `op_index`, and a `hint`; when `error.fixes` is present, resend the batch with `patched_op` replacing the failed op. Change dimensions with `set_params`; fix an existing op with `replace_op` and drop it with `remove_op` (both replay the oplog) — do not stack corrective ops or undo repeatedly. Strength questions: give the body a mechanical material with op `set_material`, store fixtures and loads with op `study`, then call `simulate_static` (max von Mises stress, displacement, safety factor, color-map image) and assert with checks `max_stress` / `max_displacement` / `min_safety_factor`; a study `kind` of `frequency`, `buckling`, `thermal` or `thermal_stress` gives natural frequencies, buckling load factors or temperatures (checks `min_natural_frequency` / `min_buckling_factor` / `max_temperature`); results are engineering estimates (about +/-10 % on the default voxel mesh). DESIGN PACKAGE workflow (brief -> compliant document set -> revision): (a) `set_brief` first: function, loads, process, numbered requirements; (b) `set_checks` with one or more checks per requirement (`requirement: \"R2\"`) plus the `rule_packs` for the process (`get_schema {\"rule_packs\":true}`); every pack rule carries its citation; (c) model until `run_checks` shows no blocking failure and every requirement verified; (d) `build_package` writes the multi-page PDF (cover, drawings, BOM, compliance); (e) `submit_for_review` with a description; the user approves; (f) for a revision read `list_redlines`, change the design with `set_params`/`replace_op`/`propose_ops`, close each note with `resolve_redline`, rebuild and submit again (revision A -> B). Never claim the design is certified: reports are automatic checks that a qualified engineer must review. Full guide + error code table: resource `ducad://guide`. Reply to the user in their own language.";
+pub const INSTRUCTIONS: &str = "DUCAD is a parametric B-rep CAD. Units: mm, angles in degrees. Workflow: (1) call `get_schema` with no arguments once: a summary of every op kind (required/optional fields), the selector cheatsheet, and the list of tested examples; get one kind in detail with `get_schema {\"op\":\"hole\"}` and a full example with `{\"example\":\"flange\"}`; (2) `new_part` or `open_part`; (3) turn the user's requirements into checks with `set_checks` before modeling; (4) `run_ops` with `dry_run: true` to validate, then without `dry_run`; (5) `inspect`, `run_checks`, and `render_view` to verify the result against the spec; (6) `save_part`; (7) before calling a part done, run `verify` with a spec written from the user's requirements (not from your model) and fix every failing check; report the verdict and its `not_checked` list. `verify` also checks STEP files from any CAD system. Bodies are referenced by the `id` of the op that created them; a boolean consumes bodies `a` and `b` (use the boolean's `id` afterwards). Faces/edges are referenced with selectors such as `>Z`, `|Z`, `of(>Z)`, `all[kind=cylinder][r=2.75]`; test a selector with `query_geometry` before using it. A `run_ops` batch is atomic: if one op fails the whole batch is rolled back and `error` explains the cause, `op_index`, and a `hint`; when `error.fixes` is present, resend the batch with `patched_op` replacing the failed op. Change dimensions with `set_params`; fix an existing op with `replace_op` and drop it with `remove_op` (both replay the oplog) — do not stack corrective ops or undo repeatedly. Strength questions: give the body a mechanical material with op `set_material`, store fixtures and loads with op `study`, then call `simulate_static` (max von Mises stress, displacement, safety factor, color-map image) and assert with checks `max_stress` / `max_displacement` / `min_safety_factor`; a study `kind` of `frequency`, `buckling`, `thermal` or `thermal_stress` gives natural frequencies, buckling load factors or temperatures (checks `min_natural_frequency` / `min_buckling_factor` / `max_temperature`); results are engineering estimates (about +/-10 % on the default voxel mesh). DESIGN PACKAGE workflow (brief -> compliant document set -> revision): (a) `set_brief` first: function, loads, process, numbered requirements; (b) `set_checks` with one or more checks per requirement (`requirement: \"R2\"`) plus the `rule_packs` for the process (`get_schema {\"rule_packs\":true}`); every pack rule carries its citation; (c) model until `run_checks` shows no blocking failure and every requirement verified; (d) `build_package` writes the multi-page PDF (cover, drawings, BOM, compliance); (e) `submit_for_review` with a description; the user approves; (f) for a revision read `list_redlines`, change the design with `set_params`/`replace_op`/`propose_ops`, close each note with `resolve_redline`, rebuild and submit again (revision A -> B). Never claim the design is certified: reports are automatic checks that a qualified engineer must review. Full guide + error code table: resource `ducad://guide`. Reply to the user in their own language.";
 
 /// Satu part terbuka.
 pub struct Part {
@@ -409,7 +409,10 @@ fn get_prompt(name: &str, args: &Value) -> Result<Value, String> {
                     "Create a DUCAD part from the following spec, then save it to {path}.\n\nSPEC:\n{spec}\n\n\
                      Steps: get_schema → new_part → set_params (every dimension) → set_checks from the requirements → \
                      run_ops dry_run then commit in small batches → inspect + run_checks + render_view (iso and top) → \
-                     compare the numbers with the spec → save_part. Report the main dimensions and your assumptions."
+                     compare the numbers with the spec → save_part → verify with a spec written from the SPEC above \
+                     (hole_at / hole_pattern / bbox_size / min_wall …, one requirement per spec line), fix every \
+                     failing check and verify again. Do not call the part done unless the verdict is pass. \
+                     Report the main dimensions, your assumptions, the verdict and what verify did not check."
                 ),
             )
         }
@@ -1376,5 +1379,103 @@ mod tests {
         assert!(t.len() <= ducad_engine::tooling::MAX_TEXT_BYTES);
         let v: Value = serde_json::from_str(&t).unwrap();
         assert_eq!(v["truncated"], true);
+    }
+
+    /// Tool `verify` (gerbang rilis): STEP asing lulus, lubang hilang gagal
+    /// dengan kode alasan stabil, regresi terhadap baseline, dan berkas
+    /// laporan yang sama dengan `ducad-cli verify`.
+    #[test]
+    fn verify_tool_gates_foreign_step_files() {
+        let (mut s, dir) = server();
+        let fix = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../ducad-cli/tests/verify-corpus/fixtures"
+        );
+        for f in [
+            "plate-1-ok.step",
+            "plate-1-drop_hole.step",
+            "plate-1.verify.json",
+        ] {
+            std::fs::copy(format!("{fix}/{f}"), dir.join(f)).unwrap();
+        }
+        let r = call(
+            &mut s,
+            1,
+            "verify",
+            json!({
+                "path": "plate-1-ok.step", "spec_path": "plate-1.verify.json", "out_dir": "rep"
+            }),
+        );
+        assert_eq!(r["isError"], false, "{r}");
+        let v = text(&r);
+        assert_eq!(v["verdict"], "pass", "{v}");
+        assert!(v["failing"].as_array().unwrap().is_empty());
+        assert!(!v["not_checked"].as_array().unwrap().is_empty());
+        let report: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join("rep/verify-report.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(report["schema"], "ducad.verify-report/1");
+        assert!(dir.join("rep/verify-report.md").exists());
+
+        let r = call(
+            &mut s,
+            2,
+            "verify",
+            json!({
+                "path": "plate-1-drop_hole.step", "spec_path": "plate-1.verify.json",
+                "baseline_path": "plate-1-ok.step"
+            }),
+        );
+        let v = text(&r);
+        assert_eq!(v["verdict"], "fail");
+        let codes: Vec<&str> = v["failing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["reason_code"].as_str().unwrap())
+            .collect();
+        assert!(codes.contains(&"HOLE_MISSING_OR_MISPLACED"), "{codes:?}");
+        assert!(v["regression_violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["metric"] == "holes"));
+
+        // Berkas tak terbaca = error, tidak pernah lulus.
+        std::fs::write(
+            dir.join("broken.step"),
+            "ISO-10303-21;\nEND-ISO-10303-21;\n",
+        )
+        .unwrap();
+        let r = call(
+            &mut s,
+            3,
+            "verify",
+            json!({
+                "path": "broken.step", "spec_path": "plate-1.verify.json"
+            }),
+        );
+        assert_eq!(r["isError"], true);
+        assert_eq!(text(&r)["verdict"], "error", "{r}");
+
+        // Spec rusak dan path di luar root ditolak sebagai error alat.
+        let r = call(
+            &mut s,
+            4,
+            "verify",
+            json!({
+                "path": "plate-1-ok.step", "spec": { "schema": "ducad.verify/1", "units": "in" }
+            }),
+        );
+        assert_eq!(r["isError"], true);
+        let r = call(
+            &mut s,
+            5,
+            "verify",
+            json!({ "path": "../../etc/hosts", "spec": {} }),
+        );
+        assert_eq!(r["isError"], true);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

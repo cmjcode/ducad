@@ -1169,6 +1169,275 @@
             "process"
           ],
           "type": "object"
+        },
+        {
+          "description": "Design intent: a hole of `diameter` (± `tol`) whose axis passes within `pos_tol` mm of point `at`. `axis` (optional) requires the hole axis to be parallel to that world axis. `through` (optional): `true` = must go through the body, `false` = must be blind. Measured on the B-rep faces, so it works on imported STEP bodies without an oplog.",
+          "properties": {
+            "at": {
+              "items": {
+                "$ref": "#/definitions/Num"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "axis": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/CheckAxis"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "body": {
+              "$ref": "#/definitions/BodySel"
+            },
+            "check": {
+              "enum": [
+                "hole_at"
+              ],
+              "type": "string"
+            },
+            "diameter": {
+              "$ref": "#/definitions/Num"
+            },
+            "pos_tol": {
+              "default": 0.05,
+              "format": "double",
+              "type": "number"
+            },
+            "through": {
+              "default": null,
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "tol": {
+              "default": 0.02,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "at",
+            "body",
+            "check",
+            "diameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Design intent: exactly `count` holes of `diameter` (± `tol`) forming a pattern. With `pcd`, the hole axes lie on a circle of that diameter around `center` (default: the centroid of the holes) and are evenly spaced; with `spacing`, every hole's nearest neighbour is `spacing` mm away (a linear row or a grid). Positions are checked within `pos_tol` mm. `through` as in `hole_at`.",
+          "properties": {
+            "body": {
+              "$ref": "#/definitions/BodySel"
+            },
+            "center": {
+              "default": null,
+              "items": {
+                "$ref": "#/definitions/Num"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "check": {
+              "enum": [
+                "hole_pattern"
+              ],
+              "type": "string"
+            },
+            "count": {
+              "format": "uint",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "diameter": {
+              "$ref": "#/definitions/Num"
+            },
+            "pcd": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Num"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "pos_tol": {
+              "default": 0.05,
+              "format": "double",
+              "type": "number"
+            },
+            "spacing": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Num"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "through": {
+              "default": null,
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "tol": {
+              "default": 0.02,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "body",
+            "check",
+            "count",
+            "diameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Design intent: distance (mm) between two features must equal `expect` ± `tol`. Features are a hole axis or a planar face (see `FeatureRef`); the pair must be parallel (axis-axis, plane-plane, or axis parallel to the plane).",
+          "properties": {
+            "a": {
+              "$ref": "#/definitions/FeatureRef"
+            },
+            "b": {
+              "$ref": "#/definitions/FeatureRef"
+            },
+            "body": {
+              "$ref": "#/definitions/BodySel"
+            },
+            "check": {
+              "enum": [
+                "feature_distance"
+              ],
+              "type": "string"
+            },
+            "expect": {
+              "$ref": "#/definitions/Num"
+            },
+            "tol": {
+              "default": 0.05,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "a",
+            "b",
+            "body",
+            "check",
+            "expect"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Design intent: a planar face whose outward normal is `normal` (within 1 degree) lies in the plane through point `through` (within `tol` mm) and contains that point in its extent. `min_area` (mm^2, optional) rejects slivers. Typical use: a mounting or mating face that must exist at a given height.",
+          "properties": {
+            "body": {
+              "$ref": "#/definitions/BodySel"
+            },
+            "check": {
+              "enum": [
+                "planar_face_at"
+              ],
+              "type": "string"
+            },
+            "min_area": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Num"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "normal": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "through": {
+              "items": {
+                "$ref": "#/definitions/Num"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "tol": {
+              "default": 0.05,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "body",
+            "check",
+            "normal",
+            "through"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Design intent: the body is mirror-symmetric about the plane normal to `axis` at `offset` mm. Passes when the volume that differs from its mirror image is at most `tol_pct` percent of the body volume.",
+          "properties": {
+            "axis": {
+              "$ref": "#/definitions/CheckAxis"
+            },
+            "body": {
+              "$ref": "#/definitions/BodySel"
+            },
+            "check": {
+              "enum": [
+                "symmetry"
+              ],
+              "type": "string"
+            },
+            "offset": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Num"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "tol_pct": {
+              "default": 0.5,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "axis",
+            "body",
+            "check"
+          ],
+          "type": "object"
         }
       ],
       "properties": {
@@ -2412,6 +2681,80 @@
         "thickness"
       ],
       "type": "object"
+    },
+    "FeatureRef": {
+      "description": "A feature for `feature_distance`, picked by geometry rather than by name, so it works on any body: `{\"hole\": {\"diameter\": 6.6, \"near\": [10, 10, 0]}}` = the hole of that diameter whose axis is closest to `near`; `{\"plane\": {\"normal\": [0, 0, 1], \"near\": [0, 0, 8]}}` = the planar face with that outward normal closest to `near`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hole": {
+              "properties": {
+                "diameter": {
+                  "$ref": "#/definitions/Num"
+                },
+                "near": {
+                  "items": {
+                    "$ref": "#/definitions/Num"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "tol": {
+                  "default": 0.02,
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "diameter",
+                "near"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hole"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "plane": {
+              "properties": {
+                "near": {
+                  "items": {
+                    "$ref": "#/definitions/Num"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "normal": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "near",
+                "normal"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "plane"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "FitKind": {
       "description": "Character of an ISO 286 fit.",

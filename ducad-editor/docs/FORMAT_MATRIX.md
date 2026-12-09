@@ -51,7 +51,12 @@ dinyatakan berkas dan bukti tes otomatisnya.
   relatif 1e-4).
 - **Hilang:** nama body, material, warna, param, dan riwayat fitur (STEP
   hanya geometri).
-- **Impor:** satu shape (body majemuk). Belum ada fixture dari CAD lain.
+- **Impor:** satu shape (body majemuk) di GUI/`import_step`. `ducad-cli
+  verify` dan tool MCP `verify` mengimpor per solid (nama dari label
+  produk STEP, body permukaan terbuka diabaikan dan dilaporkan). Diukur
+  pada 33 model uji NIST (AP203/AP242): 28 terbaca, 26 body utama valid,
+  4 timeout; dan 81 part CadQuery/OpenCascade. Rincian:
+  [STATUS_IMPOR_STEP.md](STATUS_IMPOR_STEP.md).
 - **Bukti:** `format_validation.rs::step_multibody_reimports_with_same_volume`;
   `ducad-kernel/tests/step_roundtrip.rs`; `sample_project.rs::export_step_reopens_and_stl_is_written`.
 
@@ -137,6 +142,7 @@ selain A4/A3.
 
 ## Belum dikerjakan
 
-- Fixture STEP/DXF/IGES dari CAD lain (SolidWorks, Fusion, FreeCAD, AutoCAD).
+- Fixture DXF/IGES dari CAD lain (SolidWorks, Fusion, FreeCAD, AutoCAD); STEP
+  dari OpenCascade ada di `ducad-cli/tests/verify-corpus/fixtures/`.
 - Pembukaan hasil ekspor di aplikasi target (manual, `CEKLIS_UJI_GUI.md`).
 - Ekspor DXF untuk elips/spline (perlu DXF R2000 atau aproksimasi polyline).

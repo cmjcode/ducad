@@ -42,6 +42,7 @@ pub mod select;
 pub mod session;
 pub mod sim;
 pub mod tooling;
+pub mod verify;
 
 pub use ducad_core::{Feature, LicenseTier};
 pub use error::{apply_patch, ErrorCategory, OpError, OpErrorCode, OpPatch, OpResult, SuggestedFix};

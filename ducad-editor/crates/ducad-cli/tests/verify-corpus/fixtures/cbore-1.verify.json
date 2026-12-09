@@ -1,0 +1,83 @@
+{
+  "schema": "ducad.verify/1",
+  "units": "mm",
+  "process": "cnc",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "block 60 x 30 x 15 mm"
+    },
+    {
+      "id": "R2",
+      "text": "2 counterbored holes 6.6/11 x 6.5 mm"
+    }
+  ],
+  "checks": [
+    {
+      "id": "size",
+      "requirement": "R1",
+      "check": "bbox_size",
+      "body": "*",
+      "expect": [
+        60,
+        30,
+        15
+      ],
+      "tol": 0.05
+    },
+    {
+      "id": "cbore-1",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 11,
+      "at": [
+        15.0,
+        15.0,
+        11.75
+      ],
+      "axis": "z",
+      "through": false
+    },
+    {
+      "id": "clearance-1",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 6.6,
+      "at": [
+        15.0,
+        15.0,
+        4.25
+      ],
+      "axis": "z"
+    },
+    {
+      "id": "cbore-2",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 11,
+      "at": [
+        45.0,
+        15.0,
+        11.75
+      ],
+      "axis": "z",
+      "through": false
+    },
+    {
+      "id": "clearance-2",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 6.6,
+      "at": [
+        45.0,
+        15.0,
+        4.25
+      ],
+      "axis": "z"
+    }
+  ]
+}

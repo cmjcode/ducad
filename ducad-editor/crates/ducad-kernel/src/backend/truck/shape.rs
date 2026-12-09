@@ -251,6 +251,66 @@ impl KernelShape {
     }
 }
 
+/// Satu solid dari berkas STEP, beserta label aslinya.
+pub struct StepSolid {
+    /// Label brep, atau nama produk; bisa kosong.
+    pub name: String,
+    pub shape: KernelShape,
+    /// Body faset (mis. AP242 tessellated), bukan B-rep eksak.
+    pub faceted: bool,
+}
+
+/// Hasil impor STEP yang TIDAK membuang apa pun: solid satu per satu
+/// (tidak digabung) dan semua yang gagal dibaca. Dipakai gerbang
+/// verifikasi, yang harus tahu bila sebagian berkas hilang saat dibaca.
+pub struct StepBodies {
+    pub solids: Vec<StepSolid>,
+    /// Entitas tak didukung, face yang ditinggalkan, ….
+    pub warnings: Vec<String>,
+    /// FILE_SCHEMA, mis. `AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF`.
+    pub schema: String,
+    /// Sistem asal menurut FILE_NAME.
+    pub system: String,
+}
+
+impl KernelShape {
+    /// Baca teks STEP menjadi solid-solid terpisah plus peringatannya.
+    pub fn step_bodies(step: &str) -> Result<StepBodies> {
+        let import = kernel("step_bodies", || solidcraft_kernel::step_import(step))?;
+        let solids = import
+            .bodies
+            .into_iter()
+            .map(|b| StepSolid {
+                faceted: b.body.is_mesh(),
+                name: b.name,
+                shape: Self::from_body(b.body),
+            })
+            .collect();
+        Ok(StepBodies {
+            solids,
+            warnings: import.warnings,
+            schema: import.schema,
+            system: import.system,
+        })
+    }
+
+    /// Pecah shape menjadi potongan solid terpisah (lump). Shape satu
+    /// potong, kosong, atau mesh kembali sebagai salinan dirinya.
+    pub fn split_lumps(&self) -> Result<Vec<KernelShape>> {
+        let Some(body) = &self.body else {
+            return Ok(vec![clone_shape(self)?]);
+        };
+        if body.is_mesh() {
+            return Ok(vec![clone_shape(self)?]);
+        }
+        let pieces = kernel("split_lumps", || body.lumps())?;
+        if pieces.len() < 2 {
+            return Ok(vec![clone_shape(self)?]);
+        }
+        Ok(pieces.into_iter().map(Self::from_body).collect())
+    }
+}
+
 /// Kloning murah: `Body` SolidCraft immutable, jadi salinan berbagi data
 /// (dan cache tesselasi/topologinya).
 pub fn clone_shape(shape: &KernelShape) -> Result<KernelShape> {

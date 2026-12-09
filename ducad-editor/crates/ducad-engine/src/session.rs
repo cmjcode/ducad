@@ -3172,6 +3172,37 @@ impl Session {
         }
     }
 
+    /// Sesi dari solid asing (impor STEP gerbang verifikasi): tiap solid
+    /// menjadi body dasar bernama `name` dengan STEP otoritatif, oplog
+    /// kosong. Solid TIDAK digabung, supaya spec bisa menunjuk body per body.
+    pub fn from_foreign_bodies(bodies: Vec<(String, KernelShape)>) -> OpResult<Self> {
+        let mut shapes = Vec::with_capacity(bodies.len());
+        let mut base_bodies = Vec::with_capacity(bodies.len());
+        for (name, shape) in bodies {
+            let mut nb = NativeBody {
+                name,
+                uuid: ducad_core::new_part_uuid(),
+                visible: true,
+                material: ducad_core::Material::default(),
+                mechanical: None,
+                step: None,
+                brep: None,
+                round_history: None,
+            };
+            nb.ensure_step(&shape)
+                .map_err(|e| OpError::new(OpErrorCode::Io, format!("{e:#}")))?;
+            shapes.push(Some(shape));
+            base_bodies.push(nb);
+        }
+        let design = DesignDoc {
+            base_bodies,
+            ..DesignDoc::default()
+        };
+        let (mut s, _) = Self::rebuild_with(design, shapes)?;
+        s.meta.design.fingerprint = fingerprint(&s.model);
+        Ok(s)
+    }
+
     /// Mode adopsi: body berkas menjadi `base_bodies`, oplog kosong.
     fn adopt(bodies: Vec<NativeBody>, base: DesignDoc, mut warnings: Vec<String>) -> OpResult<Self> {
         let mut seen: BTreeMap<String, usize> = BTreeMap::new();

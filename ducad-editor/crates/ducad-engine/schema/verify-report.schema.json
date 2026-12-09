@@ -1,0 +1,140 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ducad.dev/schemas/verify-report-1.json",
+  "title": "DuCAD verify report (ducad.verify-report/1)",
+  "type": "object",
+  "required": ["schema", "verdict", "engine", "inputs", "rule_packs", "summary", "checks", "not_checked", "scope"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "ducad.verify-report/1" },
+    "verdict": { "enum": ["pass", "fail", "error"], "description": "pass = every blocking check passed and no regression limit was exceeded; error = the part could not be loaded." },
+    "engine": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["role", "file", "sha256", "bytes"],
+        "properties": {
+          "role": { "enum": ["part", "spec", "baseline"] },
+          "file": { "type": "string", "description": "File name only, no folder." },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "process": { "type": "string" },
+    "part": {
+      "type": "object",
+      "required": ["format", "bodies"],
+      "properties": {
+        "format": { "enum": ["ducad", "ops", "step"] },
+        "bodies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "valid", "volume_mm3", "bbox", "faces", "holes"],
+            "properties": {
+              "name": { "type": "string" },
+              "valid": { "type": "boolean" },
+              "volume_mm3": { "type": "number" },
+              "bbox": { "type": ["array", "null"] },
+              "faces": { "type": "integer" },
+              "holes": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "Hole count per diameter (mm, 2 decimals)." }
+            }
+          }
+        },
+        "import": {
+          "type": "object",
+          "properties": {
+            "schema": { "type": "string" },
+            "system": { "type": "string" },
+            "warnings": { "type": "array", "items": { "type": "string" } },
+            "solids": { "type": "integer" },
+            "ignored_open_bodies": { "type": "array", "items": { "type": "string" } },
+            "faceted": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "rule_packs": {
+      "type": "array",
+      "items": { "type": "object", "required": ["id", "version"], "properties": { "id": { "type": "string" }, "version": { "type": "string" } } }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["pass", "fail", "error", "warn", "regression"],
+      "properties": {
+        "pass": { "type": "integer" }, "fail": { "type": "integer" }, "error": { "type": "integer" },
+        "warn": { "type": "integer" }, "regression": { "type": "integer" }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index", "kind", "status", "measured", "expected", "message", "severity", "reason_code", "reason"],
+        "properties": {
+          "index": { "type": "integer" },
+          "id": { "type": ["string", "null"] },
+          "kind": { "type": "string" },
+          "status": { "enum": ["pass", "fail", "error"] },
+          "measured": {},
+          "expected": {},
+          "message": { "type": "string", "description": "Measurement detail (Indonesian)." },
+          "location": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+          "body": { "type": "string" },
+          "requirement": { "type": "string" },
+          "citation": { "type": "string" },
+          "severity": { "enum": ["error", "warning"] },
+          "rule": { "type": "string" },
+          "reason_code": { "type": "string", "pattern": "^[A-Z_]+$", "description": "Stable machine code; see docs/VERIFY.md." },
+          "reason": { "type": "object", "required": ["en", "id"], "properties": { "en": { "type": "string" }, "id": { "type": "string" } } }
+        }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "text", "status", "checks"],
+        "properties": {
+          "id": { "type": "string" }, "text": { "type": "string" },
+          "status": { "enum": ["pass", "fail", "untested"] },
+          "checks": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "regression": {
+      "type": "object",
+      "required": ["policy", "items"],
+      "properties": {
+        "policy": { "type": "object" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["body", "metric", "baseline", "revision", "limit", "violation", "message"],
+            "properties": {
+              "body": { "type": "string" },
+              "metric": { "enum": ["volume", "bbox", "center_of_mass", "holes", "body_added", "body_removed"] },
+              "baseline": {}, "revision": {}, "limit": {},
+              "violation": { "type": "boolean" },
+              "message": { "type": "string" }
+            }
+          }
+        },
+        "op_changes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "not_checked": {
+      "type": "array",
+      "items": { "type": "object", "required": ["code", "en", "id"], "properties": { "code": { "type": "string" }, "en": { "type": "string" }, "id": { "type": "string" } } }
+    },
+    "error": { "type": "object" },
+    "scope": { "type": "object", "required": ["en", "id"], "properties": { "en": { "type": "string" }, "id": { "type": "string" } } }
+  }
+}

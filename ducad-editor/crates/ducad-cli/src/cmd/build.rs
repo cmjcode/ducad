@@ -611,7 +611,14 @@ type Loaded = (Result<Session, ducad_engine::OpError>, &'static str);
 
 /// Muat masukan. Kegagalan op/replay dikembalikan sebagai `Err` di dalam
 /// tuple (laporan tetap ditulis, kode 1); salah pakai → `CliError`.
-fn load(input: &Path) -> Result<Loaded, CliError> {
+pub(crate) fn load(input: &Path) -> Result<Loaded, CliError> {
+    if super::is_step(input) {
+        let text = super::read_step_text(input)?;
+        return Ok(match ducad_engine::verify::session_from_step(&text) {
+            Ok((s, _)) => (Ok(s), "step"),
+            Err(e) => (Err(e), "step"),
+        });
+    }
     let is_json = input
         .extension()
         .and_then(|e| e.to_str())
@@ -632,29 +639,7 @@ fn load(input: &Path) -> Result<Loaded, CliError> {
     let file: OpFile = serde_json::from_str(&text).map_err(|e| {
         CliError::usage(format!("{} bukan OpFile yang valid: {e}", input.display()))
     })?;
-    let mut s = Session::new();
-    let params = s.set_params(file.params)?;
-    if let Some(e) = params.error {
-        return Ok((Err(e), "ops"));
-    }
-    s.install_file_data(
-        file.checks,
-        &file.rule_packs,
-        file.drawings,
-        file.brief,
-        file.package,
-    )?;
-    let report = s.run(file.ops, false);
-    if let Some(e) = report.error {
-        return Ok((Err(e), "ops"));
-    }
-    match s.apply_configuration_specs(&file.configurations, file.active_configuration.as_deref()) {
-        Ok(Some(r)) if r.error.is_some() => Ok((Err(r.error.unwrap_or_else(|| {
-            ducad_engine::OpError::invalid("konfigurasi gagal diterapkan")
-        })), "ops")),
-        Ok(_) => Ok((Ok(s), "ops")),
-        Err(e) => Ok((Err(e), "ops")),
-    }
+    Ok((ducad_engine::verify::session_from_op_file(file), "ops"))
 }
 
 fn stem_of(input: &Path) -> String {
@@ -663,7 +648,15 @@ fn stem_of(input: &Path) -> String {
         .and_then(|n| n.to_str())
         .unwrap_or("part")
         .to_string();
-    for suffix in [".ops.json", ".json", ".ducad"] {
+    for suffix in [
+        ".ops.json",
+        ".json",
+        ".ducad",
+        ".step",
+        ".stp",
+        ".STEP",
+        ".STP",
+    ] {
         if let Some(s) = name.strip_suffix(suffix) {
             return s.to_string();
         }
@@ -914,6 +907,21 @@ fn exec_set(a: Args) -> CliResult {
     let p = a.out.join("report.md");
     std::fs::write(&p, md).map_err(|e| io_err(&p, e))?;
     Ok(worst)
+}
+
+/// Bungkus `Args` agar bisa diurai dari argv oleh pemanggil lain (`verify --package`).
+#[derive(clap::Parser)]
+struct ArgsWrap {
+    #[command(flatten)]
+    a: Args,
+}
+
+/// `Args` dari argv gaya baris perintah (elemen pertama = nama program).
+pub(crate) fn args_from(argv: &[String]) -> Result<Args, CliError> {
+    use clap::Parser;
+    ArgsWrap::try_parse_from(argv)
+        .map(|w| w.a)
+        .map_err(|e| CliError::usage(e.to_string()))
 }
 
 pub fn exec(mut a: Args) -> CliResult {

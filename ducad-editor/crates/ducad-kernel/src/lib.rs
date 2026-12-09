@@ -152,7 +152,7 @@ pub use section::{
 };
 pub use shape::{
     clone_shape, extract_shape_edges, make_compound, rotate_shape, scale_shape, transform_shape,
-    translate_shape, KernelShape,
+    translate_shape, KernelShape, StepBodies, StepSolid,
 };
 pub use step::write_step_compound;
 pub use thread::{cut_iso_thread, IsoThreadProfile};

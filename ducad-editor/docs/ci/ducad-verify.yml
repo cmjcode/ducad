@@ -1,0 +1,34 @@
+# Workflow template: DuCAD Verify release gate for a repo of CAD parts.
+# Copy to `.github/workflows/ducad-verify.yml`. See ../VERIFY.md.
+#
+# Layout: put a spec next to each part with the same stem:
+#   parts/bracket.step          (from any CAD system, or .ops.json / .ducad)
+#   parts/bracket.verify.json   (design intent: holes, sizes, walls, rule packs)
+#
+# On a pull request every part with a spec is verified, compared with the
+# same file on the base branch, and the report is posted as a comment. The
+# job fails when any part does not pass; make it a required status check to
+# block merging.
+name: ducad-verify
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Pin to a release tag (e.g. @v0.9.0) once one ships with the action.
+      - uses: cmjcode/ducad/.github/actions/ducad-verify@main
+        with:
+          # Optional: sign every report so a supplier or auditor can check it
+          # later with `ducad-cli verify --check-attestation`. Create the key
+          # with `ducad-cli keygen ci` and store the contents of ci.key as the
+          # repository secret DUCAD_VERIFY_KEY.
+          sign-key: ${{ secrets.DUCAD_VERIFY_KEY }}
+          # "true" builds STEP + drawing PDF + BOM for parts that pass.
+          package: "false"

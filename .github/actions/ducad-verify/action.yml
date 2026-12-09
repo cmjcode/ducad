@@ -1,0 +1,167 @@
+# DuCAD Verify: independent release gate for mechanical parts.
+#
+# For every `*.verify.json` spec in the repo, finds the part next to it
+# (same stem: .step, .stp, .ops.json or .ducad), runs `ducad-cli verify`,
+# compares against the same file on the base branch when there is one, posts
+# the Markdown report on the pull request and fails the job when any part
+# does not pass. Docs: ducad-editor/docs/VERIFY.md.
+#
+#   - uses: cmjcode/ducad/.github/actions/ducad-verify@v0.9.0
+#     with:
+#       sign-key: ${{ secrets.DUCAD_VERIFY_KEY }}   # optional
+name: DuCAD Verify
+description: Verify CAD parts (STEP, DuCAD) against written design-intent specs before release.
+branding:
+  icon: check-square
+  color: blue
+
+inputs:
+  specs:
+    description: Git pathspec of the spec files to run.
+    default: "*.verify.json"
+  version:
+    description: DuCAD release tag that provides ducad-cli (empty = latest).
+    default: ""
+  baseline-ref:
+    description: Git ref holding the previous revision of each part (empty = the PR base, none on push).
+    default: ""
+  comment:
+    description: Post the report as a pull-request comment ("true"/"false").
+    default: "true"
+  package:
+    description: Build the release package (STEP, drawing PDF, BOM) for parts that pass ("true"/"false").
+    default: "false"
+  sign-key:
+    description: Hex PKCS#8 Ed25519 key from `ducad-cli keygen`; signs every report (verify-report.json.sig).
+    default: ""
+  timeout:
+    description: Seconds allowed per part.
+    default: "300"
+  out:
+    description: Output folder.
+    default: dist/verify
+
+outputs:
+  verdict:
+    description: "`pass` when every part passed, otherwise `fail`."
+    value: ${{ steps.run.outputs.verdict }}
+  reports:
+    description: Folder with one sub-folder of reports per part.
+    value: ${{ inputs.out }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install ducad-cli
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/ducad-tools"
+        mkdir -p "$dir"
+        gh release download $VERSION --repo cmjcode/ducad \
+          --pattern 'ducad-tools-linux-x86_64.tar.gz' --dir "$dir" --clobber
+        tar -C "$dir" -xzf "$dir/ducad-tools-linux-x86_64.tar.gz"
+        echo "$dir" >> "$GITHUB_PATH"
+
+    - name: Verify parts
+      id: run
+      shell: bash
+      env:
+        SPECS: ${{ inputs.specs }}
+        BASE_INPUT: ${{ inputs.baseline-ref }}
+        BASE_PR: ${{ github.event.pull_request.base.sha }}
+        PACKAGE: ${{ inputs.package }}
+        SIGN_KEY: ${{ inputs.sign-key }}
+        TIMEOUT: ${{ inputs.timeout }}
+        OUT: ${{ inputs.out }}
+      run: |
+        set -uo pipefail
+        base="${BASE_INPUT:-$BASE_PR}"
+        if [ -n "$base" ]; then git fetch --no-tags --depth=1 origin "$base" 2>/dev/null || true; fi
+        key=""
+        if [ -n "$SIGN_KEY" ]; then
+          key="$RUNNER_TEMP/ducad-verify.key"
+          (umask 077; printf '%s' "$SIGN_KEY" > "$key")
+        fi
+        mkdir -p "$OUT"
+        body="$OUT/comment.md"
+        : > "$body"
+        failed=0
+        count=0
+        while IFS= read -r spec; do
+          stem="${spec%.verify.json}"
+          part=""
+          ext=""
+          for e in step stp STEP STP ops.json ducad; do
+            if [ -f "$stem.$e" ]; then part="$stem.$e"; ext="$e"; break; fi
+          done
+          dest="$OUT/$(printf '%s' "$stem" | tr '/' '_')"
+          mkdir -p "$dest"
+          if [ -z "$part" ]; then
+            printf '## DuCAD Verify: ERROR\n\nNo part found next to `%s` (expected %s.step, .stp, .ops.json or .ducad).\n\n' \
+              "$spec" "$stem" >> "$body"
+            echo "::error file=$spec::no part found next to $spec"
+            failed=1
+            continue
+          fi
+          count=$((count + 1))
+          args=(verify "$part" --spec "$spec" --out "$dest" --timeout "$TIMEOUT")
+          if [ -n "$base" ] && git cat-file -e "$base:$part" 2>/dev/null; then
+            git show "$base:$part" > "$dest/baseline.$ext"
+            args+=(--baseline "$dest/baseline.$ext")
+          fi
+          if [ -n "$key" ]; then args+=(--sign "$key"); fi
+          if [ "$PACKAGE" = "true" ]; then args+=(--package); fi
+          echo "::group::$part"
+          ducad-cli "${args[@]}"
+          code=$?
+          echo "::endgroup::"
+          case "$code" in
+            0) ;;
+            3) echo "::error file=$part::$part did not pass verification"; failed=1 ;;
+            5) echo "::error file=$part::$part: verify timed out after $TIMEOUT s"; failed=1 ;;
+            *) echo "::error file=$part::$part: verify exited with code $code"; failed=1 ;;
+          esac
+          if [ -f "$dest/verify-report.md" ]; then
+            printf '**`%s`**\n\n' "$part" >> "$body"
+            cat "$dest/verify-report.md" >> "$body"
+            printf '\n---\n\n' >> "$body"
+          fi
+        done < <(git ls-files -- "$SPECS")
+        if [ -n "$key" ]; then rm -f "$key"; fi
+        if [ "$count" -eq 0 ] && [ "$failed" -eq 0 ]; then
+          printf 'DuCAD Verify: no `%s` spec found.\n' "$SPECS" >> "$body"
+        fi
+        cat "$body" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$failed" -eq 0 ]; then echo "verdict=pass" >> "$GITHUB_OUTPUT"; else echo "verdict=fail" >> "$GITHUB_OUTPUT"; fi
+
+    - name: Comment on pull request
+      if: inputs.comment == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+        OUT: ${{ inputs.out }}
+      run: |
+        # A PR comment holds at most 65,536 characters; the full reports stay
+        # in the job summary and the uploaded artifact.
+        head -c 60000 "$OUT/comment.md" > "$OUT/comment-short.md"
+        gh pr comment "$PR" --edit-last --body-file "$OUT/comment-short.md" 2>/dev/null \
+          || gh pr comment "$PR" --body-file "$OUT/comment-short.md"
+
+    - name: Upload reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ducad-verify
+        path: ${{ inputs.out }}
+
+    - name: Gate
+      if: steps.run.outputs.verdict != 'pass'
+      shell: bash
+      run: |
+        echo "::error::DuCAD Verify: at least one part did not pass. See the job summary."
+        exit 1

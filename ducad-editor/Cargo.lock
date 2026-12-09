@@ -1821,9 +1821,12 @@ dependencies = [
  "ducad-photoreal",
  "ducad-sim",
  "env_logger",
+ "hex",
  "log",
+ "ring",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -1867,12 +1870,14 @@ dependencies = [
  "ducad-sim",
  "ducad-sketch",
  "glam 0.34.3",
+ "hex",
  "i_overlay",
  "log",
  "resvg",
  "schemars",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "slotmap",
  "thiserror 2.0.21",
  "usvg",

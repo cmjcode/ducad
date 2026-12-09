@@ -115,6 +115,29 @@ Contoh siap jalan: `examples/design-package/` (bracket CNC + baki sheet metal
 
 (Butuh `permissions: pull-requests: write` pada job.)
 
+## Gerbang verifikasi (`ducad-cli verify`)
+
+Untuk part dari CAD mana pun (STEP) atau buatan agent: taruh spec niat
+desain di samping part dengan nama dasar sama (`parts/bracket.step` +
+`parts/bracket.verify.json`) lalu salin [ducad-verify.yml](ducad-verify.yml)
+ke `.github/workflows/`. Action `cmjcode/ducad/.github/actions/ducad-verify`
+memverifikasi tiap part, membandingkannya dengan berkas yang sama di branch
+dasar PR, menempelkan `verify-report.md` sebagai komentar PR, mengunggah
+laporan sebagai artefak, dan menggagalkan job bila ada part yang tidak
+lulus. Laporan bisa ditandatangani (`sign-key` = isi `ci.key` dari
+`ducad-cli keygen ci`, simpan sebagai secret).
+
+```
+ducad-cli verify PART --spec SPEC.verify.json [--baseline PART_LAMA] [--out DIR]
+                 [--json] [--sign KEY] [--package] [--timeout DETIK]
+ducad-cli verify --check-attestation DIR/verify-report.json --pubkey ci.pub [PART]
+ducad-cli keygen PREFIX
+ducad-cli schema --verify-spec | --verify-report
+```
+
+Kode keluar: `0` lulus · `1` part tak termuat · `2` salah pakai · `3` gagal
+atau atestasi tidak sah · `5` timeout. Referensi lengkap: [../VERIFY.md](../VERIFY.md).
+
 ## Binary
 
 Rilis `v*` repo DUCAD (workflow `.github/workflows/release.yml`) memuat:

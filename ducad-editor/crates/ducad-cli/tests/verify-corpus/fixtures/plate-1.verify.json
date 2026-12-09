@@ -1,0 +1,95 @@
+{
+  "schema": "ducad.verify/1",
+  "units": "mm",
+  "process": "cnc",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "plate 60 x 40 x 8 mm"
+    },
+    {
+      "id": "R2",
+      "text": "4 through holes 6.6 mm at 6 mm from the edges"
+    }
+  ],
+  "checks": [
+    {
+      "id": "size",
+      "requirement": "R1",
+      "check": "bbox_size",
+      "body": "*",
+      "expect": [
+        60,
+        40,
+        8
+      ],
+      "tol": 0.05
+    },
+    {
+      "id": "holes",
+      "requirement": "R2",
+      "check": "hole_pattern",
+      "body": "*",
+      "diameter": 6.6,
+      "count": 4,
+      "spacing": 28,
+      "through": true
+    },
+    {
+      "id": "hole-1",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 6.6,
+      "at": [
+        6,
+        6,
+        4.0
+      ],
+      "axis": "z",
+      "through": true
+    },
+    {
+      "id": "hole-2",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 6.6,
+      "at": [
+        54,
+        6,
+        4.0
+      ],
+      "axis": "z",
+      "through": true
+    },
+    {
+      "id": "hole-3",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 6.6,
+      "at": [
+        6,
+        34,
+        4.0
+      ],
+      "axis": "z",
+      "through": true
+    },
+    {
+      "id": "hole-4",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 6.6,
+      "at": [
+        54,
+        34,
+        4.0
+      ],
+      "axis": "z",
+      "through": true
+    }
+  ]
+}

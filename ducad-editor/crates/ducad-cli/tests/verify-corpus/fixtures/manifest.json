@@ -1,0 +1,86 @@
+[
+  {
+    "file": "plate-1-ok.step",
+    "spec": "plate-1.verify.json",
+    "family": "plate",
+    "mutation": "ok",
+    "expect": "pass"
+  },
+  {
+    "file": "plate-1-benign.step",
+    "spec": "plate-1.verify.json",
+    "family": "plate",
+    "mutation": "benign",
+    "expect": "pass"
+  },
+  {
+    "file": "plate-1-drop_hole.step",
+    "spec": "plate-1.verify.json",
+    "family": "plate",
+    "mutation": "drop_hole",
+    "expect": "fail"
+  },
+  {
+    "file": "flange-1-ok.step",
+    "spec": "flange-1.verify.json",
+    "family": "flange",
+    "mutation": "ok",
+    "expect": "pass"
+  },
+  {
+    "file": "flange-1-benign.step",
+    "spec": "flange-1.verify.json",
+    "family": "flange",
+    "mutation": "benign",
+    "expect": "pass"
+  },
+  {
+    "file": "flange-1-drop_pcd_hole.step",
+    "spec": "flange-1.verify.json",
+    "family": "flange",
+    "mutation": "drop_pcd_hole",
+    "expect": "fail"
+  },
+  {
+    "file": "bracket-1-ok.step",
+    "spec": "bracket-1.verify.json",
+    "family": "bracket",
+    "mutation": "ok",
+    "expect": "pass"
+  },
+  {
+    "file": "bracket-1-benign.step",
+    "spec": "bracket-1.verify.json",
+    "family": "bracket",
+    "mutation": "benign",
+    "expect": "pass"
+  },
+  {
+    "file": "bracket-1-short_upright.step",
+    "spec": "bracket-1.verify.json",
+    "family": "bracket",
+    "mutation": "short_upright",
+    "expect": "fail"
+  },
+  {
+    "file": "cbore-1-ok.step",
+    "spec": "cbore-1.verify.json",
+    "family": "cbore",
+    "mutation": "ok",
+    "expect": "pass"
+  },
+  {
+    "file": "cbore-1-benign.step",
+    "spec": "cbore-1.verify.json",
+    "family": "cbore",
+    "mutation": "benign",
+    "expect": "pass"
+  },
+  {
+    "file": "cbore-1-missing_counterbore.step",
+    "spec": "cbore-1.verify.json",
+    "family": "cbore",
+    "mutation": "missing_counterbore",
+    "expect": "fail"
+  }
+]

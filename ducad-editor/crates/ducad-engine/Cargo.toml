@@ -21,6 +21,9 @@ anyhow = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 i_overlay = { workspace = true }
+# Sidik SHA-256 berkas masukan laporan verify.
+sha2 = { workspace = true }
+hex = { workspace = true }
 # Fitur `raster`: SVG → PNG untuk CLI/MCP. Versi sama dengan ducad-app.
 resvg = { version = "0.48", optional = true }
 usvg = { version = "0.48", optional = true, default-features = false }

@@ -53,6 +53,7 @@ pub const TOOL_NAMES: &[&str] = &[
     "add_redline",
     "resolve_redline",
     "import_pdf",
+    "verify",
 ];
 
 /// Tool yang bisa menimpa/membuang sesuatu (anotasi MCP `destructiveHint`).
@@ -82,6 +83,7 @@ const IDEMPOTENT_TOOLS: &[&str] = &[
     "simulate_static",
     "set_brief",
     "build_package",
+    "verify",
 ];
 
 fn session_prop() -> Value {
@@ -456,6 +458,21 @@ pub fn definitions() -> Vec<Value> {
                         "max_points": { "type": "integer", "minimum": 1 },
                         "dry_run": { "type": "boolean" } }),
                 &["path", "sketch"],
+            ),
+        ),
+        tool(
+            "verify",
+            "Verify (release gate)",
+            "Release gate: check a part against a written spec (`ducad.verify/1`); verdict pass/fail/error with stable reason codes. Run it before calling a part done. Part = `path` (.step/.stp from any CAD, .ops.json, .ducad) or the open session. Spec = `spec`, `spec_path`, or (session only) the part's own checks; intent kinds hole_at, hole_pattern, feature_distance, planar_face_at, symmetry plus all set_checks kinds and rule packs. `baseline_path` adds regression limits. `out_dir` writes verify-report.json/.md. `error` never passes. Lists failing checks only unless `full`.",
+            schema(
+                json!({ "session": session_prop(),
+                        "path": { "type": "string", "description": "Part file instead of the session." },
+                        "spec": { "type": "object", "description": "{schema:\"ducad.verify/1\", requirements?, rule_packs?, checks?, regression?}" },
+                        "spec_path": { "type": "string" },
+                        "baseline_path": { "type": "string", "description": "Previous released revision." },
+                        "out_dir": { "type": "string" },
+                        "full": { "type": "boolean" } }),
+                &[],
             ),
         ),
         tool(
@@ -977,8 +994,236 @@ fn call_inner(server: &mut Server, name: &str, a: Value) -> OpResult<ToolOut> {
             let (d, _) = ducad_engine::diff::diff(that, this, a.geometric);
             Ok(ToolOut::ok(to_value(d)?))
         }
+        "verify" => verify_tool(server, a),
         other => Err(OpError::invalid(format!("unknown tool: {other}"))),
     }
+}
+
+/// Tool `verify`: gerbang rilis yang sama dengan `ducad-cli verify`
+/// (laporan `ducad.verify-report/1` identik untuk masukan yang sama).
+fn verify_tool(server: &mut Server, a: Value) -> OpResult<ToolOut> {
+    use ducad_engine::verify::{self as v, VerifyInput, VerifyReport, VerifySpec};
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct A {
+        #[serde(default)]
+        session: Option<String>,
+        #[serde(default)]
+        path: Option<String>,
+        #[serde(default)]
+        spec: Option<Value>,
+        #[serde(default)]
+        spec_path: Option<String>,
+        #[serde(default)]
+        baseline_path: Option<String>,
+        #[serde(default)]
+        out_dir: Option<String>,
+        #[serde(default)]
+        full: bool,
+    }
+    let a: A = args(a)?;
+    let file_name = |p: &std::path::Path| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("part")
+            .to_string()
+    };
+    let read = |p: &std::path::Path| {
+        std::fs::read(p).map_err(|e| {
+            OpError::new(
+                OpErrorCode::Io,
+                format!("failed to read {}: {e}", p.display()),
+            )
+        })
+    };
+    let mut inputs = Vec::new();
+
+    // Part: berkas di workspace, atau sesi yang terbuka.
+    let mut loaded = None;
+    if let Some(p) = &a.path {
+        let path = server.resolve(p)?;
+        let bytes = read(&path)?;
+        inputs.push(v::input_digest("part", file_name(&path), &bytes));
+        loaded = Some(v::load_part(&file_name(&path), &bytes));
+    }
+
+    // Spec: inline, berkas, atau (sesi saja) check milik part.
+    let spec_text = match (&a.spec, &a.spec_path) {
+        (Some(_), Some(_)) => {
+            return Err(OpError::invalid(
+                "give at most one of 'spec' or 'spec_path'",
+            ))
+        }
+        (Some(s), None) => {
+            let text = serde_json::to_string(s).map_err(|e| OpError::invalid(e.to_string()))?;
+            inputs.push(v::input_digest("spec", "inline", text.as_bytes()));
+            Some(text)
+        }
+        (None, Some(p)) => {
+            let path = server.resolve(p)?;
+            let bytes = read(&path)?;
+            inputs.push(v::input_digest("spec", file_name(&path), &bytes));
+            Some(String::from_utf8_lossy(&bytes).into_owned())
+        }
+        (None, None) => None,
+    };
+
+    let baseline = match &a.baseline_path {
+        Some(p) => {
+            let path = server.resolve(p)?;
+            let bytes = read(&path)?;
+            inputs.push(v::input_digest("baseline", file_name(&path), &bytes));
+            let (res, _, _) = v::load_part(&file_name(&path), &bytes);
+            Some(res.map_err(|e| {
+                OpError::invalid(format!("baseline could not be loaded: {}", e.message))
+            })?)
+        }
+        None => None,
+    };
+    let out_dir = a
+        .out_dir
+        .as_deref()
+        .map(|p| server.resolve(p))
+        .transpose()?;
+
+    let report = match loaded {
+        Some((Err(e), _, _)) => {
+            let spec = match &spec_text {
+                Some(t) => VerifySpec::parse(t)?,
+                None => {
+                    return Err(OpError::invalid(
+                        "verifying a file needs 'spec' or 'spec_path'",
+                    ))
+                }
+            };
+            spec.validate()?;
+            VerifyReport::load_failed(inputs, &e)
+        }
+        Some((Ok(mut session), format, import)) => {
+            let spec = match &spec_text {
+                Some(t) => VerifySpec::parse(t)?,
+                None => {
+                    return Err(OpError::invalid(
+                        "verifying a file needs 'spec' or 'spec_path'",
+                    ))
+                }
+            };
+            v::run_verify(
+                &spec,
+                VerifyInput {
+                    part: &mut session,
+                    format,
+                    import,
+                    baseline: baseline.as_ref(),
+                    inputs,
+                },
+            )?
+        }
+        None => {
+            let (id, part) = server.pick(a.session.as_deref())?;
+            let design = serde_json::to_vec(part.session.design())
+                .map_err(|e| OpError::invalid(e.to_string()))?;
+            let name = part
+                .path
+                .as_deref()
+                .map(file_name)
+                .unwrap_or_else(|| format!("session:{id}"));
+            inputs.insert(0, v::input_digest("part", name, &design));
+            let spec = match &spec_text {
+                Some(t) => VerifySpec::parse(t)?,
+                None => VerifySpec {
+                    checks: part.session.design().checks.clone(),
+                    ..VerifySpec::parse(r#"{"schema":"ducad.verify/1"}"#)?
+                },
+            };
+            v::run_verify(
+                &spec,
+                VerifyInput {
+                    part: &mut part.session,
+                    format: "ducad",
+                    import: None,
+                    baseline: baseline.as_ref(),
+                    inputs,
+                },
+            )?
+        }
+    };
+
+    let value = to_value(&report)?;
+    let mut written = None;
+    if let Some(dir) = &out_dir {
+        let io = |e: std::io::Error| {
+            OpError::new(OpErrorCode::Io, format!("failed to write report: {e}"))
+        };
+        std::fs::create_dir_all(dir).map_err(io)?;
+        let json_path = dir.join("verify-report.json");
+        let text =
+            serde_json::to_string_pretty(&value).map_err(|e| OpError::invalid(e.to_string()))?;
+        std::fs::write(&json_path, text + "\n").map_err(io)?;
+        std::fs::write(dir.join("verify-report.md"), v::report_markdown(&value)).map_err(io)?;
+        written = Some(json_path);
+    }
+    let is_error = report.verdict == v::Verdict::Error;
+    let payload = if a.full {
+        let mut full = value;
+        full["report_path"] = json!(written);
+        full
+    } else {
+        verify_summary(&value, written.as_deref())
+    };
+    Ok(ToolOut {
+        payload,
+        image_png: None,
+        is_error,
+    })
+}
+
+/// Ringkasan laporan untuk agent: hanya yang gagal, plus apa yang TIDAK
+/// diperiksa supaya agent tidak mengklaim lebih dari yang diverifikasi.
+fn verify_summary(r: &Value, report_path: Option<&std::path::Path>) -> Value {
+    let failing: Vec<Value> = r["checks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| c["status"] != "pass")
+        .map(|c| {
+            json!({
+                "id": c["id"],
+                "kind": c["kind"],
+                "severity": c["severity"],
+                "reason_code": c["reason_code"],
+                "reason": c["reason"]["en"],
+                "message": c["message"],
+                "measured": c["measured"],
+                "expected": c["expected"],
+                "location": c.get("location").cloned().unwrap_or(Value::Null),
+            })
+        })
+        .collect();
+    let regression: Vec<&Value> = r["regression"]["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|i| i["violation"] == true)
+        .collect();
+    let not_checked: Vec<&Value> = r["not_checked"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|x| &x["en"])
+        .collect();
+    json!({
+        "verdict": r["verdict"],
+        "summary": r["summary"],
+        "failing": failing,
+        "requirements": r["requirements"],
+        "regression_violations": regression,
+        "error": r.get("error").cloned().unwrap_or(Value::Null),
+        "not_checked": not_checked,
+        "scope": r["scope"]["en"],
+        "report_path": report_path,
+    })
 }
 
 #[cfg(test)]

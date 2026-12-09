@@ -3,6 +3,7 @@
 
 pub mod dfm;
 pub mod holes;
+pub mod intent;
 pub mod rules;
 pub mod run;
 pub mod types;
@@ -16,6 +17,6 @@ pub use rules::{
     RULE_DISCLAIMER,
 };
 pub use types::{
-    BodySel, Check, CheckAxis, CheckItem, CheckResult, CheckStatus, FitKind, Process, Severity,
-    ToleranceClass,
+    BodySel, Check, CheckAxis, CheckItem, CheckResult, CheckStatus, FeatureRef, FitKind, Process,
+    Severity, ToleranceClass,
 };

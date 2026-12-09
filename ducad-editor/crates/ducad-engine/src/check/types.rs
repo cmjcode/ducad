@@ -296,6 +296,103 @@ pub enum Check {
         class: ToleranceClass,
         process: Process,
     },
+    /// Design intent: a hole of `diameter` (± `tol`) whose axis passes within `pos_tol` mm of
+    /// point `at`. `axis` (optional) requires the hole axis to be parallel to that world axis.
+    /// `through` (optional): `true` = must go through the body, `false` = must be blind.
+    /// Measured on the B-rep faces, so it works on imported STEP bodies without an oplog.
+    HoleAt {
+        body: BodySel,
+        diameter: Num,
+        at: [Num; 3],
+        #[serde(default)]
+        axis: Option<CheckAxis>,
+        #[serde(default = "tol_002")]
+        tol: f64,
+        #[serde(default = "tol_005")]
+        pos_tol: f64,
+        #[serde(default)]
+        through: Option<bool>,
+    },
+    /// Design intent: exactly `count` holes of `diameter` (± `tol`) forming a pattern. With
+    /// `pcd`, the hole axes lie on a circle of that diameter around `center` (default: the
+    /// centroid of the holes) and are evenly spaced; with `spacing`, every hole's nearest
+    /// neighbour is `spacing` mm away (a linear row or a grid). Positions are checked within
+    /// `pos_tol` mm. `through` as in `hole_at`.
+    HolePattern {
+        body: BodySel,
+        diameter: Num,
+        count: usize,
+        #[serde(default)]
+        pcd: Option<Num>,
+        #[serde(default)]
+        center: Option<[Num; 3]>,
+        #[serde(default)]
+        spacing: Option<Num>,
+        #[serde(default = "tol_002")]
+        tol: f64,
+        #[serde(default = "tol_005")]
+        pos_tol: f64,
+        #[serde(default)]
+        through: Option<bool>,
+    },
+    /// Design intent: distance (mm) between two features must equal `expect` ± `tol`.
+    /// Features are a hole axis or a planar face (see `FeatureRef`); the pair must be parallel
+    /// (axis-axis, plane-plane, or axis parallel to the plane).
+    FeatureDistance {
+        body: BodySel,
+        a: FeatureRef,
+        b: FeatureRef,
+        expect: Num,
+        #[serde(default = "tol_005")]
+        tol: f64,
+    },
+    /// Design intent: a planar face whose outward normal is `normal` (within 1 degree) lies in
+    /// the plane through point `through` (within `tol` mm) and contains that point in its
+    /// extent. `min_area` (mm^2, optional) rejects slivers. Typical use: a mounting or mating
+    /// face that must exist at a given height.
+    PlanarFaceAt {
+        body: BodySel,
+        normal: [f64; 3],
+        through: [Num; 3],
+        #[serde(default)]
+        min_area: Option<Num>,
+        #[serde(default = "tol_005")]
+        tol: f64,
+    },
+    /// Design intent: the body is mirror-symmetric about the plane normal to `axis` at
+    /// `offset` mm. Passes when the volume that differs from its mirror image is at most
+    /// `tol_pct` percent of the body volume.
+    Symmetry {
+        body: BodySel,
+        axis: CheckAxis,
+        #[serde(default)]
+        offset: Option<Num>,
+        #[serde(default = "half")]
+        tol_pct: f64,
+    },
+}
+
+fn half() -> f64 {
+    0.5
+}
+
+/// A feature for `feature_distance`, picked by geometry rather than by name, so it works on
+/// any body: `{"hole": {"diameter": 6.6, "near": [10, 10, 0]}}` = the hole of that diameter
+/// whose axis is closest to `near`; `{"plane": {"normal": [0, 0, 1], "near": [0, 0, 8]}}` =
+/// the planar face with that outward normal closest to `near`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FeatureRef {
+    Hole {
+        diameter: Num,
+        near: [Num; 3],
+        #[serde(default = "tol_002")]
+        tol: f64,
+    },
+    Plane {
+        normal: [f64; 3],
+        near: [Num; 3],
+    },
 }
 
 fn deg_45() -> Num {
@@ -443,6 +540,11 @@ impl Check {
             Check::ThreadEngagement { .. } => "thread_engagement",
             Check::Fit { .. } => "fit",
             Check::GeneralTolerance { .. } => "general_tolerance",
+            Check::HoleAt { .. } => "hole_at",
+            Check::HolePattern { .. } => "hole_pattern",
+            Check::FeatureDistance { .. } => "feature_distance",
+            Check::PlanarFaceAt { .. } => "planar_face_at",
+            Check::Symmetry { .. } => "symmetry",
         }
     }
 }

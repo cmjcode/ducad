@@ -15,6 +15,7 @@ pub mod replay;
 pub mod run;
 pub mod select;
 pub mod sim;
+pub mod verify;
 
 use std::path::Path;
 
@@ -100,4 +101,23 @@ pub fn apply_params(
 /// Muat part `.ducad`.
 pub fn open_part(path: &Path) -> Result<Session, CliError> {
     Ok(Session::from_file(path)?)
+}
+
+/// Berkas STEP menurut ekstensinya (`.step` / `.stp`, huruf apa pun).
+pub fn is_step(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("step") || e.eq_ignore_ascii_case("stp"))
+}
+
+/// Isi teks berkas STEP. Byte non-UTF-8 (komentar/label lama) diganti,
+/// bukan ditolak: geometri STEP selalu ASCII.
+pub fn read_step_text(path: &Path) -> Result<String, CliError> {
+    let bytes = std::fs::read(path).map_err(|e| {
+        CliError::usage(crate::tr2(
+            format!("failed to read {}: {e}", path.display()),
+            format!("gagal membaca {}: {e}", path.display()),
+        ))
+    })?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }

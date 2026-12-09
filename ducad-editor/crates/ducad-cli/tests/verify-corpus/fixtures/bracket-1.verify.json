@@ -1,0 +1,157 @@
+{
+  "schema": "ducad.verify/1",
+  "units": "mm",
+  "process": "cnc",
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "L bracket 50 x 30 mm, 40 mm tall, base 5 mm thick"
+    },
+    {
+      "id": "R2",
+      "text": "2 + 2 through holes 5.5 mm"
+    },
+    {
+      "id": "R3",
+      "text": "inner corner fillet 3 mm"
+    },
+    {
+      "id": "R4",
+      "text": "upright wall 5 mm"
+    }
+  ],
+  "checks": [
+    {
+      "id": "size",
+      "requirement": "R1",
+      "check": "bbox_size",
+      "body": "*",
+      "expect": [
+        50,
+        30,
+        40
+      ],
+      "tol": 0.05
+    },
+    {
+      "id": "base-top",
+      "requirement": "R1",
+      "check": "planar_face_at",
+      "body": "*",
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "through": [
+        42.5,
+        15.0,
+        5
+      ],
+      "min_area": 10
+    },
+    {
+      "id": "upright-wall",
+      "requirement": "R4",
+      "check": "min_wall",
+      "body": "*",
+      "min": 4.0
+    },
+    {
+      "id": "inner-fillet",
+      "requirement": "R3",
+      "check": "min_internal_radius",
+      "body": "*",
+      "axis": "y",
+      "min": 2.7
+    },
+    {
+      "id": "base-hole-spacing",
+      "requirement": "R2",
+      "check": "feature_distance",
+      "body": "*",
+      "a": {
+        "hole": {
+          "diameter": 5.5,
+          "near": [
+            32.5,
+            9.0,
+            0
+          ]
+        }
+      },
+      "b": {
+        "plane": {
+          "normal": [
+            -1,
+            0,
+            0
+          ],
+          "near": [
+            0,
+            15.0,
+            2.5
+          ]
+        }
+      },
+      "expect": 32.5,
+      "tol": 0.05
+    },
+    {
+      "id": "base-hole-1",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 5.5,
+      "at": [
+        32.5,
+        9.0,
+        2.5
+      ],
+      "axis": "z",
+      "through": true
+    },
+    {
+      "id": "base-hole-2",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 5.5,
+      "at": [
+        32.5,
+        21.0,
+        2.5
+      ],
+      "axis": "z",
+      "through": true
+    },
+    {
+      "id": "upright-hole-1",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 5.5,
+      "at": [
+        2.5,
+        9.0,
+        26.0
+      ],
+      "axis": "x",
+      "through": true
+    },
+    {
+      "id": "upright-hole-2",
+      "requirement": "R2",
+      "check": "hole_at",
+      "body": "*",
+      "diameter": 5.5,
+      "at": [
+        2.5,
+        21.0,
+        26.0
+      ],
+      "axis": "x",
+      "through": true
+    }
+  ]
+}

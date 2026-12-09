@@ -236,6 +236,30 @@ impl Ctx<'_> {
         n.as_ref().map(|n| self.num(n)).transpose()
     }
 
+    fn arr(&self, a: &[Num; 3]) -> Result<[f64; 3], String> {
+        eval_arr(a, &self.params).map_err(|e| e.message)
+    }
+
+    fn feature(&self, f: &super::types::FeatureRef) -> Result<super::intent::FeatureQuery, String> {
+        use super::intent::FeatureQuery;
+        use super::types::FeatureRef;
+        Ok(match f {
+            FeatureRef::Hole {
+                diameter,
+                near,
+                tol,
+            } => FeatureQuery::Hole {
+                d: self.num(diameter)?,
+                tol: *tol,
+                near: self.arr(near)?,
+            },
+            FeatureRef::Plane { normal, near } => FeatureQuery::Plane {
+                normal: *normal,
+                near: self.arr(near)?,
+            },
+        })
+    }
+
     /// Ulir pada body `name`: op `thread` (tercatat di sesi) + lubang
     /// `tapped` di oplog. Lubang tapped tembus memakai kedalaman lubang
     /// terukur (kedalaman spesifikasinya hanya nilai bawaan).
@@ -793,6 +817,78 @@ impl Ctx<'_> {
                 self.opt(min_clearance)?,
                 self.opt(max_clearance)?,
             ),
+            Check::HoleAt {
+                body,
+                diameter,
+                at,
+                axis,
+                tol,
+                pos_tol,
+                through,
+            } => {
+                let (name, g) = self.one(body)?;
+                let d = self.num(diameter)?;
+                let at = self.arr(at)?;
+                super::intent::hole_at(&g.shape, d, at, *axis, *tol, *pos_tol, *through)
+                    .map(|o| o.body(&name))
+            }
+            Check::HolePattern {
+                body,
+                diameter,
+                count,
+                pcd,
+                center,
+                spacing,
+                tol,
+                pos_tol,
+                through,
+            } => {
+                let (name, g) = self.one(body)?;
+                let d = self.num(diameter)?;
+                let pcd = self.opt(pcd)?;
+                let spacing = self.opt(spacing)?;
+                let center = center.as_ref().map(|c| self.arr(c)).transpose()?;
+                super::intent::hole_pattern(
+                    &g.shape, d, *count, pcd, center, spacing, *tol, *pos_tol, *through,
+                )
+                .map(|o| o.body(&name))
+            }
+            Check::FeatureDistance {
+                body,
+                a,
+                b,
+                expect,
+                tol,
+            } => {
+                let (name, g) = self.one(body)?;
+                let (qa, qb) = (self.feature(a)?, self.feature(b)?);
+                let expect = self.num(expect)?;
+                super::intent::feature_distance_check(&g.shape, qa, qb, expect, *tol)
+                    .map(|o| o.body(&name))
+            }
+            Check::PlanarFaceAt {
+                body,
+                normal,
+                through,
+                min_area,
+                tol,
+            } => {
+                let (name, g) = self.one(body)?;
+                let through = self.arr(through)?;
+                let min_area = self.opt(min_area)?;
+                super::intent::planar_face_at(&g.shape, *normal, through, min_area, *tol)
+                    .map(|o| o.body(&name))
+            }
+            Check::Symmetry {
+                body,
+                axis,
+                offset,
+                tol_pct,
+            } => {
+                let (name, g) = self.one(body)?;
+                let offset = self.opt(offset)?.unwrap_or(0.0);
+                super::intent::symmetry(&g.shape, *axis, offset, *tol_pct).map(|o| o.body(&name))
+            }
             Check::GeneralTolerance {
                 body,
                 class,
