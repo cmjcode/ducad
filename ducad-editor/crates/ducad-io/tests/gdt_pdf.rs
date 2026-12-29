@@ -130,8 +130,11 @@ fn baseline_sheet() -> DrawingSheet {
 /// operator `arc` yang tak sah di PDF diganti kurva Bézier, dan SVG tidak
 /// lagi tercermin sumbu-Y. Yang dijaga tes ini tetap sama: menambah anotasi
 /// tidak boleh mengubah satu byte pun dari lembar tanpa anotasi.
-const BASELINE_PDF: (u64, usize) = (0xb4a7_0fc8_8a66_ee23, 11174);
-const BASELINE_SVG: (u64, usize) = (0xde5b_5eaf_aab1_3e60, 18902);
+/// PDF dan SVG direkam ulang setelah a6648a4e (simbol proyeksi sudut ketiga
+/// yang benar menggeser koordinat simbol di kepala gambar; masing-masing 8
+/// byte lebih pendek).
+const BASELINE_PDF: (u64, usize) = (0xad1e_3dad_d550_a32c, 11166);
+const BASELINE_SVG: (u64, usize) = (0xb284_4a3b_b6bd_5e3c, 18894);
 
 const MM_TO_PT: f32 = 72.0 / 25.4;
 
