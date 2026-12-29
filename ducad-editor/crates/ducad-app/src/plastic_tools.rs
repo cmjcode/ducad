@@ -255,6 +255,7 @@ impl DuCADApp {
         let mut open = true;
         let st = &mut self.plastic_tools;
         egui::Window::new(ducad_i18n::t!("plastic-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .collapsible(true)
             .resizable(false)

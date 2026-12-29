@@ -202,6 +202,7 @@ impl crate::app::DuCADApp {
         let mut copy: Option<String> = None;
         let mut report_url: Option<String> = None;
         egui::Window::new(ducad_i18n::t!("crash-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .collapsible(false)
             .resizable(true)

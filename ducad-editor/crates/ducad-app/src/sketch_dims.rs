@@ -320,19 +320,26 @@ impl DuCADApp {
             return;
         }
         let mut commit = None;
+        self.ui_lock.hold_prompt();
         egui::Area::new(egui::Id::unique("ducad-dim-angle-edit-popup"))
             .fixed_pos(pos + egui::vec2(-50.0, 14.0))
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     let resp = ui.text_edit_singleline(&mut self.sketch_dims.angle_input);
-                    if !resp.has_focus() {
+                    // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                    // sehingga klik di luar dulu tidak pernah menutup kotak.
+                    let closed_outside = resp.lost_focus();
+                    if !resp.has_focus() && !closed_outside {
                         resp.request_focus();
                     }
                     if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         self.sketch_dims.angle_edit = None;
                     } else if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         commit = self.sketch_dims.angle_input.trim().parse::<f64>().ok();
+                        self.sketch_dims.angle_edit = None;
+                    } else if closed_outside {
+                        // Klik di luar = tutup, sama dengan kotak ukuran lain.
                         self.sketch_dims.angle_edit = None;
                     }
                 });

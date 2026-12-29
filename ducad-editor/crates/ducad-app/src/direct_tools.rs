@@ -707,6 +707,7 @@ impl DuCADApp {
         let body_count = self.selected_bodies.len();
         let st = &mut self.direct_tools;
         egui::Window::new(ducad_i18n::t!("direct-title"))
+            .enabled(ducad_ui::tool_panel_enabled(ctx))
             .open(&mut open)
             .resizable(false)
             .collapsible(false)

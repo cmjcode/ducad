@@ -111,6 +111,7 @@ impl DuCADApp {
         let mut open = true;
         let mut apply = false;
         egui::Window::new(ducad_i18n::t!("text-edit-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .resizable(false)
             .collapsible(false)

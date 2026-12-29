@@ -59,6 +59,7 @@ impl DuCADApp {
             .map(|b| b.max.y + 8.0)
             .unwrap_or(screen_rect.min.y + 64.0);
         let event = egui::Area::new(egui::Id::unique("ducad-sketch-hud"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .fixed_pos(egui::pos2(screen_rect.center().x, top))
             .pivot(egui::Align2::CENTER_TOP)
             .order(egui::Order::Foreground)

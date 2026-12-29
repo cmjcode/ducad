@@ -164,6 +164,8 @@ pub struct DuCADApp {
     pub dimension_input_error: Option<String>,
     /// Jembatan agent live; mati secara default (P5.1).
     pub bridge: crate::agent_bridge::AgentBridge,
+    /// Kunci chrome saat ada popup yang harus diselesaikan (`ui_lock.rs`).
+    pub ui_lock: crate::ui_lock::UiLockState,
     /// Proposal agent yang menunggu keputusan pengguna (P8.4).
     pub pending_proposal: Option<crate::proposal_ui::ProposalView>,
     /// Hasil checks desain untuk panel & top bar (P7.5).
@@ -643,6 +645,7 @@ impl DuCADApp {
             fillet_2d_radius: 5.0,
             chamfer_2d_dist: 5.0,
             fillet_chamfer_first_line: None,
+            ui_lock: Default::default(),
             active_sketch_corner: None,
             active_sketch_fillet_arc: None,
             sketch_corner_gizmo_radius: 5.0,
@@ -1018,6 +1021,7 @@ impl DuCADApp {
             fillet_2d_radius: 5.0,
             chamfer_2d_dist: 5.0,
             fillet_chamfer_first_line: None,
+            ui_lock: Default::default(),
             active_sketch_corner: None,
             active_sketch_fillet_arc: None,
             sketch_corner_gizmo_radius: 5.0,
@@ -1658,6 +1662,7 @@ impl DuCADApp {
     pub fn viewport(&mut self, ui: &mut egui::Ui) {
         let (rect, response) =
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
+        self.ui_lock_begin_canvas(ui.ctx());
 
         // Di layar sentuh `hover_pos()` sudah kosong pada frame jari/Pencil
         // dilepas (egui mengirim `PointerGone`), padahal `clicked()` /
@@ -1739,7 +1744,10 @@ impl DuCADApp {
                 hit.pull_dir.2 as f32,
             );
 
-            if is_near_gizmo && response.drag_started_by(egui::PointerButton::Primary) {
+            if is_near_gizmo
+                && response.drag_started_by(egui::PointerButton::Primary)
+                && !self.gizmo_locked(self.extruding_face_from_gizmo)
+            {
                 self.begin_face_gizmo_drag();
             }
 
@@ -1767,7 +1775,10 @@ impl DuCADApp {
         // from the canvas response — that causes double-delta application every frame.
 
         if let Some(c) = self.selected_closed_region_centroid() {
-            if is_near_gizmo && response.drag_started_by(egui::PointerButton::Primary) {
+            if is_near_gizmo
+                && response.drag_started_by(egui::PointerButton::Primary)
+                && !self.gizmo_locked(self.extruding_from_gizmo)
+            {
                 self.begin_gizmo_drag();
             }
 
@@ -1801,8 +1812,10 @@ impl DuCADApp {
         ) || self.finger_navigation_active())
             && !is_near_gizmo
             && !self.gizmo_pointer_dragging();
-        self.handle_navigation(ui, &response, rect, allow_primary_orbit);
-        self.handle_sketch_input(ui, &response, rect, raw_cursor);
+        if self.camera_controls_enabled() {
+            self.handle_navigation(ui, &response, rect, allow_primary_orbit);
+            self.handle_sketch_input(ui, &response, rect, raw_cursor);
+        }
 
         let aspect = rect.width() / rect.height().max(1.0);
         // Direkam tiap frame supaya Vector Snapshot memakai ukuran viewport
@@ -2066,7 +2079,10 @@ impl eframe::App for DuCADApp {
             }
         }
 
-        let palette_pressed = ctx.input(|i| {
+        // Pintasan global setara dengan tombol di chrome: ikut terkunci selama ada
+        // popup yang harus diselesaikan. Simpan (⌘S) selalu boleh.
+        let keys_on = self.chrome_enabled();
+        let palette_pressed = keys_on && ctx.input(|i| {
             (i.modifiers.command && i.key_pressed(egui::Key::K))
                 || (i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::P))
         });
@@ -2074,7 +2090,7 @@ impl eframe::App for DuCADApp {
             self.palette.toggle();
         }
         // Chat AI (P13.3).
-        if ctx.input(|i| i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::A)) {
+        if keys_on && ctx.input(|i| i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::A)) {
             self.toggle_chat();
         }
         // Shortcut mode memakai ⌘⌥ (Cmd+Alt), BUKAN ⌘⇧: di macOS ⌘⇧3/4/5 adalah
@@ -2084,10 +2100,10 @@ impl eframe::App for DuCADApp {
         let mode_key = |i: &egui::InputState, key: egui::Key| {
             i.modifiers.command && i.modifiers.alt && !i.modifiers.shift && i.key_pressed(key)
         };
-        let mode_sketch_pressed = ctx.input(|i| mode_key(i, egui::Key::Num2));
-        let mode_3d_pressed = ctx.input(|i| mode_key(i, egui::Key::Num3));
-        let mode_vector_pressed = ctx.input(|i| mode_key(i, egui::Key::Num4));
-        let mode_ink_pressed = ctx.input(|i| mode_key(i, egui::Key::Num5));
+        let mode_sketch_pressed = keys_on && ctx.input(|i| mode_key(i, egui::Key::Num2));
+        let mode_3d_pressed = keys_on && ctx.input(|i| mode_key(i, egui::Key::Num3));
+        let mode_vector_pressed = keys_on && ctx.input(|i| mode_key(i, egui::Key::Num4));
+        let mode_ink_pressed = keys_on && ctx.input(|i| mode_key(i, egui::Key::Num5));
         if mode_vector_pressed {
             self.set_app_mode(crate::mode::AppMode::Vector);
         }
@@ -2101,10 +2117,13 @@ impl eframe::App for DuCADApp {
             self.exit_sketching();
         }
 
-        let undo_pressed = ctx.input(|i| {
+        // Panel Riwayat justru untuk undo/redo.
+        let undo_on = keys_on
+            || (self.tool == ToolKind::History && !self.ui_lock().locks_selection());
+        let undo_pressed = undo_on && ctx.input(|i| {
             i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::Z)
         });
-        let redo_pressed = ctx.input(|i| {
+        let redo_pressed = undo_on && ctx.input(|i| {
             i.modifiers.command
                 && (i.key_pressed(egui::Key::Y)
                     || (i.modifiers.shift && i.key_pressed(egui::Key::Z)))
@@ -2122,7 +2141,7 @@ impl eframe::App for DuCADApp {
         let save_pressed = ctx.input(|i| {
             i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::S)
         });
-        let open_pressed = ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::O));
+        let open_pressed = keys_on && ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::O));
         if save_as_pressed {
             self.save_native_as();
         } else if save_pressed {
@@ -2132,7 +2151,7 @@ impl eframe::App for DuCADApp {
             self.open_native();
         }
 
-        let z_pressed = ctx.input(|i| {
+        let z_pressed = keys_on && ctx.input(|i| {
             !i.modifiers.command
                 && !i.modifiers.alt
                 && !i.modifiers.ctrl
@@ -2178,6 +2197,11 @@ impl eframe::App for DuCADApp {
         // Sense::click_and_drag yang dialokasikan oleh viewport(). Ini memastikan
         // klik pada tombol Apply Mate, Toggle Lock, dan Flip selalu terdeteksi.
         self.show_mate_hud_ctx(&ctx, screen_rect);
+
+        // Semua popup kanvas sudah tergambar: tentukan kunci chrome frame ini.
+        self.ui_lock_end_canvas(&ctx);
+        let chrome_on = self.chrome_enabled();
+        let camera_on = self.camera_controls_enabled();
 
         let screen_center_x = screen_rect.center().x;
 
@@ -2268,6 +2292,7 @@ impl eframe::App for DuCADApp {
         if !self.drawing_sheet_state.is_open {
           if !hide_topbar {
             let topbar_resp = egui::Area::new(egui::Id::unique("ducad-topbar-area"))
+                .enabled(chrome_on)
                 .fixed_pos(header_band.min)
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
@@ -2417,6 +2442,7 @@ impl eframe::App for DuCADApp {
             if self.checks.panel_open {
                 let top = header_band.max.y + 8.0;
                 let panel_event = egui::Area::new(egui::Id::unique("ducad-checks-panel-area"))
+                    .enabled(chrome_on)
                     .fixed_pos(egui::pos2(screen_rect.max.x - 16.0, top))
                     .pivot(egui::Align2::RIGHT_TOP)
                     .order(egui::Order::Foreground)
@@ -2435,6 +2461,7 @@ impl eframe::App for DuCADApp {
                 let data = self.sim_panel_data();
                 let mut panel = std::mem::take(&mut self.sim.panel);
                 let panel_event = egui::Area::new(egui::Id::unique("ducad-sim-panel-area"))
+                    .enabled(chrome_on)
                     .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
                     .pivot(egui::Align2::LEFT_TOP)
                     .order(egui::Order::Foreground)
@@ -2452,6 +2479,7 @@ impl eframe::App for DuCADApp {
                 let data = self.industry_panel_data();
                 let mut panel = std::mem::take(&mut self.industry.panel);
                 let panel_event = egui::Area::new(egui::Id::unique("ducad-industry-panel-area"))
+                    .enabled(chrome_on)
                     .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
                     .pivot(egui::Align2::LEFT_TOP)
                     .order(egui::Order::Foreground)
@@ -2469,6 +2497,7 @@ impl eframe::App for DuCADApp {
                 let data = self.review_panel_data();
                 let mut panel = std::mem::take(&mut self.review.panel);
                 let panel_event = egui::Area::new(egui::Id::unique("ducad-review-panel-area"))
+                    .enabled(chrome_on)
                     .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
                     .pivot(egui::Align2::LEFT_TOP)
                     .order(egui::Order::Foreground)
@@ -2486,6 +2515,7 @@ impl eframe::App for DuCADApp {
                 let data = self.verify_panel_data();
                 let mut panel = std::mem::take(&mut self.verify.panel);
                 let panel_event = egui::Area::new(egui::Id::unique("ducad-verify-panel-area"))
+                    .enabled(chrome_on)
                     .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
                     .pivot(egui::Align2::LEFT_TOP)
                     .order(egui::Order::Foreground)
@@ -2508,6 +2538,7 @@ impl eframe::App for DuCADApp {
                 let data = self.mass_panel_data();
                 let mut panel = std::mem::take(&mut self.mass.panel);
                 let panel_event = egui::Area::new(egui::Id::unique("ducad-mass-panel-area"))
+                    .enabled(chrome_on)
                     .fixed_pos(egui::pos2(right, top))
                     .pivot(egui::Align2::RIGHT_TOP)
                     .order(egui::Order::Foreground)
@@ -2529,6 +2560,7 @@ impl eframe::App for DuCADApp {
             // yang pendek, tombol paling bawah (Datum, Loft) dulu menumpuk kartu.
             let rail_bounds = self.rail_bounds(&ctx, screen_rect, header_band);
             let left_toolbar_resp = egui::Area::new(egui::Id::unique("ducad-left-toolbar-area"))
+                .enabled(chrome_on)
                 .fixed_pos(egui::pos2(12.0, rail_bounds.center().y))
                 .pivot(egui::Align2::LEFT_CENTER)
                 .constrain_to(rail_bounds)
@@ -2726,6 +2758,7 @@ impl eframe::App for DuCADApp {
             let folder_pos = egui::pos2(drawer_right_x, folder_bottom_y);
 
             let area_resp = egui::Area::new(egui::Id::unique("ducad-items-drawer-area"))
+                .enabled(chrome_on)
                 .fixed_pos(folder_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3135,6 +3168,7 @@ impl eframe::App for DuCADApp {
             let datum_items = self.datum_drawer_items();
 
             let planes_area_resp = egui::Area::new(egui::Id::unique("ducad-planes-drawer-area"))
+                .enabled(chrome_on)
                 .fixed_pos(planes_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3200,6 +3234,7 @@ impl eframe::App for DuCADApp {
             let feat_pos = egui::pos2(drawer_right_x, feat_bottom_y);
 
             let feat_area_resp = egui::Area::new(egui::Id::unique("ducad-feature-tree-drawer-area"))
+                .enabled(chrome_on)
                 .fixed_pos(feat_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3344,6 +3379,7 @@ impl eframe::App for DuCADApp {
             let assem_pos = egui::pos2(drawer_right_x, assem_bottom_y);
 
             let assem_area_resp = egui::Area::new(egui::Id::unique("ducad-assembly-drawer-area"))
+                .enabled(chrome_on)
                 .fixed_pos(assem_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3595,6 +3631,7 @@ impl eframe::App for DuCADApp {
             };
 
             let draft_area_resp = egui::Area::new(egui::Id::unique("ducad-draft-heatmap-area"))
+                .enabled(chrome_on)
                 .fixed_pos(draft_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3652,6 +3689,7 @@ impl eframe::App for DuCADApp {
             };
 
             let cmf_area_resp = egui::Area::new(egui::Id::unique("ducad-cmf-drawer-area"))
+                .enabled(chrome_on)
                 .fixed_pos(cmf_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3720,6 +3758,7 @@ impl eframe::App for DuCADApp {
             };
 
             let lighting_area_resp = egui::Area::new(egui::Id::unique("ducad-lighting-drawer-area"))
+                .enabled(chrome_on)
                 .fixed_pos(lighting_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3831,6 +3870,7 @@ impl eframe::App for DuCADApp {
             let icon_sz = self.icon_size.clamp(12.0, 18.0);
             let btn_side = ducad_ui::rail_button_side(icon_sz);
             egui::Area::new(egui::Id::unique("ducad-right-rail"))
+                .enabled(chrome_on)
                 .fixed_pos(rail_pos)
                 .pivot(egui::Align2::RIGHT_CENTER)
                 .constrain_to(right_bounds)
@@ -4016,6 +4056,7 @@ impl eframe::App for DuCADApp {
                 let pill_pos = egui::pos2(screen_rect.max.x - 16.0, screen_rect.max.y - 16.0);
                 let pill_h = (icon_sz + 18.0).max(34.0);
                 egui::Area::new(egui::Id::unique("ducad-bottom-right-zoom-pill"))
+                    .enabled(camera_on)
                     .fixed_pos(pill_pos)
                     .pivot(egui::Align2::RIGHT_BOTTOM)
                     .order(egui::Order::Foreground)
@@ -4111,6 +4152,7 @@ impl eframe::App for DuCADApp {
             let viewcube_x = screen_rect.max.x - topbar_margin_right - 42.0;
             let viewcube_pos = egui::pos2(viewcube_x, viewcube_y);
             let viewcube_resp = egui::Area::new(egui::Id::unique("ducad-viewcube-area"))
+                .enabled(camera_on)
                 .fixed_pos(viewcube_pos - egui::vec2(42.0, 42.0))
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
@@ -4140,6 +4182,7 @@ impl eframe::App for DuCADApp {
             );
             // Paritas 3.13: tampilan kamera bernama.
             egui::Area::new(egui::Id::unique("ducad-named-views-btn"))
+                .enabled(chrome_on)
                 .fixed_pos(viewcube_pos + egui::vec2(-14.0, 48.0))
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
@@ -4442,6 +4485,7 @@ impl eframe::App for DuCADApp {
 
         if !self.drawing_sheet_state.is_open && (has_sketch_sel || has_face_sel || has_body_sel) {
             let context_bar = egui::Area::new(egui::Id::unique("ducad-context-action-bar-area"))
+                .enabled(chrome_on)
                 .fixed_pos(egui::pos2(screen_center_x, screen_rect.max.y - 18.0))
                 .pivot(egui::Align2::CENTER_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -4744,6 +4788,7 @@ impl eframe::App for DuCADApp {
         {
             let valid = self.node_constraint_actions();
             let picked = egui::Area::new(egui::Id::unique("ducad-node-constraint-bar"))
+                .enabled(chrome_on)
                 .fixed_pos(egui::pos2(screen_center_x, bottom_stack_top))
                 .pivot(egui::Align2::CENTER_BOTTOM)
                 .order(egui::Order::Foreground)

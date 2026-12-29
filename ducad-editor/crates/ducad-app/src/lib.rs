@@ -81,6 +81,7 @@ pub mod text_edit;
 pub mod timeline;
 pub mod types;
 pub mod ui;
+pub mod ui_lock;
 pub mod update_ui;
 pub mod vector;
 pub mod view_tools;

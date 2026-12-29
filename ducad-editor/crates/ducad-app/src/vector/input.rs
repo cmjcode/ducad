@@ -443,6 +443,7 @@ impl DuCADApp {
         let mut open = true;
         let mut apply = false;
         egui::Window::new("Transformasi Presisi")
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .resizable(false)
             .collapsible(false)

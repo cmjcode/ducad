@@ -251,6 +251,7 @@ impl UpdateCtl {
         let title = t!("update-window-title");
         let area_id = egui::Id::unique(title.as_str());
         Window::new(title.as_str())
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut is_open)
             .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
             .resizable(false)

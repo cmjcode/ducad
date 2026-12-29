@@ -287,6 +287,7 @@ impl DuCADApp {
         let mut copy_csv = false;
         let st = &mut self.motion_tools;
         egui::Window::new(ducad_i18n::t!("motion-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .collapsible(false)
             .resizable(true)

@@ -170,7 +170,7 @@ impl ContextActionBar {
                         .on_hover_text("Hanya ekstrusi garis luar (stroke) kurva");
 
                     // Global enter bila ada fokus
-                    if ui.input(|i| i.key_pressed(egui::Key::Enter)) && action.is_none() {
+                    if ui.is_enabled() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && action.is_none() {
                         action = Some(ContextAction::Extrude);
                     }
 

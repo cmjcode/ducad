@@ -82,6 +82,7 @@ impl DuCADApp {
         let mut open = true;
         let mut pick = false;
         egui::Window::new(ducad_i18n::t!("svg-insert-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .resizable(false)
             .collapsible(false)

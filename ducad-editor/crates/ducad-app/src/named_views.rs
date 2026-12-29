@@ -101,6 +101,7 @@ impl DuCADApp {
         let views: Vec<String> = self.datums.views.iter().map(|v| v.name.clone()).collect();
         let st = &mut self.named_views;
         egui::Window::new(ducad_i18n::t!("views-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)

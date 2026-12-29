@@ -236,14 +236,23 @@ impl crate::app::DuCADApp {
         let mut open = true;
         let mut restore: Option<String> = None;
         let mut discard: Option<Option<String>> = None;
-        egui::Window::new(ducad_i18n::t!("recovery-title"))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(true)
-            .default_width(460.0)
-            // Tengah layar: tanpa posisi, egui menaruhnya di (0,0) di bawah toolbar.
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+        // Modal: pengguna harus memutuskan pulihkan/buang/tutup dulu.
+        let modal = egui::Modal::new(egui::Id::unique("ducad-recovery-modal"))
             .show(ctx, |ui| {
+                ui.set_max_width(460.0);
+                ui.horizontal(|ui| {
+                    ui.strong(ducad_i18n::t!("recovery-title"));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .button(egui_icons::icons::ICON_CLOSE.codepoint)
+                            .on_hover_text(ducad_i18n::t!("guide-cancel"))
+                            .clicked()
+                        {
+                            open = false;
+                        }
+                    });
+                });
+                ui.separator();
                 ui.label(egui::RichText::new(ducad_i18n::t!("recovery-help")).small());
                 if self.recovery.entries.is_empty() {
                     ui.label(ducad_i18n::t!("recovery-empty"));
@@ -277,6 +286,9 @@ impl crate::app::DuCADApp {
                     discard = Some(None);
                 }
             });
+        if modal.is_top_modal && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            open = false;
+        }
         if let Some(k) = restore {
             self.recover_design(&k);
             self.recovery.open = false;

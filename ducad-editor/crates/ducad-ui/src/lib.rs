@@ -50,6 +50,7 @@ pub mod tool_popups;
 pub mod touch;
 pub mod top_bar;
 pub mod vector;
+pub mod ui_lock;
 pub mod viewcube;
 
 pub use vector::{
@@ -165,5 +166,6 @@ pub use top_bar::{
     TopBarZoom, ZOOM_PRESETS, ZOOM_STEP, format_zoom_percent,
 };
 pub use touch::{TapResponse, TouchDesignConfig, TouchDesignMode};
+pub use ui_lock::{chrome_enabled, set_ui_lock, tool_panel_enabled, ui_lock_flags, UiLockFlags};
 pub use viewcube::{ViewCube, ViewCubeAction};
 pub use ducad_i18n::{current_language, set_language, t, Language};

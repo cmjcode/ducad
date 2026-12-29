@@ -144,6 +144,7 @@ impl DuCADApp {
         let mut export = false;
         let st = &mut self.view_tools;
         egui::Window::new(ducad_i18n::t!("png-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
@@ -180,6 +181,7 @@ impl DuCADApp {
         let has_snapshot = self.view_tools.snapshot.is_some();
         let rows = &self.view_tools.diff_rows;
         egui::Window::new(ducad_i18n::t!("compare-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .resizable(true)
             .collapsible(false)

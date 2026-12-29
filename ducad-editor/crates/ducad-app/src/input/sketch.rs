@@ -1279,6 +1279,17 @@ impl DuCADApp {
             return;
         }
 
+        // Ada popup yang harus diselesaikan: klik dan tombol di kanvas tidak
+        // memilih, menggambar, atau ganti tool. Enter/Esc milik popup itu
+        // ditangani di `overlay/dimensions.rs`.
+        if self.canvas_selection_locked() {
+            self.hovered = None;
+            self.hovered_vertex_marker = None;
+            self.hovered_corner_2d = None;
+            self.last_snap = None;
+            return;
+        }
+
         if self.handle_plane_activation(ui, response, rect) {
             return;
         }
@@ -1403,13 +1414,15 @@ impl DuCADApp {
                     self.set_tool(ToolKind::Select);
                 }
             }
-            if ui.input(|i| !i.modifiers.command && !i.modifiers.ctrl && !i.modifiers.alt && i.key_pressed(egui::Key::S)) && !self.is_sketching {
+            // Pintasan pindah tool setara dengan toolbar yang sedang terkunci.
+            let tool_keys_on = self.chrome_enabled();
+            if tool_keys_on && ui.input(|i| !i.modifiers.command && !i.modifiers.ctrl && !i.modifiers.alt && i.key_pressed(egui::Key::S)) && !self.is_sketching {
                 self.enter_sketching();
             }
-            if ui.input(|i| !i.modifiers.command && !i.modifiers.ctrl && !i.modifiers.alt && i.key_pressed(egui::Key::P)) && !self.is_sketching {
+            if tool_keys_on && ui.input(|i| !i.modifiers.command && !i.modifiers.ctrl && !i.modifiers.alt && i.key_pressed(egui::Key::P)) && !self.is_sketching {
                 self.set_tool(ToolKind::Pattern);
             }
-            if self.is_sketching {
+            if self.is_sketching && tool_keys_on {
                 if ui.input(|i| !i.modifiers.command && !i.modifiers.ctrl && !i.modifiers.alt && i.key_pressed(egui::Key::D))
                     && self.tool == ToolKind::Select
                 {

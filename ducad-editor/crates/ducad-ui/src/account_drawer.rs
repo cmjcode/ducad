@@ -138,7 +138,10 @@ impl AccountDrawer {
             anchor_rect.bottom() + 6.0,
         );
 
+        // Konfirmasi hapus akun wajib dijawab: hanya dua tombolnya yang aktif.
+        let confirming = cloud.confirm_account_delete && account.is_some();
         let area_res = Area::new(egui::Id::unique("ducad_account_popup"))
+            .enabled(crate::chrome_enabled(ctx) || confirming)
             .order(Order::Foreground)
             .fixed_pos(popup_pos)
             .show(ctx, |ui| {
@@ -165,7 +168,8 @@ impl AccountDrawer {
                                     .color(TEXT_PRIMARY),
                             );
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let close_btn = ui.add(
+                                let close_btn = ui.add_enabled(
+                                    !confirming,
                                     egui::Button::new(
                                         RichText::new(ICON_CLOSE.codepoint)
                                             .size(14.0)
@@ -199,7 +203,7 @@ impl AccountDrawer {
             });
 
         // Klik di luar area popup untuk menutup
-        if ctx.input(|i| i.pointer.any_pressed()) {
+        if !confirming && ctx.input(|i| i.pointer.any_pressed()) {
             if let Some(pos) = ctx.input(|i| i.pointer.interact_pos()) {
                 if !area_res.response.rect.contains(pos) && !anchor_rect.contains(pos) {
                     return Some(AccountDrawerEvent::Close);
@@ -221,103 +225,106 @@ impl AccountDrawer {
         // (mis. Apple) atau foto provider gagal dimuat — bukan selagi diunduh.
         let can_upload = avatar.photo.is_none() && !avatar.loading && !avatar.uploading;
 
-        // Kartu profil: foto akun login (atau inisial) + nama + email
-        ui.horizontal(|ui| {
-            let sense = if can_upload { Sense::click() } else { Sense::hover() };
-            let (rect, resp) = ui.allocate_exact_size(Vec2::splat(40.0), sense);
-            paint_avatar(
-                ui,
-                rect,
-                avatar.photo,
-                &account.initials(),
-                Stroke::new(1.5, ACCENT_BLUE),
-            );
-            if can_upload {
-                // Lencana kamera kecil di pojok: avatar bisa diklik untuk unggah.
-                let badge = rect.right_bottom() - Vec2::splat(6.0);
-                ui.painter().circle_filled(badge, 8.0, ACCENT_BLUE);
-                ui.painter().circle_stroke(badge, 8.0, Stroke::new(1.5, BG_POPUP_DARK));
-                ui.painter().text(
-                    badge,
-                    Align2::CENTER_CENTER,
-                    ICON_ADD_A_PHOTO.codepoint,
-                    egui::FontId::proportional(10.0),
-                    Color32::WHITE,
+        ui.add_enabled_ui(!cloud.confirm_account_delete, |ui| {
+            // Kartu profil: foto akun login (atau inisial) + nama + email
+            ui.horizontal(|ui| {
+                let sense = if can_upload { Sense::click() } else { Sense::hover() };
+                let (rect, resp) = ui.allocate_exact_size(Vec2::splat(40.0), sense);
+                paint_avatar(
+                    ui,
+                    rect,
+                    avatar.photo,
+                    &account.initials(),
+                    Stroke::new(1.5, ACCENT_BLUE),
                 );
-                if resp.on_hover_text("Unggah foto profil").clicked() {
+                if can_upload {
+                    // Lencana kamera kecil di pojok: avatar bisa diklik untuk unggah.
+                    let badge = rect.right_bottom() - Vec2::splat(6.0);
+                    ui.painter().circle_filled(badge, 8.0, ACCENT_BLUE);
+                    ui.painter().circle_stroke(badge, 8.0, Stroke::new(1.5, BG_POPUP_DARK));
+                    ui.painter().text(
+                        badge,
+                        Align2::CENTER_CENTER,
+                        ICON_ADD_A_PHOTO.codepoint,
+                        egui::FontId::proportional(10.0),
+                        Color32::WHITE,
+                    );
+                    if resp.on_hover_text("Unggah foto profil").clicked() {
+                        *event = Some(AccountDrawerEvent::UploadPhoto);
+                    }
+                }
+
+                ui.add_space(6.0);
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(account.display_title())
+                            .size(14.0)
+                            .strong()
+                            .color(TEXT_PRIMARY),
+                    );
+                    ui.label(
+                        RichText::new(&account.email)
+                            .size(11.0)
+                            .color(TEXT_SECONDARY),
+                    );
+                });
+            });
+
+            if can_upload {
+                ui.add_space(8.0);
+                let upload_btn = ui.add_sized(
+                    [ui.available_width(), 28.0],
+                    egui::Button::new(
+                        RichText::new(format!("{}  Unggah foto profil", ICON_ADD_A_PHOTO.codepoint))
+                            .size(12.0)
+                            .color(TEXT_PRIMARY),
+                    )
+                    .fill(BG_CARD_DARK)
+                    .stroke(Stroke::new(1.0, BORDER_SUBTLE))
+                    .corner_radius(CornerRadius::same(6)),
+                );
+                if upload_btn.clicked() {
                     *event = Some(AccountDrawerEvent::UploadPhoto);
                 }
-            }
-
-            ui.add_space(6.0);
-            ui.vertical(|ui| {
+            } else if avatar.uploading {
+                ui.add_space(8.0);
                 ui.label(
-                    RichText::new(account.display_title())
-                        .size(14.0)
-                        .strong()
-                        .color(TEXT_PRIMARY),
-                );
-                ui.label(
-                    RichText::new(&account.email)
-                        .size(11.0)
+                    RichText::new(format!("{}  Mengunggah foto profil…", ICON_SYNC.codepoint))
+                        .size(11.5)
                         .color(TEXT_SECONDARY),
                 );
-            });
-        });
+            }
+            if let Some(err) = avatar.error {
+                ui.add_space(4.0);
+                ui.label(RichText::new(err).size(11.0).color(ACCENT_RED));
+            }
 
-        if can_upload {
-            ui.add_space(8.0);
-            let upload_btn = ui.add_sized(
-                [ui.available_width(), 28.0],
+            ui.add_space(10.0);
+            Self::render_tier(ui, cloud.tier);
+            ui.add_space(10.0);
+            Self::render_cloud(ui, cloud, event);
+            ui.add_space(12.0);
+
+            // Tombol keluar: gaya destruktif sekunder — isi merah tipis, teks
+            // merah terang supaya terbaca di atas latar popup gelap.
+            let logout_btn = ui.add_sized(
+                [ui.available_width(), 30.0],
                 egui::Button::new(
-                    RichText::new(format!("{}  Unggah foto profil", ICON_ADD_A_PHOTO.codepoint))
-                        .size(12.0)
-                        .color(TEXT_PRIMARY),
+                    RichText::new(format!("{} Keluar dari Akun", ICON_LOGOUT.codepoint))
+                        .size(12.5)
+                        .strong()
+                        .color(ACCENT_RED),
                 )
-                .fill(BG_CARD_DARK)
-                .stroke(Stroke::new(1.0, BORDER_SUBTLE))
+                .fill(ACCENT_RED.gamma_multiply(0.12))
+                .stroke(Stroke::new(1.0, ACCENT_RED.gamma_multiply(0.5)))
                 .corner_radius(CornerRadius::same(6)),
             );
-            if upload_btn.clicked() {
-                *event = Some(AccountDrawerEvent::UploadPhoto);
+
+            if logout_btn.clicked() {
+                *event = Some(AccountDrawerEvent::Logout);
             }
-        } else if avatar.uploading {
-            ui.add_space(8.0);
-            ui.label(
-                RichText::new(format!("{}  Mengunggah foto profil…", ICON_SYNC.codepoint))
-                    .size(11.5)
-                    .color(TEXT_SECONDARY),
-            );
-        }
-        if let Some(err) = avatar.error {
-            ui.add_space(4.0);
-            ui.label(RichText::new(err).size(11.0).color(ACCENT_RED));
-        }
 
-        ui.add_space(10.0);
-        Self::render_tier(ui, cloud.tier);
-        ui.add_space(10.0);
-        Self::render_cloud(ui, cloud, event);
-        ui.add_space(12.0);
-
-        // Tombol keluar: gaya destruktif sekunder — isi merah tipis, teks
-        // merah terang supaya terbaca di atas latar popup gelap.
-        let logout_btn = ui.add_sized(
-            [ui.available_width(), 30.0],
-            egui::Button::new(
-                RichText::new(format!("{} Keluar dari Akun", ICON_LOGOUT.codepoint))
-                    .size(12.5)
-                    .strong()
-                    .color(ACCENT_RED),
-            )
-            .fill(ACCENT_RED.gamma_multiply(0.12))
-            .stroke(Stroke::new(1.0, ACCENT_RED.gamma_multiply(0.5)))
-            .corner_radius(CornerRadius::same(6)),
-        );
-
-        if logout_btn.clicked() {
-            *event = Some(AccountDrawerEvent::Logout);
-        }
+        });
 
         ui.add_space(8.0);
         if cloud.confirm_account_delete {

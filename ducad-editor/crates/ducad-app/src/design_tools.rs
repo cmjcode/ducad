@@ -208,6 +208,7 @@ impl DuCADApp {
         let design = self.agent_meta.design.clone();
         let state = &mut self.design_tools;
         egui::Window::new(ducad_i18n::t!("params-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .resizable(true)
             .collapsible(false)
@@ -273,6 +274,7 @@ impl DuCADApp {
         let mut open = true;
         let mut copy = false;
         egui::Window::new(ducad_i18n::t!("inspect-title"))
+            .enabled(ducad_ui::chrome_enabled(ctx))
             .open(&mut open)
             .resizable(true)
             .collapsible(false)

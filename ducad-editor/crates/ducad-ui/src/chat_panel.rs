@@ -796,6 +796,7 @@ impl ChatPanel {
             - 2.0 * glass.stroke.width)
             .max(200.0);
         egui::Window::new(t!("chat-title"))
+            .enabled(crate::chrome_enabled(&ctx))
             .id(Self::area_id())
             .title_bar(false)
             .anchor(

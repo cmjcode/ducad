@@ -106,7 +106,9 @@ pub fn render_bottom_right_panel_custom<R>(
     let margin_right = 16.0;
     let pos = Pos2::new(screen_rect.max.x - margin_right, anchor_bottom_y);
 
+    let enabled = crate::tool_panel_enabled(ctx);
     let area_response = egui::Area::new(Id::unique(id_str))
+        .enabled(enabled)
         .fixed_pos(pos)
         .pivot(Align2::RIGHT_BOTTOM)
         .constrain_to(screen_rect)
@@ -187,8 +189,8 @@ pub fn render_bottom_right_panel_custom<R>(
             });
         });
 
-    // ESC key untuk tutup popup
-    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    // ESC key untuk tutup popup (bukan saat Esc milik kotak angka di kanvas)
+    if enabled && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         close_clicked = true;
     }
 

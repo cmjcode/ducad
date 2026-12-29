@@ -155,6 +155,7 @@ impl DuCADApp {
     ) {
         let popup_rect =
             egui::Rect::from_center_size(pos_2d + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
+        self.ui_lock.hold_prompt();
         egui::Area::new(egui::Id::unique(("ducad-dim-pill-edit-popup", id.data().as_ffi())))
             .fixed_pos(popup_rect.min)
             .order(egui::Order::Foreground)
@@ -163,7 +164,10 @@ impl DuCADApp {
                     let resp = ui.text_edit_singleline(&mut self.editing_dimension_input);
                     // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                     // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                    if !resp.has_focus() {
+                    // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                    // sehingga klik di luar dulu tidak pernah menutup kotak.
+                    let closed_outside = resp.lost_focus();
+                    if !resp.has_focus() && !closed_outside {
                         resp.request_focus();
                     }
                     if let Some(err) = &self.dimension_input_error {
@@ -183,8 +187,9 @@ impl DuCADApp {
                             }
                             Err(e) => self.dimension_input_error = Some(e),
                         }
-                    } else if resp.lost_focus() && self.dimension_input_error.is_none() {
+                    } else if closed_outside {
                         self.editing_dimension_entity = None;
+                        self.dimension_input_error = None;
                     }
                 });
             });
@@ -428,6 +433,7 @@ impl DuCADApp {
                                 pos_2d + egui::vec2(0.0, 28.0),
                                 egui::vec2(100.0, 32.0),
                             );
+                            self.ui_lock.hold_prompt();
                             egui::Area::new(egui::Id::unique((
                                 "ducad-edge-dim-edit-popup",
                                 bid_raw,
@@ -441,7 +447,10 @@ impl DuCADApp {
                                         ui.text_edit_singleline(&mut self.editing_edge_dim_input);
                                     // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                                     // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                                    if !resp.has_focus() {
+                                    // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                                    // sehingga klik di luar dulu tidak pernah menutup kotak.
+                                    let closed_outside = resp.lost_focus();
+                                    if !resp.has_focus() && !closed_outside {
                                         resp.request_focus();
                                     }
                                     if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -453,7 +462,7 @@ impl DuCADApp {
                                             edge_dim_commit = Some((id, edge_idx, new_len_mm));
                                         }
                                         self.editing_edge_dim = None;
-                                    } else if resp.lost_focus() {
+                                    } else if closed_outside {
                                         self.editing_edge_dim = None;
                                     }
                                 });
@@ -695,6 +704,7 @@ impl DuCADApp {
                                 pos_2d + egui::vec2(0.0, 28.0),
                                 egui::vec2(100.0, 32.0),
                             );
+                            self.ui_lock.hold_prompt();
                             egui::Area::new(egui::Id::unique(("ducad-constraint-dim-popup", c_idx)))
                                 .fixed_pos(popup_rect.min)
                                 .order(egui::Order::Foreground)
@@ -703,7 +713,10 @@ impl DuCADApp {
                                         let r = ui.text_edit_singleline(&mut self.editing_dimension_input);
                                         // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                                         // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                                        if !r.has_focus() {
+                                        // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                                        // sehingga klik di luar dulu tidak pernah menutup kotak.
+                                        let closed_outside = r.lost_focus();
+                                        if !r.has_focus() && !closed_outside {
                                             r.request_focus();
                                         }
                                         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -728,7 +741,7 @@ impl DuCADApp {
                                                 }
                                                 Err(e) => self.dimension_input_error = Some(e),
                                             }
-                                        } else if r.lost_focus() {
+                                        } else if closed_outside {
                                             self.editing_constraint_idx = None;
                                         }
                                     });
@@ -906,6 +919,9 @@ impl DuCADApp {
             self.staged_mate_kind = None;
             self.staged_mate_targets.clear();
         }
+        if self.staged_mate_kind.is_some() {
+            self.ui_lock.hold_prompt();
+        }
     }
 
     /// Popup kotak angka presisi di bawah pill gizmo (extrude profil, tarik
@@ -921,6 +937,7 @@ impl DuCADApp {
         pill_pos: egui::Pos2,
         input: &mut String,
         select_all: &mut bool,
+        confirm: bool,
     ) -> GizmoPopupOutcome {
         let popup_rect = egui::Rect::from_center_size(
             pill_pos + egui::vec2(0.0, 28.0),
@@ -953,10 +970,12 @@ impl DuCADApp {
                     }
                     if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = GizmoPopupOutcome::Cancel;
-                    } else if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                        outcome = match input.trim().replace(',', ".").parse::<f64>() {
-                            Ok(v) if v.is_finite() => GizmoPopupOutcome::Commit(v),
-                            _ => GizmoPopupOutcome::Invalid,
+                    } else if confirm || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        // `confirm`: centang diklik. Harus memakai angka yang
+                        // terketik, sama seperti Enter.
+                        outcome = match Self::parse_gizmo_input(input) {
+                            Some(v) => GizmoPopupOutcome::Commit(v),
+                            None => GizmoPopupOutcome::Invalid,
                         };
                     } else if resp.lost_focus() {
                         outcome = GizmoPopupOutcome::Dismiss;
@@ -964,6 +983,50 @@ impl DuCADApp {
                 });
             });
         outcome
+    }
+
+    /// Terapkan radius/jarak yang diketik (satuan tampilan) pada vertex aktif.
+    fn commit_typed_vertex_radius(&mut self, val: f64) {
+        let mag = self.unit.to_internal_mm(val).abs();
+        let signed_r = match self.round_gizmo_style {
+            crate::types::RoundStyle::Chamfer => -mag,
+            crate::types::RoundStyle::Fillet => mag,
+        };
+        self.vertex_gizmo_dimension_editing = false;
+        if mag < Self::ROUND_SHARP_MM {
+            self.clear_round_gizmo(RoundKind::Vertex);
+        } else if self.update_round_preview_cache(RoundKind::Vertex, signed_r) {
+            self.vertex_gizmo_radius = signed_r;
+            self.commit_vertex_fillet();
+        } else {
+            self.model_status =
+                Some("Radius itu tidak bisa diterapkan pada vertex ini".to_string());
+        }
+        self.filleting_vertex_from_gizmo = false;
+    }
+
+    /// Terapkan radius/jarak yang diketik (satuan tampilan) pada edge aktif.
+    fn commit_typed_edge_radius(&mut self, val: f64) {
+        let mag = self.unit.to_internal_mm(val).abs();
+        let signed_r = match self.round_gizmo_style {
+            crate::types::RoundStyle::Chamfer => -mag,
+            crate::types::RoundStyle::Fillet => mag,
+        };
+        self.edge_gizmo_dimension_editing = false;
+        if mag < Self::ROUND_SHARP_MM {
+            self.clear_round_gizmo(RoundKind::Edge);
+        } else if self.update_round_preview_cache(RoundKind::Edge, signed_r) {
+            self.edge_gizmo_radius = signed_r;
+            self.commit_edge_fillet_single();
+        } else {
+            self.model_status =
+                Some("Radius itu tidak bisa diterapkan pada tepi ini".to_string());
+        }
+        self.filleting_edge_from_gizmo = false;
+    }
+
+    fn parse_gizmo_input(text: &str) -> Option<f64> {
+        text.trim().replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite())
     }
 
     /// Bila pengguna mulai mengetik angka saat sebuah gizmo menunggu konfirmasi
@@ -1013,19 +1076,24 @@ impl DuCADApp {
             }
         }
 
+        // Selama ada popup yang harus diselesaikan, pill/handle/gizmo lain di
+        // kanvas redup dan tidak bisa diklik. Kotak angka sendiri adalah `Area`
+        // terpisah sehingga tetap aktif.
+        let others_locked = self.overlay_locked(false);
+        let mut dims_ui = crate::ui_lock::overlay_layer(ui, "dims", others_locked);
         if self.show_all_dimensions {
-            self.render_all_element_dimensions(ui, rect);
+            self.render_all_element_dimensions(&mut dims_ui, rect);
         }
         // Lingkaran: garis + ukuran radius selalu tampil saat sketching.
-        self.render_circle_radius_dimensions(ui, rect);
-        self.render_sketch_angle_dimension(ui, rect);
+        self.render_circle_radius_dimensions(&mut dims_ui, rect);
+        self.render_sketch_angle_dimension(&mut dims_ui, rect);
         self.paint_sim_overlay(ui, rect);
         self.paint_mass_marker(ui, rect);
         self.paint_loose_ends(ui, rect);
         self.paint_motion_trace(ui, rect);
         self.paint_inspect_overlay(ui, rect);
         self.paint_linked_entities(ui, rect);
-        self.show_constraint_glyphs(ui, rect);
+        self.show_constraint_glyphs(&mut dims_ui, rect);
         self.paint_datum_labels(ui, rect);
 
         // Mate HUD sekarang di-render oleh show_mate_hud_ctx() di luar CentralPanel
@@ -1068,6 +1136,9 @@ impl DuCADApp {
                 } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     self.cancel_staged_revolve();
                 }
+            }
+            if self.revolve_staged_axis.is_some() {
+                self.ui_lock.hold_prompt();
             }
         } else if self.tool == ToolKind::Loft {
             let all_regions = ducad_sketch::region::find_closed_regions(self.sketch());
@@ -1168,6 +1239,9 @@ impl DuCADApp {
                 } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     self.cancel_staged_loft();
                 }
+            }
+            if self.loft_staged_body_id.is_some() {
+                self.ui_lock.hold_prompt();
             }
 
             ToolGuides::render_tool_guide(
@@ -1740,6 +1814,8 @@ impl DuCADApp {
             }
 
             if has_selection {
+                let mut layer = crate::ui_lock::overlay_layer(ui, "pattern", others_locked);
+                let ui = &mut layer;
                 // Compute Centroid
                 let centroid_3d = if is_3d {
                     let mut sum_c = Vec3::ZERO;
@@ -1800,6 +1876,7 @@ impl DuCADApp {
                             }
                             if self.pattern_dimension_editing_x {
                                 let popup_rect = egui::Rect::from_center_size(pill_pos_x + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
+                                self.ui_lock.hold_prompt();
                                 egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-x"))
                                     .fixed_pos(popup_rect.min)
                                     .order(egui::Order::Foreground)
@@ -1808,7 +1885,10 @@ impl DuCADApp {
                                             let resp = ui.text_edit_singleline(&mut self.pattern_dimension_edit_input);
                                             // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                                             // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                                            if !resp.has_focus() {
+                                            // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                                            // sehingga klik di luar dulu tidak pernah menutup kotak.
+                                            let closed_outside = resp.lost_focus();
+                                            if !resp.has_focus() && !closed_outside {
                                                 resp.request_focus();
                                             }
                                             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -1818,7 +1898,7 @@ impl DuCADApp {
                                                     self.pattern_pitch_x = self.unit.to_internal_mm(val).max(1.0);
                                                 }
                                                 self.pattern_dimension_editing_x = false;
-                                            } else if resp.lost_focus() {
+                                            } else if closed_outside {
                                                 self.pattern_dimension_editing_x = false;
                                             }
                                         });
@@ -1862,6 +1942,7 @@ impl DuCADApp {
                             }
                             if self.pattern_dimension_editing_y {
                                 let popup_rect = egui::Rect::from_center_size(pill_pos_y + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
+                                self.ui_lock.hold_prompt();
                                 egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-y"))
                                     .fixed_pos(popup_rect.min)
                                     .order(egui::Order::Foreground)
@@ -1870,7 +1951,10 @@ impl DuCADApp {
                                             let resp = ui.text_edit_singleline(&mut self.pattern_dimension_edit_input);
                                             // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                                             // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                                            if !resp.has_focus() {
+                                            // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                                            // sehingga klik di luar dulu tidak pernah menutup kotak.
+                                            let closed_outside = resp.lost_focus();
+                                            if !resp.has_focus() && !closed_outside {
                                                 resp.request_focus();
                                             }
                                             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -1880,7 +1964,7 @@ impl DuCADApp {
                                                     self.pattern_pitch_y = self.unit.to_internal_mm(val).max(1.0);
                                                 }
                                                 self.pattern_dimension_editing_y = false;
-                                            } else if resp.lost_focus() {
+                                            } else if closed_outside {
                                                 self.pattern_dimension_editing_y = false;
                                             }
                                         });
@@ -1925,6 +2009,7 @@ impl DuCADApp {
                                 }
                                 if self.pattern_dimension_editing_z {
                                     let popup_rect = egui::Rect::from_center_size(pill_pos_z + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
+                                    self.ui_lock.hold_prompt();
                                     egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-z"))
                                         .fixed_pos(popup_rect.min)
                                         .order(egui::Order::Foreground)
@@ -1933,7 +2018,10 @@ impl DuCADApp {
                                                 let resp = ui.text_edit_singleline(&mut self.pattern_dimension_edit_input);
                                                 // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                                                 // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                                                if !resp.has_focus() {
+                                                // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                                                // sehingga klik di luar dulu tidak pernah menutup kotak.
+                                                let closed_outside = resp.lost_focus();
+                                                if !resp.has_focus() && !closed_outside {
                                                     resp.request_focus();
                                                 }
                                                 if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -1943,7 +2031,7 @@ impl DuCADApp {
                                                         self.pattern_pitch_z = self.unit.to_internal_mm(val).max(1.0);
                                                     }
                                                     self.pattern_dimension_editing_z = false;
-                                                } else if resp.lost_focus() {
+                                                } else if closed_outside {
                                                     self.pattern_dimension_editing_z = false;
                                                 }
                                             });
@@ -2036,6 +2124,7 @@ impl DuCADApp {
                             }
                             if self.pattern_dimension_editing_angle {
                                 let popup_rect = egui::Rect::from_center_size(pill_pos_ang + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
+                                self.ui_lock.hold_prompt();
                                 egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-ang"))
                                     .fixed_pos(popup_rect.min)
                                     .order(egui::Order::Foreground)
@@ -2044,7 +2133,10 @@ impl DuCADApp {
                                             let resp = ui.text_edit_singleline(&mut self.pattern_dimension_edit_input);
                                             // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                                             // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                                            if !resp.has_focus() {
+                                            // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                                            // sehingga klik di luar dulu tidak pernah menutup kotak.
+                                            let closed_outside = resp.lost_focus();
+                                            if !resp.has_focus() && !closed_outside {
                                                 resp.request_focus();
                                             }
                                             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -2054,7 +2146,7 @@ impl DuCADApp {
                                                     self.pattern_circ_angle_deg = val.clamp(-360.0, 360.0);
                                                 }
                                                 self.pattern_dimension_editing_angle = false;
-                                            } else if resp.lost_focus() {
+                                            } else if closed_outside {
                                                 self.pattern_dimension_editing_angle = false;
                                             }
                                         });
@@ -2099,6 +2191,7 @@ impl DuCADApp {
                             }
                             if self.pattern_dimension_editing_radius {
                                 let popup_rect = egui::Rect::from_center_size(pill_pos_rad + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
+                                self.ui_lock.hold_prompt();
                                 egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-rad"))
                                     .fixed_pos(popup_rect.min)
                                     .order(egui::Order::Foreground)
@@ -2107,7 +2200,10 @@ impl DuCADApp {
                                             let resp = ui.text_edit_singleline(&mut self.pattern_dimension_edit_input);
                                             // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                                             // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                                            if !resp.has_focus() {
+                                            // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                                            // sehingga klik di luar dulu tidak pernah menutup kotak.
+                                            let closed_outside = resp.lost_focus();
+                                            if !resp.has_focus() && !closed_outside {
                                                 resp.request_focus();
                                             }
                                             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -2117,7 +2213,7 @@ impl DuCADApp {
                                                     self.pattern_circ_radius = self.unit.to_internal_mm(val).max(0.5);
                                                 }
                                                 self.pattern_dimension_editing_radius = false;
-                                            } else if resp.lost_focus() {
+                                            } else if closed_outside {
                                                 self.pattern_dimension_editing_radius = false;
                                             }
                                         });
@@ -2477,6 +2573,8 @@ impl DuCADApp {
 
         if self.tool == ToolKind::Select {
             if let Some(centroid) = self.selected_closed_region_centroid() {
+                let mut layer = crate::ui_lock::overlay_layer(ui, "extrude", self.gizmo_locked(self.extruding_from_gizmo || self.gizmo_dimension_editing));
+                let ui = &mut layer;
                 // Pengaman drag yatim: bila tombol sudah dilepas tetapi
                 // `drag_stopped()` tidak pernah sampai (mis. widget handle
                 // dibuat ulang dengan id lain), commit/reset agar pointer tidak
@@ -2536,6 +2634,7 @@ impl DuCADApp {
                 // saat objek baru dipilih belum ada angka yang ditampilkan.
                 let show_pill = self.gizmo_dimension_editing
                     || (self.extruding_from_gizmo && self.gizmo_distance.abs() > 1e-4);
+                let mut confirm_typed = false;
                 if show_pill {
                     let text = self.unit.format(self.gizmo_distance.abs());
                     let pill_resp = CanvasHud::render_interactive_dimension_pill(
@@ -2558,6 +2657,9 @@ impl DuCADApp {
                             "extrude-profile",
                             pill_resp.rect,
                         ) {
+                            Some(GizmoConfirmAction::Commit) if self.gizmo_dimension_editing => {
+                                confirm_typed = true;
+                            }
                             Some(GizmoConfirmAction::Commit) => {
                                 self.update_gizmo_boolean_detection();
                                 self.commit_gizmo_extrusion();
@@ -2588,6 +2690,7 @@ impl DuCADApp {
                         pill_pos,
                         &mut self.gizmo_edit_input,
                         &mut self.gizmo_edit_select_all,
+                        confirm_typed,
                     ) {
                         GizmoPopupOutcome::Commit(val) => {
                             let dist = self.unit.to_internal_mm(val);
@@ -2624,12 +2727,17 @@ impl DuCADApp {
                         GizmoPopupOutcome::Open => {}
                     }
                 }
+                if self.gizmo_staged || self.gizmo_dimension_editing {
+                    self.ui_lock.hold_prompt();
+                }
             }
         }
         }
 
         if self.active_vertex.is_none() && self.active_edge.is_none() && self.active_sketch_corner.is_none() {
             if let Some((_, _, hit)) = &self.active_face {
+                let mut layer = crate::ui_lock::overlay_layer(ui, "face", self.gizmo_locked(self.extruding_face_from_gizmo || self.face_gizmo_dimension_editing));
+                let ui = &mut layer;
                 let anchor = hit.gizmo_anchor();
                 let c_base = Vec3::new(anchor.0 as f32, anchor.1 as f32, anchor.2 as f32);
                 let pull_dir = Vec3::new(
@@ -2703,12 +2811,16 @@ impl DuCADApp {
                         self.face_gizmo_input_text()
                     };
                 }
+                let mut confirm_typed = false;
                 if self.face_gizmo_staged {
                     match CanvasHud::render_gizmo_confirm_buttons(
                         ui,
                         "extrude-face",
                         pill_resp.rect,
                     ) {
+                        Some(GizmoConfirmAction::Commit) if self.face_gizmo_dimension_editing => {
+                            confirm_typed = true;
+                        }
                         Some(GizmoConfirmAction::Commit) => self.commit_face_gizmo_extrusion(),
                         Some(GizmoConfirmAction::Cancel) => self.cancel_face_gizmo_extrusion(),
                         None => {}
@@ -2758,6 +2870,7 @@ impl DuCADApp {
                         pill_pos,
                         &mut self.face_gizmo_edit_input,
                         &mut self.gizmo_edit_select_all,
+                        confirm_typed,
                     ) {
                         GizmoPopupOutcome::Commit(val) => {
                             // Angka = ukuran hasil (tinggi/radius akhir) bila dasar
@@ -2783,11 +2896,16 @@ impl DuCADApp {
                         GizmoPopupOutcome::Open => {}
                     }
                 }
+                if self.face_gizmo_staged || self.face_gizmo_dimension_editing {
+                    self.ui_lock.hold_prompt();
+                }
             }
         }
         }
 
         if let Some((c_base, pull_dir)) = self.active_vertex_gizmo_dir() {
+            let mut layer = crate::ui_lock::overlay_layer(ui, "vertex", self.overlay_locked(self.vertex_round_pending() || self.filleting_vertex_from_gizmo));
+            let ui = &mut layer;
             let z_pos = 18.0;
             let handle_3d = c_base + pull_dir * z_pos;
 
@@ -2913,24 +3031,10 @@ impl DuCADApp {
                         pill_pos,
                         &mut self.vertex_gizmo_edit_input,
                         &mut self.gizmo_edit_select_all,
+                        false,
                     ) {
                         GizmoPopupOutcome::Commit(val) => {
-                            let mag = self.unit.to_internal_mm(val).abs();
-                            let signed_r = match self.round_gizmo_style {
-                                crate::types::RoundStyle::Chamfer => -mag,
-                                crate::types::RoundStyle::Fillet => mag,
-                            };
-                            self.vertex_gizmo_dimension_editing = false;
-                            if mag < Self::ROUND_SHARP_MM {
-                                self.clear_round_gizmo(RoundKind::Vertex);
-                            } else if self.update_round_preview_cache(RoundKind::Vertex, signed_r) {
-                                self.vertex_gizmo_radius = signed_r;
-                                self.commit_vertex_fillet();
-                            } else {
-                                self.model_status =
-                                    Some("Radius itu tidak bisa diterapkan pada vertex ini".to_string());
-                            }
-                            self.filleting_vertex_from_gizmo = false;
+                            self.commit_typed_vertex_radius(val);
                         }
                         GizmoPopupOutcome::Invalid => {
                             self.model_status = Some("Nilai radius tidak valid".to_string());
@@ -3047,6 +3151,15 @@ impl DuCADApp {
                                 self.unit.to_display_val(self.vertex_gizmo_radius.abs())
                             );
                         }
+                        // Kotak angka terbuka: pakai yang terketik, sama seperti Enter.
+                        RoundingHudAction::Commit if self.vertex_gizmo_dimension_editing => {
+                            match Self::parse_gizmo_input(&self.vertex_gizmo_edit_input) {
+                                Some(val) => self.commit_typed_vertex_radius(val),
+                                None => {
+                                    self.model_status = Some("Nilai radius tidak valid".to_string());
+                                }
+                            }
+                        }
                         RoundingHudAction::Commit => {
                             if self.vertex_gizmo_radius.abs() >= Self::ROUND_SHARP_MM {
                                 self.commit_vertex_fillet();
@@ -3062,10 +3175,15 @@ impl DuCADApp {
                         }
                     }
                 }
+                if self.vertex_round_pending() {
+                    self.ui_lock.hold_prompt();
+                }
             }
         }
 
         if let Some((c_base, pull_dir)) = self.active_edge_gizmo_dir() {
+            let mut layer = crate::ui_lock::overlay_layer(ui, "edge", self.overlay_locked(self.edge_round_pending() || self.filleting_edge_from_gizmo));
+            let ui = &mut layer;
             let z_pos = 18.0;
             let handle_3d = c_base + pull_dir * z_pos;
 
@@ -3191,24 +3309,10 @@ impl DuCADApp {
                         pill_pos,
                         &mut self.edge_gizmo_edit_input,
                         &mut self.gizmo_edit_select_all,
+                        false,
                     ) {
                         GizmoPopupOutcome::Commit(val) => {
-                            let mag = self.unit.to_internal_mm(val).abs();
-                            let signed_r = match self.round_gizmo_style {
-                                crate::types::RoundStyle::Chamfer => -mag,
-                                crate::types::RoundStyle::Fillet => mag,
-                            };
-                            self.edge_gizmo_dimension_editing = false;
-                            if mag < Self::ROUND_SHARP_MM {
-                                self.clear_round_gizmo(RoundKind::Edge);
-                            } else if self.update_round_preview_cache(RoundKind::Edge, signed_r) {
-                                self.edge_gizmo_radius = signed_r;
-                                self.commit_edge_fillet_single();
-                            } else {
-                                self.model_status =
-                                    Some("Radius itu tidak bisa diterapkan pada tepi ini".to_string());
-                            }
-                            self.filleting_edge_from_gizmo = false;
+                            self.commit_typed_edge_radius(val);
                         }
                         GizmoPopupOutcome::Invalid => {
                             self.model_status = Some("Nilai radius tidak valid".to_string());
@@ -3325,6 +3429,15 @@ impl DuCADApp {
                                 self.unit.to_display_val(self.edge_gizmo_radius.abs())
                             );
                         }
+                        // Kotak angka terbuka: pakai yang terketik, sama seperti Enter.
+                        RoundingHudAction::Commit if self.edge_gizmo_dimension_editing => {
+                            match Self::parse_gizmo_input(&self.edge_gizmo_edit_input) {
+                                Some(val) => self.commit_typed_edge_radius(val),
+                                None => {
+                                    self.model_status = Some("Nilai radius tidak valid".to_string());
+                                }
+                            }
+                        }
                         RoundingHudAction::Commit => {
                             if self.edge_gizmo_radius.abs() >= Self::ROUND_SHARP_MM {
                                 self.commit_edge_fillet_single();
@@ -3340,10 +3453,15 @@ impl DuCADApp {
                         }
                     }
                 }
+                if self.edge_round_pending() {
+                    self.ui_lock.hold_prompt();
+                }
             }
         }
 
         if self.selected_bodies.is_empty() {
+            let mut layer = crate::ui_lock::overlay_layer(ui, "sketch-move", self.overlay_locked(false));
+            let ui = &mut layer;
             for group in self.sketch_move_groups() {
                 let Some(centroid) = self.group_centroid(&group) else {
                     continue;
@@ -3431,6 +3549,8 @@ impl DuCADApp {
 
         if !self.feature_pick_active() {
             if let Some((body_id, center)) = self.selected_single_body_center() {
+                let mut layer = crate::ui_lock::overlay_layer(ui, "transform", self.gizmo_locked(false));
+                let ui = &mut layer;
                 let Some(s_center) = world_to_screen_pos(&self.camera, rect, center) else {
                     return;
                 };
@@ -3468,6 +3588,7 @@ impl DuCADApp {
                                 pos_2d + egui::vec2(0.0, 28.0),
                                 egui::vec2(100.0, 32.0),
                             );
+                            self.ui_lock.hold_prompt();
                             egui::Area::new(egui::Id::unique((
                                 "ducad-body-dim-edit-popup",
                                 bid_raw,
@@ -3481,7 +3602,10 @@ impl DuCADApp {
                                         ui.text_edit_singleline(&mut self.editing_body_dim_input);
                                     // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                                     // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                                    if !resp.has_focus() {
+                                    // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                                    // sehingga klik di luar dulu tidak pernah menutup kotak.
+                                    let closed_outside = resp.lost_focus();
+                                    if !resp.has_focus() && !closed_outside {
                                         resp.request_focus();
                                     }
                                     if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -3493,7 +3617,7 @@ impl DuCADApp {
                                             self.scale_selected_body_by_axis(axis, new_len_mm);
                                         }
                                         self.editing_body_dim_axis = None;
-                                    } else if resp.lost_focus() {
+                                    } else if closed_outside {
                                         self.editing_body_dim_axis = None;
                                     }
                                 });
@@ -3868,6 +3992,14 @@ impl DuCADApp {
                 base_radius.abs().max(1.0) as f32
             };
             let handle_3d = corner_3d + pull_dir_3d * z_pos;
+            let owns_prompt = is_this_corner_active
+                && (self.sketch_corner_gizmo_active || self.sketch_corner_dimension_editing);
+            let mut layer = crate::ui_lock::overlay_layer(
+                ui,
+                ("corner", id1.data().as_ffi(), id2.data().as_ffi()),
+                self.overlay_locked(owns_prompt),
+            );
+            let ui = &mut layer;
 
             if let Some(handle_2d) = world_to_screen_pos(&self.camera, rect, handle_3d) {
                 let (_, arrow_vec_opt) = self.project_screen_drag_to_world_axis(
@@ -3979,12 +4111,16 @@ impl DuCADApp {
                             Self::format_gizmo_input(self.unit, display_r.abs());
                     }
 
+                    let mut confirm_typed = false;
                     if is_this_corner_active && self.sketch_corner_gizmo_active {
                         match CanvasHud::render_gizmo_confirm_buttons(
                             ui,
                             "sketch-corner",
                             pill_resp.rect,
                         ) {
+                            Some(GizmoConfirmAction::Commit) if self.sketch_corner_dimension_editing => {
+                                confirm_typed = true;
+                            }
                             Some(GizmoConfirmAction::Commit) => {
                                 self.commit_sketch_corner_fillet_or_chamfer();
                             }
@@ -4000,6 +4136,7 @@ impl DuCADApp {
                             pill_pos,
                             &mut self.sketch_corner_edit_input,
                             &mut self.gizmo_edit_select_all,
+                            confirm_typed,
                         ) {
                             GizmoPopupOutcome::Commit(val) => {
                                 let target_r = self.unit.to_internal_mm(val).abs();
@@ -4027,6 +4164,11 @@ impl DuCADApp {
                             GizmoPopupOutcome::Open => {}
                         }
                     }
+                    if self.active_sketch_corner.is_some()
+                        && (self.sketch_corner_gizmo_active || self.sketch_corner_dimension_editing)
+                    {
+                        self.ui_lock.hold_prompt();
+                    }
                 }
             }
         }
@@ -4037,6 +4179,8 @@ impl DuCADApp {
         // =========================================================================
         if self.tool == ToolKind::HoleWizard {
             if let Some((_, _, hit)) = &self.active_face {
+                let mut layer = crate::ui_lock::overlay_layer(ui, "hole", self.overlay_locked(false));
+                let ui = &mut layer;
                 let (hole_pos, u_axis, v_axis, normal) =
                     self.compute_active_hole_position_and_basis(hit);
                 let closest_edges = self.compute_hole_closest_edges(hit, hole_pos);
@@ -4076,6 +4220,7 @@ impl DuCADApp {
                                     pos_2d + egui::vec2(0.0, 26.0),
                                     egui::vec2(90.0, 30.0),
                                 );
+                                self.ui_lock.hold_prompt();
                                 egui::Area::new(egui::Id::unique((
                                     "ducad-hole-ruler-edit-popup",
                                     idx,
@@ -4089,7 +4234,10 @@ impl DuCADApp {
                                         );
                                         // Hanya minta fokus bila belum fokus: `request_focus()` tiap frame memaksa egui-winit
                                         // me-restart IME setiap frame (keyboard virtual iPad muncul-hilang berulang).
-                                        if !resp.has_focus() {
+                                        // Dibaca SEBELUM meminta fokus: `request_focus()` menghapus tanda ini
+                                        // sehingga klik di luar dulu tidak pernah menutup kotak.
+                                        let closed_outside = resp.lost_focus();
+                                        if !resp.has_focus() && !closed_outside {
                                             resp.request_focus();
                                         }
                                         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -4126,7 +4274,7 @@ impl DuCADApp {
                                                     / 10.0;
                                             }
                                             self.editing_hole_ruler_idx = None;
-                                        } else if resp.lost_focus() {
+                                        } else if closed_outside {
                                             self.editing_hole_ruler_idx = None;
                                         }
                                     });

@@ -48,6 +48,7 @@ impl AssistDialog {
         let assist_title = t!("assist-title");
         let assist_area_id = egui::Id::unique(assist_title.as_str());
         egui::Window::new(assist_title.as_str())
+            .enabled(crate::chrome_enabled(ctx))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)

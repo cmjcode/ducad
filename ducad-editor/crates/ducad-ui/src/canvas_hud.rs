@@ -646,6 +646,14 @@ impl CanvasHud {
         Self::render_header_hud_container_ctx(ui.ctx(), canvas_rect, width, id_str, content)
     }
 
+    /// HUD header yang bukan bagian dari tool aktif (ikut terkunci, lihat `ui_lock`).
+    const CHROME_HUD_IDS: [&'static str; 4] = [
+        "ducad-hud-section-banner",
+        "ducad-hud-studio-lighting-panel",
+        "ducad-hud-zebra-panel",
+        "ducad-hud-draft-heatmap-panel",
+    ];
+
     /// Versi `render_header_hud_container` yang menggunakan `&egui::Context` langsung.
     /// Digunakan saat HUD perlu di-render di luar `CentralPanel` (tanpa parent `Ui`).
     pub fn render_header_hud_container_ctx<R>(
@@ -670,7 +678,11 @@ impl CanvasHud {
             Vec2::new(actual_w, Self::HEADER_HUD_HEIGHT),
         );
 
+        // Panel inspeksi (section, zebra, …) = chrome; HUD tool adalah hal yang
+        // harus diselesaikan, jadi selalu bisa diklik.
+        let enabled = !Self::CHROME_HUD_IDS.contains(&id_str) || crate::chrome_enabled(ctx);
         egui::Area::new(egui::Id::unique(id_str))
+            .enabled(enabled)
             .fixed_pos(banner_rect.min)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
@@ -683,7 +695,25 @@ impl CanvasHud {
 
                 let rect = ui.max_rect();
                 let mut child_ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-                child_ui.horizontal_centered(content).inner
+                // Isi yang lebih lebar dari pita (layar tablet) dibuat bisa digeser;
+                // kalau tidak, tombol di ujung kanan (Batal) tak terjangkau.
+                let width_key = egui::Id::unique((id_str, "content-width"));
+                let last_w: f32 = ui.data(|d| d.get_temp(width_key)).unwrap_or(0.0);
+                let r = if last_w > actual_w + 0.5 {
+                    egui::ScrollArea::horizontal()
+                        .id_salt(id_str)
+                        .auto_shrink([false, false])
+                        .show(&mut child_ui, |ui| ui.horizontal_centered(content))
+                        .inner
+                } else {
+                    child_ui.horizontal_centered(content)
+                };
+                let content_w = r.response.rect.width();
+                if (content_w - last_w).abs() > 0.5 {
+                    ui.data_mut(|d| d.insert_temp(width_key, content_w));
+                    ui.ctx().request_repaint();
+                }
+                r.inner
             })
             .inner
     }
@@ -1262,6 +1292,7 @@ impl CanvasHud {
     pub fn show_next_action(ui: &mut Ui, anchor: Pos2, text: &str) -> bool {
         let mut closed = false;
         egui::Area::new(egui::Id::unique("ducad-hud-next-action"))
+            .enabled(crate::chrome_enabled(ui.ctx()))
             .fixed_pos(anchor)
             .pivot(Align2::LEFT_TOP)
             .order(egui::Order::Middle)
@@ -1389,6 +1420,7 @@ impl CanvasHud {
         let mut event = None;
 
         egui::Area::new(egui::Id::unique("ducad-hud-status-area"))
+            .enabled(crate::chrome_enabled(ui.ctx()))
             .fixed_pos(anchor)
             .pivot(Align2::LEFT_TOP)
             .order(egui::Order::Middle)
@@ -2003,7 +2035,7 @@ impl CanvasHud {
             t!("hud-revolve-prompt-step-2")
         };
 
-        let banner_w = if is_staged { 740.0 } else { 620.0 };
+        let banner_w = if is_staged { 800.0 } else { 680.0 };
         let hud_action = Self::render_header_hud_container(
             ui,
             canvas_rect,
@@ -2063,6 +2095,9 @@ impl CanvasHud {
                     if Self::hud_commit_btn(ui, t!("hud-apply-enter")).clicked() {
                         action = Some(RevolveHudAction::Commit);
                     }
+                }
+                if Self::hud_cancel_btn(ui, t!("busy-cancel")).clicked() {
+                    action = Some(RevolveHudAction::Cancel);
                 }
 
                 action
@@ -2258,6 +2293,9 @@ impl CanvasHud {
                         action = Some(LoftHudAction::Commit);
                     }
                 }
+                if Self::hud_cancel_btn(ui, t!("busy-cancel")).clicked() {
+                    action = Some(LoftHudAction::Cancel);
+                }
                 action
             },
         );
@@ -2355,7 +2393,7 @@ impl CanvasHud {
         depth_input: &mut String,
     ) -> Option<ShellHudAction> {
         use ducad_kernel::Direction;
-        let banner_w = if has_target { 860.0 } else { 420.0 };
+        let banner_w = if has_target { 920.0 } else { 480.0 };
         Self::render_header_hud_container(
             ui,
             canvas_rect,
@@ -2367,6 +2405,9 @@ impl CanvasHud {
 
                 if !has_target {
                     Self::hud_title(ui, t!("hud-shell-prompt-select"), false);
+                    if Self::hud_cancel_btn(ui, t!("busy-cancel")).clicked() {
+                        hud_action = Some(ShellHudAction::Cancel);
+                    }
                     return hud_action;
                 }
 
@@ -2444,6 +2485,9 @@ impl CanvasHud {
                 // Tombol Eksekusi Shell (Commit)
                 if Self::hud_commit_btn(ui, t!("hud-shell-exec-enter")).clicked() {
                     hud_action = Some(ShellHudAction::Commit);
+                }
+                if Self::hud_cancel_btn(ui, t!("busy-cancel")).clicked() {
+                    hud_action = Some(ShellHudAction::Cancel);
                 }
 
                 hud_action
@@ -2559,6 +2603,9 @@ impl CanvasHud {
                         hud_action = Some(RibHudAction::Commit);
                     }
                 }
+                if Self::hud_cancel_btn(ui, t!("busy-cancel")).clicked() {
+                    hud_action = Some(RibHudAction::Cancel);
+                }
 
                 hud_action
             },
@@ -2664,6 +2711,9 @@ impl CanvasHud {
                     {
                         hud_action = Some(DraftHudAction::Commit);
                     }
+                }
+                if Self::hud_cancel_btn(ui, t!("busy-cancel")).clicked() {
+                    hud_action = Some(DraftHudAction::Cancel);
                 }
 
                 hud_action
@@ -2787,6 +2837,9 @@ impl CanvasHud {
                 if Self::hud_commit_btn(ui, &btn_label).clicked() {
                     hud_action = Some(SplitHudAction::Commit);
                 }
+                if Self::hud_cancel_btn(ui, t!("busy-cancel")).clicked() {
+                    hud_action = Some(SplitHudAction::Cancel);
+                }
 
                 hud_action
             },
@@ -2818,7 +2871,7 @@ impl CanvasHud {
             DatumPlaneMode::ThreePoints => points_count >= 3,
             _ => picks.ready,
         };
-        let banner_w = 860.0;
+        let banner_w = 1070.0;
 
         Self::render_header_hud_container(
             ui,
@@ -3121,6 +3174,9 @@ impl CanvasHud {
                     if Self::hud_commit_btn(ui, t!("hud-apply-enter")).clicked() {
                         hud_action = Some(BooleanHudAction::Commit);
                     }
+                }
+                if Self::hud_cancel_btn(ui, t!("busy-cancel")).clicked() {
+                    hud_action = Some(BooleanHudAction::Cancel);
                 }
 
                 hud_action

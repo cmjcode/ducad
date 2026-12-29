@@ -384,19 +384,13 @@ impl AlertModal {
             return false;
         }
 
-        let mut is_open = state.is_open;
         let mut closed = false;
 
-        let alert_title = format!("⚠️ {}", state.title);
-        let alert_area_id = egui::Id::unique(alert_title.as_str());
-        Window::new(alert_title.as_str())
-            .open(&mut is_open)
-            .anchor(Align2::CENTER_CENTER, Vec2::new(0.0, 0.0))
-            .resizable(false)
-            .collapsible(false)
-            .frame(glass_frame().transparent_flat())
-            .fixed_size(Vec2::new(400.0, 260.0))
-            .show(ctx, |ui| crate::theme::glass_window(ui, alert_area_id, |ui| {
+        // Modal: wajib dijawab, UI di belakangnya tidak bisa diklik.
+        let modal = egui::Modal::new(egui::Id::unique("ducad-alert-modal"))
+            .frame(egui::Frame::NONE)
+            .show(ctx, |ui| glass_frame().show(ui, |ui| {
+                ui.set_width(400.0);
                 ui.add_space(4.0);
 
                 ui.horizontal(|ui| {
@@ -462,7 +456,9 @@ impl AlertModal {
                 });
             }));
 
-        if closed || !is_open {
+        // Esc menutup; klik di luar tidak, supaya pesan tidak hilang tanpa dibaca.
+        if closed || (modal.is_top_modal && ctx.input(|i| i.key_pressed(egui::Key::Escape))) {
+            closed = true;
             state.is_open = false;
         }
 
