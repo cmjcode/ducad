@@ -1,4 +1,5 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
 use ducad_render::ink::{append_stroke_vertices, build_stroke_vertices, InkBrushRef, InkPointRef};
 use ducad_render::plane::SketchPlane;
 

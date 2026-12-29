@@ -1597,7 +1597,7 @@ fn op_detail(kind: &str) -> OpResult<Value> {
 
 /// Skema `CheckItem` (JSON Schema).
 fn check_schema() -> Value {
-    serde_json::to_value(schemars::schema_for!(CheckItem)).unwrap_or(Value::Null)
+    crate::ops::spec::draft07_schema_for::<CheckItem>()
 }
 
 /// Varian `Check`: `(jenis, skema varian)`.

@@ -1391,12 +1391,12 @@ impl Serialize for MaterialSel {
 }
 
 impl JsonSchema for MaterialSel {
-    fn schema_name() -> String {
-        "MaterialSel".to_string()
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "MaterialSel".into()
     }
 
-    fn json_schema(gen: &mut schemars::gen::SchemaGenerator) -> schemars::schema::Schema {
-        String::json_schema(gen)
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        String::json_schema(generator)
     }
 }
 
@@ -1863,7 +1863,19 @@ pub struct OpFile {
 
 /// JSON Schema `OpFile`. Salinannya disimpan di `schema/ops.schema.json`.
 pub fn op_schema() -> serde_json::Value {
-    serde_json::to_value(schemars::schema_for!(OpFile)).unwrap_or_default()
+    draft07_schema_for::<OpFile>()
+}
+
+/// JSON Schema draft-07 (`definitions`, `#/definitions/...`) dengan nilai
+/// tunggal sebagai `enum: [x]`, bukan `const`: bentuk yang sudah dibaca
+/// agen MCP dan `get_schema` sejak schemars 0.8. Default schemars 1.x
+/// (2020-12, `$defs`, `const`) akan memecah klien tersebut.
+pub fn draft07_schema_for<T: JsonSchema>() -> serde_json::Value {
+    let schema = schemars::generate::SchemaSettings::draft07()
+        .with_transform(schemars::transform::ReplaceConstValue::default())
+        .into_generator()
+        .into_root_schema_for::<T>();
+    serde_json::to_value(schema).unwrap_or_default()
 }
 
 /// Aturan id op: `^[a-z][a-z0-9_]{0,31}$`. Titik dicadangkan engine untuk

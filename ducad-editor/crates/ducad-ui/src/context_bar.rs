@@ -296,7 +296,7 @@ impl ContextActionBar {
         // Kunci ukuran ke komposisi baris: bila tombol berubah (Ekstrusi,
         // grup boolean ≥2), lebar diukur ulang dalam mode tak-membungkus.
         let width_id = ui
-            .id()
+            .scope_id()
             .with("sketch-context-row-width")
             .with((has_closed_profile, selected_count >= 2, icon_sz as i32));
         let natural_width: f32 = ui.ctx().data(|d| d.get_temp(width_id)).unwrap_or(0.0);

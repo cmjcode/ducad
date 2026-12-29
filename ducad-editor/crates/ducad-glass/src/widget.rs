@@ -34,7 +34,7 @@ impl GlassRuntime {
 }
 
 fn runtime_id() -> egui::Id {
-    egui::Id::new("ducad-glass-runtime")
+    egui::Id::unique("ducad-glass-runtime")
 }
 
 /// Simpan keadaan Liquid Glass di context (panggil saat berubah / tiap frame).
@@ -179,7 +179,7 @@ impl GlassFrame {
     /// Seperti [`Self::paint_behind`] untuk konten `egui::Window`/`Area`:
     /// kaca diperluas ke atas sampai tepi area (menutup title bar, yang berada
     /// di luar `Ui` konten). `area_id` = id `Area` kontainer; untuk
-    /// `egui::Window::new(title)` itu `egui::Id::new(title)` kecuali diganti
+    /// `egui::Window::new(title)` itu `egui::Id::unique(title)` kecuali diganti
     /// lewat `.id(..)`.
     pub fn paint_behind_window<R>(
         self,
@@ -224,7 +224,7 @@ impl GlassFrame {
         let mut uniform = PanelUniform::new(&self.material, rect, self.radius(), ppp)
             .with_opacity(ui.opacity());
         if self.material.interactive > 0.0 {
-            let anim_id = ui.id().with(("ducad-glass", rect.min.x as i32, rect.min.y as i32));
+            let anim_id = ui.scope_id().with(("ducad-glass", rect.min.x as i32, rect.min.y as i32));
             let (pos, down) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down()));
             let hovered = pos.is_some_and(|p| rect.contains(p)) && ui.rect_contains_pointer(rect);
             let target = match (hovered, down) {

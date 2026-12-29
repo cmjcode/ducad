@@ -58,7 +58,7 @@ impl DuCADApp {
         let top = CanvasHud::header_band(ctx)
             .map(|b| b.max.y + 8.0)
             .unwrap_or(screen_rect.min.y + 64.0);
-        let event = egui::Area::new(egui::Id::new("ducad-sketch-hud"))
+        let event = egui::Area::new(egui::Id::unique("ducad-sketch-hud"))
             .fixed_pos(egui::pos2(screen_rect.center().x, top))
             .pivot(egui::Align2::CENTER_TOP)
             .order(egui::Order::Foreground)

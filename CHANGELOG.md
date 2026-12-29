@@ -27,6 +27,9 @@ Versions 0.8.1 to 0.8.3 were bumped in-tree but never tagged; their changes are 
 - MNEMONIC memory integration: the `memory` Cargo feature and `ducad-app/src/memory.rs`, the `mnemonic` MCP server in `.mcp.json`, its install line in `make install-agent-tools`, `scripts/init_memory_vault.sh`, and the eval runner's `--with-memory` option. The dependency had no license and pulled vulnerable `zip 8.6` / `calamine` / `pulldown-cmark` / `cfb` into the lockfile, which kept CI's `cargo-deny` red; no release build enabled it. The firm profile fallback `~/DUCAD-Memory/Standards/firm.json` is unchanged.
 
 ### Changed
+- Dependencies moved to their latest releases (all open Dependabot PRs, #19–#25 and #32): `eframe`/`egui`/`egui-wgpu` 0.36 → 0.38, `epaint_default_fonts` 0.38, `resvg`/`usvg` 0.48 → 0.51, `schemars` 0.8 → 1.2, `criterion` 0.5 → 0.8, `dirs` 6 → 7, `miniz_oxide` 0.8 → 0.9, `pollster` 0.4 → 1.0, plus the minor/patch group (`zip` 9.10, `i_overlay` 9.5, `kurbo`, `glam`, `serde`, `clap`, `chrono`, …). wgpu stays on 30, shared with TextureCraft.
+- `egui_icons` is vendored in `vendors/egui_icons` with egui 0.38 until a matching release is on crates.io.
+- The op schema (`ops.schema.json`, `get_schema`) keeps its draft-07 shape (`definitions`, single-value `enum`) under schemars 1.x. `Load` and `ThermalBc` variants no longer carry `additionalProperties: false`, which made every valid load with `id`/`faces` fail strict validation.
 - `rusqlite` 0.40 → 0.44 (it was held back only to share `libsqlite3-sys` with MNEMONIC); the `RUSTSEC-2026-0459` exception is gone.
 
 ### Performance

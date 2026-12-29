@@ -320,7 +320,7 @@ impl DuCADApp {
             return;
         }
         let mut commit = None;
-        egui::Area::new(egui::Id::new("ducad-dim-angle-edit-popup"))
+        egui::Area::new(egui::Id::unique("ducad-dim-angle-edit-popup"))
             .fixed_pos(pos + egui::vec2(-50.0, 14.0))
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {

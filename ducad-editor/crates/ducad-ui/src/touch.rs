@@ -313,7 +313,7 @@ mod tests {
                 };
                 let mut out = ctx.run_ui(input, |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        let r = ui.interact(rect, egui::Id::new("pill"), egui::Sense::click_and_drag());
+                        let r = ui.interact(rect, egui::Id::unique("pill"), egui::Sense::click_and_drag());
                         *any |= r.tapped();
                     });
                 });

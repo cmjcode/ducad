@@ -28,7 +28,7 @@ fn frame(
     };
     let mut event = None;
     let mut out = ctx.run_ui(input, |ui| {
-        event = egui::Area::new(egui::Id::new("review-test"))
+        event = egui::Area::new(egui::Id::unique("review-test"))
             .fixed_pos(egui::pos2(20.0, 20.0))
             .show(ui.ctx(), |ui| panel.show(ui, data))
             .inner;
@@ -161,7 +161,7 @@ fn panel_draws_every_section() {
                 ..Default::default()
             },
             |ui| {
-                egui::Area::new(egui::Id::new("review-test"))
+                egui::Area::new(egui::Id::unique("review-test"))
                     .fixed_pos(egui::pos2(20.0, 20.0))
                     .show(ui.ctx(), |ui| panel.show(ui, &data()));
             },

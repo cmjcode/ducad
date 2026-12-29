@@ -485,11 +485,11 @@ impl CanvasHud {
     pub const HUD_BTN_CANCEL_FILL: Color32 = Color32::from_rgba_premultiplied(40, 46, 58, 150);
 
     fn header_band_id() -> egui::Id {
-        egui::Id::new("ducad-hud-header-band")
+        egui::Id::unique("ducad-hud-header-band")
     }
 
     fn active_header_hud_id() -> egui::Id {
-        egui::Id::new("ducad-hud-header-active")
+        egui::Id::unique("ducad-hud-header-active")
     }
 
     /// Umumkan pita header frame ini: rect LUAR top bar (termasuk margin
@@ -670,7 +670,7 @@ impl CanvasHud {
             Vec2::new(actual_w, Self::HEADER_HUD_HEIGHT),
         );
 
-        egui::Area::new(egui::Id::new(id_str))
+        egui::Area::new(egui::Id::unique(id_str))
             .fixed_pos(banner_rect.min)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
@@ -1261,7 +1261,7 @@ impl CanvasHud {
     /// menutupnya.
     pub fn show_next_action(ui: &mut Ui, anchor: Pos2, text: &str) -> bool {
         let mut closed = false;
-        egui::Area::new(egui::Id::new("ducad-hud-next-action"))
+        egui::Area::new(egui::Id::unique("ducad-hud-next-action"))
             .fixed_pos(anchor)
             .pivot(Align2::LEFT_TOP)
             .order(egui::Order::Middle)
@@ -1300,7 +1300,7 @@ impl CanvasHud {
             return None;
         }
         let mut dismissed = None;
-        egui::Area::new(egui::Id::new("ducad-hud-status-messages"))
+        egui::Area::new(egui::Id::unique("ducad-hud-status-messages"))
             .fixed_pos(anchor)
             .pivot(Align2::LEFT_TOP)
             .order(egui::Order::Foreground)
@@ -1324,7 +1324,7 @@ impl CanvasHud {
                             );
                             let text = item.text.clone();
                             msg.widget_info(move || {
-                                egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text.clone())
+                                egui::WidgetInfo::labeled(egui::Role::Label, true, text.clone())
                             });
                             let close = ui
                                 .add(
@@ -1348,7 +1348,7 @@ impl CanvasHud {
     /// Mengembalikan `true` bila pengguna menekan batal.
     pub fn show_busy(ui: &mut Ui, anchor: Pos2, text: &str) -> bool {
         let mut cancel = false;
-        egui::Area::new(egui::Id::new("ducad-hud-busy"))
+        egui::Area::new(egui::Id::unique("ducad-hud-busy"))
             .fixed_pos(anchor)
             .pivot(Align2::LEFT_TOP)
             .order(egui::Order::Foreground)
@@ -1388,7 +1388,7 @@ impl CanvasHud {
 
         let mut event = None;
 
-        egui::Area::new(egui::Id::new("ducad-hud-status-area"))
+        egui::Area::new(egui::Id::unique("ducad-hud-status-area"))
             .fixed_pos(anchor)
             .pivot(Align2::LEFT_TOP)
             .order(egui::Order::Middle)
@@ -1614,7 +1614,7 @@ impl CanvasHud {
         ];
         for (name, center, icon, fill, fg, act, tip) in specs {
             let rect = Rect::from_center_size(center, Vec2::splat(BTN_D));
-            let id = ui.id().with(("ducad-gizmo-confirm", id_salt, name));
+            let id = ui.scope_id().with(("ducad-gizmo-confirm", id_salt, name));
             ui.advance_cursor_after_rect(rect);
             let resp = ui.interact(rect, id, egui::Sense::click()).on_hover_text(tip);
             let hovered = resp.hovered();
@@ -1828,7 +1828,7 @@ impl CanvasHud {
         is_dragging: bool,
         dir_2d: Option<Vec2>,
     ) -> egui::Response {
-        let id = ui.id().with(("ducad-double-arrow-handle", id_salt));
+        let id = ui.scope_id().with(("ducad-double-arrow-handle", id_salt));
         if !pos_2d.x.is_finite() || !pos_2d.y.is_finite() {
             return ui.interact(egui::Rect::NOTHING, id, egui::Sense::hover());
         }

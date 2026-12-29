@@ -2267,7 +2267,7 @@ impl eframe::App for DuCADApp {
         let mut topbar_rect: Option<egui::Rect> = None;
         if !self.drawing_sheet_state.is_open {
           if !hide_topbar {
-            let topbar_resp = egui::Area::new(egui::Id::new("ducad-topbar-area"))
+            let topbar_resp = egui::Area::new(egui::Id::unique("ducad-topbar-area"))
                 .fixed_pos(header_band.min)
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
@@ -2416,7 +2416,7 @@ impl eframe::App for DuCADApp {
 
             if self.checks.panel_open {
                 let top = header_band.max.y + 8.0;
-                let panel_event = egui::Area::new(egui::Id::new("ducad-checks-panel-area"))
+                let panel_event = egui::Area::new(egui::Id::unique("ducad-checks-panel-area"))
                     .fixed_pos(egui::pos2(screen_rect.max.x - 16.0, top))
                     .pivot(egui::Align2::RIGHT_TOP)
                     .order(egui::Order::Foreground)
@@ -2434,7 +2434,7 @@ impl eframe::App for DuCADApp {
                 let top = header_band.max.y + 8.0;
                 let data = self.sim_panel_data();
                 let mut panel = std::mem::take(&mut self.sim.panel);
-                let panel_event = egui::Area::new(egui::Id::new("ducad-sim-panel-area"))
+                let panel_event = egui::Area::new(egui::Id::unique("ducad-sim-panel-area"))
                     .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
                     .pivot(egui::Align2::LEFT_TOP)
                     .order(egui::Order::Foreground)
@@ -2451,7 +2451,7 @@ impl eframe::App for DuCADApp {
                 let top = header_band.max.y + 8.0;
                 let data = self.industry_panel_data();
                 let mut panel = std::mem::take(&mut self.industry.panel);
-                let panel_event = egui::Area::new(egui::Id::new("ducad-industry-panel-area"))
+                let panel_event = egui::Area::new(egui::Id::unique("ducad-industry-panel-area"))
                     .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
                     .pivot(egui::Align2::LEFT_TOP)
                     .order(egui::Order::Foreground)
@@ -2468,7 +2468,7 @@ impl eframe::App for DuCADApp {
                 let top = header_band.max.y + 8.0;
                 let data = self.review_panel_data();
                 let mut panel = std::mem::take(&mut self.review.panel);
-                let panel_event = egui::Area::new(egui::Id::new("ducad-review-panel-area"))
+                let panel_event = egui::Area::new(egui::Id::unique("ducad-review-panel-area"))
                     .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
                     .pivot(egui::Align2::LEFT_TOP)
                     .order(egui::Order::Foreground)
@@ -2485,7 +2485,7 @@ impl eframe::App for DuCADApp {
                 let top = header_band.max.y + 8.0;
                 let data = self.verify_panel_data();
                 let mut panel = std::mem::take(&mut self.verify.panel);
-                let panel_event = egui::Area::new(egui::Id::new("ducad-verify-panel-area"))
+                let panel_event = egui::Area::new(egui::Id::unique("ducad-verify-panel-area"))
                     .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
                     .pivot(egui::Align2::LEFT_TOP)
                     .order(egui::Order::Foreground)
@@ -2507,7 +2507,7 @@ impl eframe::App for DuCADApp {
                 };
                 let data = self.mass_panel_data();
                 let mut panel = std::mem::take(&mut self.mass.panel);
-                let panel_event = egui::Area::new(egui::Id::new("ducad-mass-panel-area"))
+                let panel_event = egui::Area::new(egui::Id::unique("ducad-mass-panel-area"))
                     .fixed_pos(egui::pos2(right, top))
                     .pivot(egui::Align2::RIGHT_TOP)
                     .order(egui::Order::Foreground)
@@ -2528,7 +2528,7 @@ impl eframe::App for DuCADApp {
             // dan di atas kartu panduan tool (pojok kiri bawah) — di layar iPad
             // yang pendek, tombol paling bawah (Datum, Loft) dulu menumpuk kartu.
             let rail_bounds = self.rail_bounds(&ctx, screen_rect, header_band);
-            let left_toolbar_resp = egui::Area::new(egui::Id::new("ducad-left-toolbar-area"))
+            let left_toolbar_resp = egui::Area::new(egui::Id::unique("ducad-left-toolbar-area"))
                 .fixed_pos(egui::pos2(12.0, rail_bounds.center().y))
                 .pivot(egui::Align2::LEFT_CENTER)
                 .constrain_to(rail_bounds)
@@ -2725,7 +2725,7 @@ impl eframe::App for DuCADApp {
         if self.items_drawer_open {
             let folder_pos = egui::pos2(drawer_right_x, folder_bottom_y);
 
-            let area_resp = egui::Area::new(egui::Id::new("ducad-items-drawer-area"))
+            let area_resp = egui::Area::new(egui::Id::unique("ducad-items-drawer-area"))
                 .fixed_pos(folder_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3134,7 +3134,7 @@ impl eframe::App for DuCADApp {
                 .collect();
             let datum_items = self.datum_drawer_items();
 
-            let planes_area_resp = egui::Area::new(egui::Id::new("ducad-planes-drawer-area"))
+            let planes_area_resp = egui::Area::new(egui::Id::unique("ducad-planes-drawer-area"))
                 .fixed_pos(planes_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3199,7 +3199,7 @@ impl eframe::App for DuCADApp {
             };
             let feat_pos = egui::pos2(drawer_right_x, feat_bottom_y);
 
-            let feat_area_resp = egui::Area::new(egui::Id::new("ducad-feature-tree-drawer-area"))
+            let feat_area_resp = egui::Area::new(egui::Id::unique("ducad-feature-tree-drawer-area"))
                 .fixed_pos(feat_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3343,7 +3343,7 @@ impl eframe::App for DuCADApp {
             };
             let assem_pos = egui::pos2(drawer_right_x, assem_bottom_y);
 
-            let assem_area_resp = egui::Area::new(egui::Id::new("ducad-assembly-drawer-area"))
+            let assem_area_resp = egui::Area::new(egui::Id::unique("ducad-assembly-drawer-area"))
                 .fixed_pos(assem_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3594,7 +3594,7 @@ impl eframe::App for DuCADApp {
                 blend: self.draft_config.blend,
             };
 
-            let draft_area_resp = egui::Area::new(egui::Id::new("ducad-draft-heatmap-area"))
+            let draft_area_resp = egui::Area::new(egui::Id::unique("ducad-draft-heatmap-area"))
                 .fixed_pos(draft_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3651,7 +3651,7 @@ impl eframe::App for DuCADApp {
                 (ducad_core::Material::default(), None, 0)
             };
 
-            let cmf_area_resp = egui::Area::new(egui::Id::new("ducad-cmf-drawer-area"))
+            let cmf_area_resp = egui::Area::new(egui::Id::unique("ducad-cmf-drawer-area"))
                 .fixed_pos(cmf_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3719,7 +3719,7 @@ impl eframe::App for DuCADApp {
                 ducad_render::StudioPreset::DramaticDark => ducad_ui::StudioLightingPresetUi::DramaticDark,
             };
 
-            let lighting_area_resp = egui::Area::new(egui::Id::new("ducad-lighting-drawer-area"))
+            let lighting_area_resp = egui::Area::new(egui::Id::unique("ducad-lighting-drawer-area"))
                 .fixed_pos(lighting_pos)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -3830,7 +3830,7 @@ impl eframe::App for DuCADApp {
             let rail_pos = egui::pos2(screen_rect.max.x - RIGHT_RAIL_MARGIN, right_bounds.center().y);
             let icon_sz = self.icon_size.clamp(12.0, 18.0);
             let btn_side = ducad_ui::rail_button_side(icon_sz);
-            egui::Area::new(egui::Id::new("ducad-right-rail"))
+            egui::Area::new(egui::Id::unique("ducad-right-rail"))
                 .fixed_pos(rail_pos)
                 .pivot(egui::Align2::RIGHT_CENTER)
                 .constrain_to(right_bounds)
@@ -4015,7 +4015,7 @@ impl eframe::App for DuCADApp {
             {
                 let pill_pos = egui::pos2(screen_rect.max.x - 16.0, screen_rect.max.y - 16.0);
                 let pill_h = (icon_sz + 18.0).max(34.0);
-                egui::Area::new(egui::Id::new("ducad-bottom-right-zoom-pill"))
+                egui::Area::new(egui::Id::unique("ducad-bottom-right-zoom-pill"))
                     .fixed_pos(pill_pos)
                     .pivot(egui::Align2::RIGHT_BOTTOM)
                     .order(egui::Order::Foreground)
@@ -4110,7 +4110,7 @@ impl eframe::App for DuCADApp {
             let viewcube_y = (topbar_bottom_y + viewcube_margin_top + 42.0).max(102.0 + safe_top);
             let viewcube_x = screen_rect.max.x - topbar_margin_right - 42.0;
             let viewcube_pos = egui::pos2(viewcube_x, viewcube_y);
-            let viewcube_resp = egui::Area::new(egui::Id::new("ducad-viewcube-area"))
+            let viewcube_resp = egui::Area::new(egui::Id::unique("ducad-viewcube-area"))
                 .fixed_pos(viewcube_pos - egui::vec2(42.0, 42.0))
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
@@ -4139,7 +4139,7 @@ impl eframe::App for DuCADApp {
                 viewcube_resp.response.rect,
             );
             // Paritas 3.13: tampilan kamera bernama.
-            egui::Area::new(egui::Id::new("ducad-named-views-btn"))
+            egui::Area::new(egui::Id::unique("ducad-named-views-btn"))
                 .fixed_pos(viewcube_pos + egui::vec2(-14.0, 48.0))
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
@@ -4441,7 +4441,7 @@ impl eframe::App for DuCADApp {
         let has_body_sel = !self.selected_bodies.is_empty() && !has_face_sel;
 
         if !self.drawing_sheet_state.is_open && (has_sketch_sel || has_face_sel || has_body_sel) {
-            let context_bar = egui::Area::new(egui::Id::new("ducad-context-action-bar-area"))
+            let context_bar = egui::Area::new(egui::Id::unique("ducad-context-action-bar-area"))
                 .fixed_pos(egui::pos2(screen_center_x, screen_rect.max.y - 18.0))
                 .pivot(egui::Align2::CENTER_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -4743,7 +4743,7 @@ impl eframe::App for DuCADApp {
             && !self.vector_state.node_selection.is_empty()
         {
             let valid = self.node_constraint_actions();
-            let picked = egui::Area::new(egui::Id::new("ducad-node-constraint-bar"))
+            let picked = egui::Area::new(egui::Id::unique("ducad-node-constraint-bar"))
                 .fixed_pos(egui::pos2(screen_center_x, bottom_stack_top))
                 .pivot(egui::Align2::CENTER_BOTTOM)
                 .order(egui::Order::Foreground)
@@ -4773,7 +4773,7 @@ impl eframe::App for DuCADApp {
             let popup_x = screen_center_x;
             let popup_y = screen_rect.min.y + 60.0;
 
-            egui::Area::new(egui::Id::new("ducad-rename-popup-area"))
+            egui::Area::new(egui::Id::unique("ducad-rename-popup-area"))
                 .fixed_pos(egui::pos2(popup_x, popup_y))
                 .pivot(egui::Align2::CENTER_TOP)
                 .order(egui::Order::Foreground)
@@ -4903,7 +4903,7 @@ impl eframe::App for DuCADApp {
                     screen_rect.min + egui::vec2(0.0, safe_top),
                     screen_rect.max,
                 );
-                egui::Area::new(egui::Id::new("ducad-drawing-sheet-overlay"))
+                egui::Area::new(egui::Id::unique("ducad-drawing-sheet-overlay"))
                     .fixed_pos(sheet_rect.min)
                     .order(egui::Order::Foreground)
                     .show(&ctx, |ui| {
@@ -5501,7 +5501,7 @@ mod tests {
                 let mut output = ctx.run_ui(Default::default(), |ctx| {
                     let rail_pos = egui::pos2(screen_rect.max.x - RIGHT_RAIL_MARGIN, screen_rect.center().y);
                     let btn_side = ducad_ui::rail_button_side(18.0);
-                    egui::Area::new(egui::Id::new("test-right-rail"))
+                    egui::Area::new(egui::Id::unique("test-right-rail"))
                         .fixed_pos(rail_pos)
                         .pivot(egui::Align2::RIGHT_CENTER)
                         .show(ctx, |ui| {

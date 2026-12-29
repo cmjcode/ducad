@@ -35,7 +35,7 @@ impl ProposalCard {
         right_inset: f32,
     ) -> Option<ProposalCardEvent> {
         let mut event = None;
-        egui::Area::new(egui::Id::new("ducad-proposal-card"))
+        egui::Area::new(egui::Id::unique("ducad-proposal-card"))
             .anchor(Align2::RIGHT_BOTTOM, Vec2::new(-right_inset, -96.0))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {

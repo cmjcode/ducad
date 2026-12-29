@@ -41,6 +41,9 @@ pub struct PendingScreenshot {
     pub reply: Sender<Value>,
     pub deadline: Instant,
     pub requested: bool,
+    /// Diisi callback screenshot egui (egui 0.38 tidak lagi mengirim
+    /// `Event::Screenshot`); diambil pada frame berikutnya.
+    pub image: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<egui::ColorImage>>>>,
 }
 
 fn preset(name: &str) -> OpResult<ViewPreset> {
@@ -61,8 +64,8 @@ fn preset(name: &str) -> OpResult<ViewPreset> {
 }
 
 fn png_from_color_image(img: &egui::ColorImage) -> Option<Vec<u8>> {
-    let [w, h] = img.size;
-    let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
+    let [w, h] = img.resolution();
+    let bytes: Vec<u8> = img.pixels().iter().flat_map(|c| c.to_array()).collect();
     let mut rgba = image::RgbaImage::from_raw(w as u32, h as u32, bytes)?;
     if rgba.width() > SCREENSHOT_MAX_W {
         let nh =
@@ -168,6 +171,7 @@ impl DuCADApp {
                         reply: reply.clone(),
                         deadline: Instant::now() + SCREENSHOT_TIMEOUT,
                         requested: false,
+                        image: Default::default(),
                     });
                     return None;
                 }
@@ -185,16 +189,20 @@ impl DuCADApp {
         };
         if !p.requested {
             p.requested = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+            let slot = p.image.clone();
+            let repaint = ctx.clone();
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
+                egui::ScreenshotCallback::new(move |image| {
+                    if let Ok(mut s) = slot.lock() {
+                        *s = Some(image);
+                    }
+                    repaint.request_repaint();
+                }),
+            ));
             ctx.request_repaint();
             return;
         }
-        let shot = ctx.input(|i| {
-            i.events.iter().find_map(|e| match e {
-                egui::Event::Screenshot { image, .. } => Some(image.clone()),
-                _ => None,
-            })
-        });
+        let shot = p.image.lock().ok().and_then(|mut s| s.take());
         if let Some(img) = shot {
             let Some(p) = self.bridge.pending_screenshot.take() else {
                 return;
@@ -202,7 +210,7 @@ impl DuCADApp {
             let out = match png_from_color_image(&img) {
                 Some(png) => AgentBridge::ok_reply(
                     p.id,
-                    json!({ "width": img.size[0], "height": img.size[1], "view": self.view_json() }),
+                    json!({ "width": img.resolution()[0], "height": img.resolution()[1], "view": self.view_json() }),
                     Some(png),
                     false,
                 ),

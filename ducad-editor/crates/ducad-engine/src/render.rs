@@ -517,7 +517,7 @@ pub fn render_photo_core(
 #[cfg(feature = "raster")]
 pub fn svg_to_png(svg: &str, width: u32, height: u32) -> OpResult<Vec<u8>> {
     use resvg::tiny_skia::{Color, Pixmap, Transform};
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default())
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default())
         .map_err(|e| OpError::new(OpErrorCode::Io, format!("SVG tidak valid: {e}")))?;
     let mut pixmap = Pixmap::new(width, height)
         .ok_or_else(|| OpError::invalid(format!("ukuran PNG tidak valid {width}x{height}")))?;

@@ -138,7 +138,7 @@ impl AccountDrawer {
             anchor_rect.bottom() + 6.0,
         );
 
-        let area_res = Area::new(egui::Id::new("ducad_account_popup"))
+        let area_res = Area::new(egui::Id::unique("ducad_account_popup"))
             .order(Order::Foreground)
             .fixed_pos(popup_pos)
             .show(ctx, |ui| {

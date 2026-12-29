@@ -149,7 +149,7 @@ fn sidebar_locks_right_and_reserves_width() {
     let reserved = ChatPanel::reserved_width(&ctx, &open);
     assert!(reserved >= 280.0, "lebar yang dipesan: {reserved}");
     let win = ctx
-        .memory(|m| m.area_rect(egui::Id::new("ducad-chat-sidebar")))
+        .memory(|m| m.area_rect(egui::Id::unique("ducad-chat-sidebar")))
         .expect("sidebar terbuka harus punya area");
     assert!(win.right() > 1180.0, "sidebar harus menempel di kanan: {win:?}");
     assert!(win.height() > 800.0, "sidebar harus setinggi layar: {win:?}");
@@ -187,7 +187,7 @@ fn send_button_stays_inside_panel() {
         }
         let r = btn.unwrap_or_else(|| panic!("{name}: ikon tombol harus tergambar"));
         let win = ctx
-            .memory(|m| m.area_rect(egui::Id::new("ducad-chat-sidebar")))
+            .memory(|m| m.area_rect(egui::Id::unique("ducad-chat-sidebar")))
             .expect("jendela chat harus punya area");
         assert!(
             r.max.y <= win.max.y - 4.0 && r.min.y >= win.min.y,

@@ -91,7 +91,7 @@ impl RevolveDialog {
         let mut is_open = state.is_open;
 
         let window_title = t!("revolve-dialog-window-title");
-        let window_area_id = egui::Id::new(window_title.as_str());
+        let window_area_id = egui::Id::unique(window_title.as_str());
         let window_response = Window::new(window_title.as_str())
             .open(&mut is_open)
             .anchor(Align2::CENTER_CENTER, Vec2::new(0.0, 0.0))
@@ -388,7 +388,7 @@ impl AlertModal {
         let mut closed = false;
 
         let alert_title = format!("⚠️ {}", state.title);
-        let alert_area_id = egui::Id::new(alert_title.as_str());
+        let alert_area_id = egui::Id::unique(alert_title.as_str());
         Window::new(alert_title.as_str())
             .open(&mut is_open)
             .anchor(Align2::CENTER_CENTER, Vec2::new(0.0, 0.0))

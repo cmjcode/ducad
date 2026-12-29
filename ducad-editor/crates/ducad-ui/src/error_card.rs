@@ -33,7 +33,7 @@ impl ErrorCard {
             return None;
         }
         let mut event = None;
-        egui::Area::new(egui::Id::new("ducad-error-card"))
+        egui::Area::new(egui::Id::unique("ducad-error-card"))
             .anchor(Align2::CENTER_BOTTOM, Vec2::new(0.0, -96.0))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {

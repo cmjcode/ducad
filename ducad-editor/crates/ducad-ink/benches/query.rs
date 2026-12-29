@@ -1,4 +1,5 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
 use ducad_ink::document::InkDoc;
 use ducad_ink::eraser::{erase, EraseMode};
 use ducad_ink::lasso::{lasso_select, LassoMode};

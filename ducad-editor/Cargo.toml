@@ -5,7 +5,7 @@ members = ["crates/*"]
 # manifest sendiri; sengaja BUKAN anggota workspace supaya `cargo test/clippy
 # --workspace` tidak ikut menjalankan ~800 tes & lint kode pihak ketiga itu.
 # Tetap ikut ter-build lewat dependensi path `ducad-kernel`.
-exclude = ["vendors/solidcraft"]
+exclude = ["vendors/solidcraft", "vendors/egui_icons"]
 
 [workspace.package]
 version = "0.9.0"
@@ -44,7 +44,7 @@ texturecraft-compose = { git = "https://github.com/storytold/texturecraft", rev 
 texturecraft-core = { git = "https://github.com/storytold/texturecraft", rev = "c00735cb7f6ddadfa7f44d22f2d33c3d38747f05" }
 texturecraft-texel = { git = "https://github.com/storytold/texturecraft", rev = "c00735cb7f6ddadfa7f44d22f2d33c3d38747f05" }
 
-dirs = "6.0"
+dirs = "7.0"
 fluent-bundle = "0.16"
 fluent-syntax = "0.12"
 unic-langid = { version = "0.9", features = ["macros"] }
@@ -53,7 +53,7 @@ kurbo = "0.13"
 rstar = "0.12"
 lyon_tessellation = "1.0"
 lyon_path = "1.0"
-criterion = "0.5"
+criterion = "0.8"
 proptest = "1"
 i_overlay = "9.0"
 
@@ -79,7 +79,7 @@ bytemuck = { version = "1", features = ["derive"] }
 # menidurkan aplikasi (iPadOS `applicationWillResignActive`, Android
 # `onPause`) — dipakai autosave pemulihan di tablet (`platform.rs`).
 # Pemulihan posisi jendela dimatikan lewat `persist_window: false`.
-eframe = { version = "0.36", default-features = false, features = [
+eframe = { version = "0.38", default-features = false, features = [
     "accesskit",
     "default_fonts",
     "persistence",
@@ -88,8 +88,8 @@ eframe = { version = "0.36", default-features = false, features = [
     "x11",
     "wgpu",
 ] }
-egui = "0.36"
-egui_wgpu = { package = "egui-wgpu", version = "0.36" }
+egui = "0.38"
+egui_wgpu = { package = "egui-wgpu", version = "0.38" }
 egui_icons = "0.0.1"
 anyhow = "1"
 thiserror = "2"
@@ -100,7 +100,7 @@ base64 = "0.23"
 # CLI `ducad-cli` (P2.1).
 clap = { version = "4", features = ["derive"] }
 # JSON Schema kontrak `Op` (ducad-engine, P1.2) untuk CLI/MCP.
-schemars = "0.8"
+schemars = "1.2"
 # "serde" di sini mengaktifkan Serialize/Deserialize otomatis untuk tipe key
 # hasil `slotmap::new_key_type!` (EntityId, BodyId) DAN untuk `SlotMap<K, V>`
 # itu sendiri (indeks+versi internal ikut ter-serialize, jadi key yang sama
@@ -253,6 +253,10 @@ strip = "none"
 debug = "line-tables-only"
 
 [patch.crates-io]
+
+# egui_icons 0.0.1 di crates.io masih untuk egui 0.36; versi vendored ini
+# hanya menaikkan egui ke 0.38 (lihat vendors/egui_icons/Cargo.toml).
+egui_icons = { path = "vendors/egui_icons" }
 
 # Backend truck (PLAN_MIGRASI_TRUCK F2): truck dengan perbaikan SolidCraft
 # (boolean deterministik, tanpa panic pada kurva irisan degenerate, history

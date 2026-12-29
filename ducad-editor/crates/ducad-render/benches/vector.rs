@@ -2,7 +2,8 @@
 //! - tesselasi ulang 1 path 200 segmen ≤ 300 µs;
 //! - frame 5.000 path ber-fill tanpa perubahan (sync + batches) ≤ 4 ms CPU.
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
 use ducad_render::plane::SketchPlane;
 use ducad_render::{tessellate_entity, TessOptions, VectorCache};
 use ducad_sketch::{Entity, EntityId, Paint, PathSeg, Rgba, Sketch, Style, Subpath};

@@ -249,7 +249,7 @@ impl UpdateCtl {
         let mut request = None;
         let mut is_open = true;
         let title = t!("update-window-title");
-        let area_id = egui::Id::new(title.as_str());
+        let area_id = egui::Id::unique(title.as_str());
         Window::new(title.as_str())
             .open(&mut is_open)
             .anchor(Align2::CENTER_CENTER, Vec2::ZERO)

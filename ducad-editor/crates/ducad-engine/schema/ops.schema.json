@@ -66,7 +66,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Normal of one planar face, through `through` projected onto the face (default: face centroid).",
+          "description": "Normal of one planar face, through `through` projected onto the face (default: face\ncentroid).",
           "properties": {
             "normal_to_face": {
               "additionalProperties": false,
@@ -178,8 +178,8 @@
         }
       },
       "required": [
-        "dir",
-        "origin"
+        "origin",
+        "dir"
       ],
       "type": "object"
     },
@@ -209,13 +209,13 @@
             }
           },
           "required": [
-            "dir",
-            "origin"
+            "origin",
+            "dir"
           ],
           "type": "object"
         }
       ],
-      "description": "Revolve axis: `\"u\"`/`\"v\"` (sketch plane axis through the origin), `\"axis:<id>\"` (datum axis from `construct_axis`; it must lie in the sketch plane), or a 2D line in the sketch plane."
+      "description": "Revolve axis: `\"u\"`/`\"v\"` (sketch plane axis through the origin), `\"axis:<id>\"` (datum axis\nfrom `construct_axis`; it must lie in the sketch plane), or a 2D line in the sketch plane."
     },
     "BodyMode": {
       "enum": [
@@ -237,7 +237,7 @@
           "type": "array"
         }
       ],
-      "description": "`\"*\"` in field `body` = the only body (error if the count ≠ 1); `\"*\"` in field `bodies` = all bodies."
+      "description": "`\"*\"` in field `body` = the only body (error if the count ≠ 1); `\"*\"` in field `bodies` = all\nbodies."
     },
     "BoolKind": {
       "enum": [
@@ -265,7 +265,7 @@
       "type": "string"
     },
     "CheckItem": {
-      "description": "One check with optional id/note. Note: serde does not support `flatten` + `deny_unknown_fields`, so unknown fields are ignored here.",
+      "description": "One check with optional id/note. Note: serde does not support `flatten` + `deny_unknown_fields`,\nso unknown fields are ignored here.",
       "oneOf": [
         {
           "properties": {
@@ -280,8 +280,8 @@
             }
           },
           "required": [
-            "bodies",
-            "check"
+            "check",
+            "bodies"
           ],
           "type": "object"
         },
@@ -295,7 +295,7 @@
             },
             "expect": {
               "format": "uint",
-              "minimum": 0.0,
+              "minimum": 0,
               "type": "integer"
             }
           },
@@ -356,8 +356,8 @@
             }
           },
           "required": [
-            "body",
-            "check"
+            "check",
+            "body"
           ],
           "type": "object"
         },
@@ -388,8 +388,8 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "expect"
           ],
           "type": "object"
@@ -415,8 +415,8 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "max"
           ],
           "type": "object"
@@ -464,8 +464,8 @@
             }
           },
           "required": [
-            "body",
-            "check"
+            "check",
+            "body"
           ],
           "type": "object"
         },
@@ -485,8 +485,8 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "min"
           ],
           "type": "object"
@@ -507,7 +507,7 @@
             },
             "expect": {
               "format": "uint",
-              "minimum": 0.0,
+              "minimum": 0,
               "type": "integer"
             },
             "tol": {
@@ -517,8 +517,8 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "diameter",
             "expect"
           ],
@@ -543,9 +543,9 @@
             }
           },
           "required": [
+            "check",
             "a",
             "b",
-            "check",
             "min"
           ],
           "type": "object"
@@ -568,8 +568,8 @@
             }
           },
           "required": [
-            "bodies",
-            "check"
+            "check",
+            "bodies"
           ],
           "type": "object"
         },
@@ -600,14 +600,14 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "expect"
           ],
           "type": "object"
         },
         {
-          "description": "Moment of inertia about an axis through the center of mass, in g*mm^2. Uses the body's mechanical material density (see op `set_material`) unless `density_g_cm3` is given.",
+          "description": "Moment of inertia about an axis through the center of mass, in g*mm^2. Uses the body's\nmechanical material density (see op `set_material`) unless `density_g_cm3` is given.",
           "properties": {
             "axis": {
               "$ref": "#/definitions/InertiaAxis"
@@ -653,14 +653,14 @@
             }
           },
           "required": [
-            "axis",
+            "check",
             "body",
-            "check"
+            "axis"
           ],
           "type": "object"
         },
         {
-          "description": "Maximum von Mises stress (MPa) of a study result must not exceed `max_mpa`. `study` is the id of a `study` op (`\"*\"` = the only study). Status is `error` until the study has been run (tool `simulate_static`) and again after the model or the setup changes.",
+          "description": "Maximum von Mises stress (MPa) of a study result must not exceed `max_mpa`. `study` is the\nid of a `study` op (`\"*\"` = the only study). Status is `error` until the study has been run\n(tool `simulate_static`) and again after the model or the setup changes.",
           "properties": {
             "check": {
               "enum": [
@@ -706,7 +706,7 @@
           "type": "object"
         },
         {
-          "description": "Safety factor (yield strength / max von Mises stress) of a study result must be at least `min`.",
+          "description": "Safety factor (yield strength / max von Mises stress) of a study result must be at least\n`min`.",
           "properties": {
             "check": {
               "enum": [
@@ -798,7 +798,7 @@
           "type": "object"
         },
         {
-          "description": "Sheet metal: every bend's inner radius divided by the sheet thickness must be at least `min_ratio_to_t` (e.g. 1.0 for mild steel, more for hard alloys).",
+          "description": "Sheet metal: every bend's inner radius divided by the sheet thickness must be at least\n`min_ratio_to_t` (e.g. 1.0 for mild steel, more for hard alloys).",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -814,14 +814,14 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "min_ratio_to_t"
           ],
           "type": "object"
         },
         {
-          "description": "Sheet metal: the straight length of every flange must be at least `min` mm (tooling needs material to grip; a common rule is 4 x thickness).",
+          "description": "Sheet metal: the straight length of every flange must be at least `min` mm (tooling needs\nmaterial to grip; a common rule is 4 x thickness).",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -837,14 +837,14 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "min"
           ],
           "type": "object"
         },
         {
-          "description": "Tolerance stack-up of a dimension chain: the total variation of the closing dimension must not exceed `max_total` (mm). `method` is `worst_case` (default, arithmetic sum) or `rss` (root-sum-square, statistical). No geometry is measured: the chain is given explicitly.",
+          "description": "Tolerance stack-up of a dimension chain: the total variation of the closing dimension\nmust not exceed `max_total` (mm). `method` is `worst_case` (default, arithmetic sum) or\n`rss` (root-sum-square, statistical). No geometry is measured: the chain is given\nexplicitly.",
           "properties": {
             "chain": {
               "items": {
@@ -871,14 +871,14 @@
             }
           },
           "required": [
-            "chain",
             "check",
+            "chain",
             "max_total"
           ],
           "type": "object"
         },
         {
-          "description": "DFM (drilling): depth / diameter of every cylindrical hole of the body must not exceed `max_ratio` (standard twist drills: about 4-5; deep-hole tooling: up to 10). Holes narrower than `min_diameter` mm are ignored.",
+          "description": "DFM (drilling): depth / diameter of every cylindrical hole of the body must not exceed\n`max_ratio` (standard twist drills: about 4-5; deep-hole tooling: up to 10). Holes\nnarrower than `min_diameter` mm are ignored.",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -905,14 +905,14 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "max_ratio"
           ],
           "type": "object"
         },
         {
-          "description": "DFM: the material left between every hole wall and the nearest other surface (outer edge, pocket or neighbouring hole) must be at least `min_ratio` x the hole diameter and/or at least `min` mm. Give one or both limits. Measured on the mesh.",
+          "description": "DFM: the material left between every hole wall and the nearest other surface (outer\nedge, pocket or neighbouring hole) must be at least `min_ratio` x the hole diameter\nand/or at least `min` mm. Give one or both limits. Measured on the mesh.",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -947,13 +947,13 @@
             }
           },
           "required": [
-            "body",
-            "check"
+            "check",
+            "body"
           ],
           "type": "object"
         },
         {
-          "description": "DFM (moulding/casting): every planar, cylindrical or conical face that is not a parting face must have at least `min_deg` degrees of draft relative to the `pull` axis (default `z`). Faces perpendicular to the pull direction are parting faces and pass.",
+          "description": "DFM (moulding/casting): every planar, cylindrical or conical face that is not a parting\nface must have at least `min_deg` degrees of draft relative to the `pull` axis (default\n`z`). Faces perpendicular to the pull direction are parting faces and pass.",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -977,14 +977,14 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "min_deg"
           ],
           "type": "object"
         },
         {
-          "description": "DFM (FDM printing): the total area (mm^2) of surfaces overhanging more than `max_deg` degrees from vertical must not exceed `max_area` (default 0). `up` is the build direction (default `z`); faces lying on the build plate are not overhangs.",
+          "description": "DFM (FDM printing): the total area (mm^2) of surfaces overhanging more than `max_deg`\ndegrees from vertical must not exceed `max_area` (default 0). `up` is the build\ndirection (default `z`); faces lying on the build plate are not overhangs.",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -1024,13 +1024,13 @@
             }
           },
           "required": [
-            "body",
-            "check"
+            "check",
+            "body"
           ],
           "type": "object"
         },
         {
-          "description": "DFM (milling): internal corners that an end mill travelling along `axis` (default `z`) has to form must have a radius of at least `min` mm. Fails on concave fillets with a smaller radius and on sharp concave edges between two walls parallel to `axis`.",
+          "description": "DFM (milling): internal corners that an end mill travelling along `axis` (default `z`)\nhas to form must have a radius of at least `min` mm. Fails on concave fillets with a\nsmaller radius and on sharp concave edges between two walls parallel to `axis`.",
           "properties": {
             "axis": {
               "allOf": [
@@ -1054,14 +1054,14 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "min"
           ],
           "type": "object"
         },
         {
-          "description": "Thread engagement: threaded length / nominal diameter of every thread on the body (ops `thread` and tapped `hole`) must be at least `min_ratio` (rule of thumb: 1.0 in steel, 1.5-2.0 in aluminium, 2.0-2.5 in plastics).",
+          "description": "Thread engagement: threaded length / nominal diameter of every thread on the body (ops\n`thread` and tapped `hole`) must be at least `min_ratio` (rule of thumb: 1.0 in steel,\n1.5-2.0 in aluminium, 2.0-2.5 in plastics).",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -1077,14 +1077,14 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "min_ratio"
           ],
           "type": "object"
         },
         {
-          "description": "ISO 286 fit of a hole/shaft pair at `nominal` mm, e.g. `hole: \"H7\"`, `shaft: \"g6\"`. Passes when the fit is of the wanted `kind` (omit to only compute it) and the clearance stays inside `min_clearance`/`max_clearance` (mm, negative = interference) when given.",
+          "description": "ISO 286 fit of a hole/shaft pair at `nominal` mm, e.g. `hole: \"H7\"`, `shaft: \"g6\"`.\nPasses when the fit is of the wanted `kind` (omit to only compute it) and the clearance\nstays inside `min_clearance`/`max_clearance` (mm, negative = interference) when given.",
           "properties": {
             "check": {
               "enum": [
@@ -1137,14 +1137,14 @@
           },
           "required": [
             "check",
-            "hole",
             "nominal",
+            "hole",
             "shaft"
           ],
           "type": "object"
         },
         {
-          "description": "ISO 2768-1 general tolerance class of the drawing versus the manufacturing `process`: passes when the process normally holds the requested `class` (`f` fine, `m` medium, `c` coarse, `v` very coarse). The result lists the permitted deviation of the body's overall dimensions for that class.",
+          "description": "ISO 2768-1 general tolerance class of the drawing versus the manufacturing `process`:\npasses when the process normally holds the requested `class` (`f` fine, `m` medium,\n`c` coarse, `v` very coarse). The result lists the permitted deviation of the body's\noverall dimensions for that class.",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -1163,15 +1163,15 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "class",
             "process"
           ],
           "type": "object"
         },
         {
-          "description": "Design intent: a hole of `diameter` (± `tol`) whose axis passes within `pos_tol` mm of point `at`. `axis` (optional) requires the hole axis to be parallel to that world axis. `through` (optional): `true` = must go through the body, `false` = must be blind. Measured on the B-rep faces, so it works on imported STEP bodies without an oplog.",
+          "description": "Design intent: a hole of `diameter` (± `tol`) whose axis passes within `pos_tol` mm of\npoint `at`. `axis` (optional) requires the hole axis to be parallel to that world axis.\n`through` (optional): `true` = must go through the body, `false` = must be blind.\nMeasured on the B-rep faces, so it works on imported STEP bodies without an oplog.",
           "properties": {
             "at": {
               "items": {
@@ -1223,15 +1223,15 @@
             }
           },
           "required": [
-            "at",
-            "body",
             "check",
-            "diameter"
+            "body",
+            "diameter",
+            "at"
           ],
           "type": "object"
         },
         {
-          "description": "Design intent: exactly `count` holes of `diameter` (± `tol`) forming a pattern. With `pcd`, the hole axes lie on a circle of that diameter around `center` (default: the centroid of the holes) and are evenly spaced; with `spacing`, every hole's nearest neighbour is `spacing` mm away (a linear row or a grid). Positions are checked within `pos_tol` mm. `through` as in `hole_at`.",
+          "description": "Design intent: exactly `count` holes of `diameter` (± `tol`) forming a pattern. With\n`pcd`, the hole axes lie on a circle of that diameter around `center` (default: the\ncentroid of the holes) and are evenly spaced; with `spacing`, every hole's nearest\nneighbour is `spacing` mm away (a linear row or a grid). Positions are checked within\n`pos_tol` mm. `through` as in `hole_at`.",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -1256,7 +1256,7 @@
             },
             "count": {
               "format": "uint",
-              "minimum": 0.0,
+              "minimum": 0,
               "type": "integer"
             },
             "diameter": {
@@ -1303,15 +1303,15 @@
             }
           },
           "required": [
-            "body",
             "check",
-            "count",
-            "diameter"
+            "body",
+            "diameter",
+            "count"
           ],
           "type": "object"
         },
         {
-          "description": "Design intent: distance (mm) between two features must equal `expect` ± `tol`. Features are a hole axis or a planar face (see `FeatureRef`); the pair must be parallel (axis-axis, plane-plane, or axis parallel to the plane).",
+          "description": "Design intent: distance (mm) between two features must equal `expect` ± `tol`.\nFeatures are a hole axis or a planar face (see `FeatureRef`); the pair must be parallel\n(axis-axis, plane-plane, or axis parallel to the plane).",
           "properties": {
             "a": {
               "$ref": "#/definitions/FeatureRef"
@@ -1338,16 +1338,16 @@
             }
           },
           "required": [
+            "check",
+            "body",
             "a",
             "b",
-            "body",
-            "check",
             "expect"
           ],
           "type": "object"
         },
         {
-          "description": "Design intent: a planar face whose outward normal is `normal` (within 1 degree) lies in the plane through point `through` (within `tol` mm) and contains that point in its extent. `min_area` (mm^2, optional) rejects slivers. Typical use: a mounting or mating face that must exist at a given height.",
+          "description": "Design intent: a planar face whose outward normal is `normal` (within 1 degree) lies in\nthe plane through point `through` (within `tol` mm) and contains that point in its\nextent. `min_area` (mm^2, optional) rejects slivers. Typical use: a mounting or mating\nface that must exist at a given height.",
           "properties": {
             "body": {
               "$ref": "#/definitions/BodySel"
@@ -1393,15 +1393,15 @@
             }
           },
           "required": [
-            "body",
             "check",
+            "body",
             "normal",
             "through"
           ],
           "type": "object"
         },
         {
-          "description": "Design intent: the body is mirror-symmetric about the plane normal to `axis` at `offset` mm. Passes when the volume that differs from its mirror image is at most `tol_pct` percent of the body volume.",
+          "description": "Design intent: the body is mirror-symmetric about the plane normal to `axis` at\n`offset` mm. Passes when the volume that differs from its mirror image is at most\n`tol_pct` percent of the body volume.",
           "properties": {
             "axis": {
               "$ref": "#/definitions/CheckAxis"
@@ -1433,16 +1433,16 @@
             }
           },
           "required": [
-            "axis",
+            "check",
             "body",
-            "check"
+            "axis"
           ],
           "type": "object"
         }
       ],
       "properties": {
         "citation": {
-          "description": "Standard clause or guideline this check enforces, e.g. `\"ISO 2768-1:1989, Table 1, class m\"`. Printed next to the result in reports.",
+          "description": "Standard clause or guideline this check enforces, e.g.\n`\"ISO 2768-1:1989, Table 1, class m\"`. Printed next to the result in reports.",
           "type": [
             "string",
             "null"
@@ -1461,7 +1461,7 @@
           ]
         },
         "requirement": {
-          "description": "Id of the design requirement this check verifies (see tool `set_brief`), e.g. `\"R2\"`. Reports group the results per requirement (traceability matrix).",
+          "description": "Id of the design requirement this check verifies (see tool `set_brief`), e.g. `\"R2\"`.\nReports group the results per requirement (traceability matrix).",
           "type": [
             "string",
             "null"
@@ -1487,7 +1487,7 @@
     },
     "ConfigurationSpec": {
       "additionalProperties": false,
-      "description": "One design variant: parameter overrides, suppressed ops and material overrides on top of the base design. The base design itself is the reserved configuration `\"Default\"`.",
+      "description": "One design variant: parameter overrides, suppressed ops and material overrides on top of the\nbase design. The base design itself is the reserved configuration `\"Default\"`.",
       "properties": {
         "material_overrides": {
           "additionalProperties": {
@@ -1497,7 +1497,7 @@
           "type": "object"
         },
         "name": {
-          "description": "Unique name (1-48 chars: letters, digits, space, `_`, `-`, `.`); also the build output directory name.",
+          "description": "Unique name (1-48 chars: letters, digits, space, `_`, `-`, `.`); also the build output\ndirectory name.",
           "type": "string"
         },
         "params": {
@@ -1523,7 +1523,7 @@
       "type": "object"
     },
     "ConstraintSpec": {
-      "description": "Sketch constraint. Entities are referenced by name; points by `\"<name>.start\" | \".end\" | \".center\"`.",
+      "description": "Sketch constraint. Entities are referenced by name; points by `\"<name>.start\" | \".end\" |\n\".center\"`.",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -1653,8 +1653,8 @@
                 }
               },
               "required": [
-                "at",
-                "point"
+                "point",
+                "at"
               ],
               "type": "object"
             }
@@ -1823,8 +1823,8 @@
                 }
               },
               "required": [
-                "line",
-                "point"
+                "point",
+                "line"
               ],
               "type": "object"
             }
@@ -1848,8 +1848,8 @@
                 }
               },
               "required": [
-                "curve",
-                "point"
+                "point",
+                "curve"
               ],
               "type": "object"
             }
@@ -1877,8 +1877,8 @@
               },
               "required": [
                 "a",
-                "axis",
-                "b"
+                "b",
+                "axis"
               ],
               "type": "object"
             }
@@ -1890,7 +1890,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "G2 (curvature) continuity between two curve ends (spline–spline or spline–arc), e.g. `{\"a\": \"s1.end\", \"b\": \"s2.start\"}`; curve `a` enters the joint, `b` leaves it.",
+          "description": "G2 (curvature) continuity between two curve ends (spline–spline or spline–arc), e.g.\n`{\"a\": \"s1.end\", \"b\": \"s2.start\"}`; curve `a` enters the joint, `b` leaves it.",
           "properties": {
             "curvature": {
               "additionalProperties": false,
@@ -1979,7 +1979,7 @@
         "quantity": {
           "description": "Production quantity.",
           "format": "uint32",
-          "minimum": 0.0,
+          "minimum": 0,
           "type": [
             "integer",
             "null"
@@ -2092,7 +2092,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Exactly one of `center`/`corner` (bottom-left corner). Children: `name.bottom`, `name.right`, `name.top`, `name.left`.",
+          "description": "Exactly one of `center`/`corner` (bottom-left corner). Children: `name.bottom`,\n`name.right`, `name.top`, `name.left`.",
           "properties": {
             "rect": {
               "additionalProperties": false,
@@ -2140,8 +2140,8 @@
                 }
               },
               "required": [
-                "h",
-                "w"
+                "w",
+                "h"
               ],
               "type": "object"
             }
@@ -2230,9 +2230,9 @@
               },
               "required": [
                 "center",
-                "end_deg",
                 "r",
-                "start_deg"
+                "start_deg",
+                "end_deg"
               ],
               "type": "object"
             }
@@ -2378,7 +2378,7 @@
                 },
                 "sides": {
                   "format": "uint32",
-                  "minimum": 0.0,
+                  "minimum": 0,
                   "type": "integer"
                 }
               },
@@ -2435,8 +2435,8 @@
               },
               "required": [
                 "from",
-                "r",
-                "to"
+                "to",
+                "r"
               ],
               "type": "object"
             }
@@ -2502,7 +2502,7 @@
                   "type": "boolean"
                 },
                 "exact": {
-                  "description": "Exact curve (e.g. font glyph outline) as segments chained from `points[0]`; `points` stays the flattened polyline used for snapping/regions.",
+                  "description": "Exact curve (e.g. font glyph outline) as segments chained from `points[0]`; `points`\nstays the flattened polyline used for snapping/regions.",
                   "items": {
                     "$ref": "#/definitions/SegSpec"
                   },
@@ -2543,7 +2543,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Standalone sketch point (reference for snapping/constraints, no profile edge). Referenced in constraints as `\"<name>\"` or `\"<name>.center\"`.",
+          "description": "Standalone sketch point (reference for snapping/constraints, no profile edge).\nReferenced in constraints as `\"<name>\"` or `\"<name>.center\"`.",
           "properties": {
             "point": {
               "additionalProperties": false,
@@ -2683,7 +2683,7 @@
       "type": "object"
     },
     "FeatureRef": {
-      "description": "A feature for `feature_distance`, picked by geometry rather than by name, so it works on any body: `{\"hole\": {\"diameter\": 6.6, \"near\": [10, 10, 0]}}` = the hole of that diameter whose axis is closest to `near`; `{\"plane\": {\"normal\": [0, 0, 1], \"near\": [0, 0, 8]}}` = the planar face with that outward normal closest to `near`.",
+      "description": "A feature for `feature_distance`, picked by geometry rather than by name, so it works on\nany body: `{\"hole\": {\"diameter\": 6.6, \"near\": [10, 10, 0]}}` = the hole of that diameter\nwhose axis is closest to `near`; `{\"plane\": {\"normal\": [0, 0, 1], \"near\": [0, 0, 8]}}` =\nthe planar face with that outward normal closest to `near`.",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -2743,8 +2743,8 @@
                 }
               },
               "required": [
-                "near",
-                "normal"
+                "normal",
+                "near"
               ],
               "type": "object"
             }
@@ -2787,7 +2787,7 @@
       "description": "A support applied to one or more faces.",
       "properties": {
         "faces": {
-          "description": "Face selector (same grammar as modeling ops, e.g. \"<X\" or \"all[kind=cylinder][r=5]\").",
+          "description": "Face selector (same grammar as modeling ops, e.g. \"<X\" or\n\"all[kind=cylinder][r=5]\").",
           "type": "string"
         },
         "id": {
@@ -2804,8 +2804,8 @@
         }
       },
       "required": [
-        "faces",
         "id",
+        "faces",
         "kind"
       ],
       "type": "object"
@@ -2828,7 +2828,7 @@
           "type": "string"
         },
         {
-          "description": "Symmetry plane: same constraint as `roller` (no displacement along the face normal). Use it on the cut face of a half or quarter model.",
+          "description": "Symmetry plane: same constraint as `roller` (no displacement along the\nface normal). Use it on the cut face of a half or quarter model.",
           "enum": [
             "symmetry"
           ],
@@ -2874,15 +2874,15 @@
         }
       },
       "required": [
-        "normal",
         "origin",
         "u",
-        "v"
+        "v",
+        "normal"
       ],
       "type": "object"
     },
     "HelixSection": {
-      "description": "Helix section (externally tagged): `{\"circle\":{\"r\":1}}`, `{\"rect\":{\"w\":2,\"h\":1}}`, `{\"triangle\":{\"w\":1.5,\"h\":1.3}}` (V thread).",
+      "description": "Helix section (externally tagged): `{\"circle\":{\"r\":1}}`, `{\"rect\":{\"w\":2,\"h\":1}}`,\n`{\"triangle\":{\"w\":1.5,\"h\":1.3}}` (V thread).",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -2919,8 +2919,8 @@
                 }
               },
               "required": [
-                "h",
-                "w"
+                "w",
+                "h"
               ],
               "type": "object"
             }
@@ -2944,8 +2944,8 @@
                 }
               },
               "required": [
-                "h",
-                "w"
+                "w",
+                "h"
               ],
               "type": "object"
             }
@@ -3002,7 +3002,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Custom hole: `diameter` of the main bore; `depth: null` = through. `kind` (default `clearance`) selects the form: `counterbore` uses `cbore_diameter`/`cbore_depth`, `countersink` uses `csink_diameter`/`csink_angle_deg` (default 90), `tapped` uses `thread_pitch`. Omitted form fields fall back to generic defaults.",
+          "description": "Custom hole: `diameter` of the main bore; `depth: null` = through. `kind` (default\n`clearance`) selects the form: `counterbore` uses `cbore_diameter`/`cbore_depth`,\n`countersink` uses `csink_diameter`/`csink_angle_deg` (default 90), `tapped` uses\n`thread_pitch`. Omitted form fields fall back to generic defaults.",
           "properties": {
             "cbore_depth": {
               "anyOf": [
@@ -3113,14 +3113,13 @@
           "type": "object"
         }
       ],
-      "description": "A straight line: `\"axis:<id>\"` (datum axis from op `construct_axis`) or one straight body edge `{\"body\":\"b\",\"edge\":\"|Z and >X and >Y\"}`."
+      "description": "A straight line: `\"axis:<id>\"` (datum axis from op `construct_axis`) or one straight body\nedge `{\"body\":\"b\",\"edge\":\"|Z and >X and >Y\"}`."
     },
     "Load": {
-      "description": "A load. `kind` selects the load type and its parameters, for example `{\"id\":\"f1\",\"faces\":\">Z\",\"kind\":\"force\",\"newton\":[0,0,-100]}`.",
+      "description": "A load. `kind` selects the load type and its parameters, for example\n`{\"id\":\"f1\",\"faces\":\">Z\",\"kind\":\"force\",\"newton\":[0,0,-100]}`.",
       "oneOf": [
         {
-          "additionalProperties": false,
-          "description": "Total force vector in newtons, spread uniformly over the area of the selected faces.",
+          "description": "Total force vector in newtons, spread uniformly over the area of the\nselected faces.",
           "properties": {
             "kind": {
               "enum": [
@@ -3146,7 +3145,6 @@
           "type": "object"
         },
         {
-          "additionalProperties": false,
           "description": "Uniform pressure normal to the selected faces.",
           "properties": {
             "kind": {
@@ -3156,7 +3154,7 @@
               "type": "string"
             },
             "mpa": {
-              "description": "Pressure in MPa (N/mm^2). Positive pushes on the body (acts along the inward face normal); negative pulls.",
+              "description": "Pressure in MPa (N/mm^2). Positive pushes on the body (acts along\nthe inward face normal); negative pulls.",
               "format": "double",
               "type": "number"
             }
@@ -3168,8 +3166,7 @@
           "type": "object"
         },
         {
-          "additionalProperties": false,
-          "description": "Torque about an axis, applied to the selected faces as tangential forces that grow linearly with the distance from the axis. It is applied as a pure couple (zero net force), so `axis_point` documents where the axis is but does not change the resulting load.",
+          "description": "Torque about an axis, applied to the selected faces as tangential\nforces that grow linearly with the distance from the axis. It is\napplied as a pure couple (zero net force), so `axis_point` documents\nwhere the axis is but does not change the resulting load.",
           "properties": {
             "axis_dir": {
               "description": "Axis direction (need not be normalised); right-hand rule.",
@@ -3204,16 +3201,15 @@
             }
           },
           "required": [
-            "axis_dir",
-            "axis_point",
             "kind",
+            "axis_point",
+            "axis_dir",
             "newton_mm"
           ],
           "type": "object"
         },
         {
-          "additionalProperties": false,
-          "description": "Gravity (or any uniform acceleration) acting on the whole body. Uses the body's material density. `faces` must be omitted.",
+          "description": "Gravity (or any uniform acceleration) acting on the whole body. Uses\nthe body's material density. `faces` must be omitted.",
           "properties": {
             "dir": {
               "description": "Direction the acceleration points to, e.g. [0,0,-1].",
@@ -3238,15 +3234,14 @@
             }
           },
           "required": [
-            "dir",
+            "kind",
             "g",
-            "kind"
+            "dir"
           ],
           "type": "object"
         },
         {
-          "additionalProperties": false,
-          "description": "Bearing load on a cylindrical face: a total force distributed as a cosine-shaped pressure over the half of the cylinder that the load pushes against.",
+          "description": "Bearing load on a cylindrical face: a total force distributed as a\ncosine-shaped pressure over the half of the cylinder that the load\npushes against.",
           "properties": {
             "kind": {
               "enum": [
@@ -3255,7 +3250,7 @@
               "type": "string"
             },
             "newton": {
-              "description": "Total force [Fx, Fy, Fz] in N; normally perpendicular to the cylinder axis.",
+              "description": "Total force [Fx, Fy, Fz] in N; normally perpendicular to the\ncylinder axis.",
               "items": {
                 "format": "double",
                 "type": "number"
@@ -3272,8 +3267,7 @@
           "type": "object"
         },
         {
-          "additionalProperties": false,
-          "description": "A force acting at a remote point, transferred to the selected faces as the statically equivalent force plus moment.",
+          "description": "A force acting at a remote point, transferred to the selected faces\nas the statically equivalent force plus moment.",
           "properties": {
             "kind": {
               "enum": [
@@ -3304,15 +3298,15 @@
           },
           "required": [
             "kind",
-            "newton",
-            "point"
+            "point",
+            "newton"
           ],
           "type": "object"
         }
       ],
       "properties": {
         "faces": {
-          "description": "Face selector the load acts on. Required for every kind except `gravity`, which acts on the whole body.",
+          "description": "Face selector the load acts on. Required for every kind except\n`gravity`, which acts on the whole body.",
           "type": [
             "string",
             "null"
@@ -3401,10 +3395,10 @@
       },
       "required": [
         "density_g_cm3",
+        "young_modulus_gpa",
         "poisson_ratio",
-        "ultimate_strength_mpa",
         "yield_strength_mpa",
-        "young_modulus_gpa"
+        "ultimate_strength_mpa"
       ],
       "type": "object"
     },
@@ -3419,7 +3413,7 @@
           "type": "string"
         },
         {
-          "description": "Conforming quadratic tetrahedral mesh (Tet10): follows curved faces and gives better stress near holes and fillets. Falls back to hex with warning `SIM_MESH_FALLBACK_HEX` when the body cannot be meshed.",
+          "description": "Conforming quadratic tetrahedral mesh (Tet10): follows curved faces and gives better\nstress near holes and fillets. Falls back to hex with warning `SIM_MESH_FALLBACK_HEX`\nwhen the body cannot be meshed.",
           "enum": [
             "tet"
           ],
@@ -3429,10 +3423,10 @@
     },
     "MeshSettings": {
       "additionalProperties": false,
-      "description": "Mesh controls. With neither `cell_mm` nor `target_elems` the cell size starts at 1/40 of the largest bounding-box dimension and is adapted so the mesh has between 20,000 and 200,000 elements.",
+      "description": "Mesh controls. With neither `cell_mm` nor `target_elems` the cell size\nstarts at 1/40 of the largest bounding-box dimension and is adapted so the\nmesh has between 20,000 and 200,000 elements.",
       "properties": {
         "cell_mm": {
-          "description": "Explicit cell edge length in mm. Cells are stretched slightly per axis so the grid fits the bounding box exactly. Takes precedence over `target_elems`.",
+          "description": "Explicit cell edge length in mm. Cells are stretched slightly per axis\nso the grid fits the bounding box exactly. Takes precedence over\n`target_elems`.",
           "format": "double",
           "type": [
             "number",
@@ -3451,7 +3445,7 @@
         "target_elems": {
           "description": "Approximate number of elements to aim for when `cell_mm` is omitted.",
           "format": "uint",
-          "minimum": 0.0,
+          "minimum": 0,
           "type": [
             "integer",
             "null"
@@ -3511,22 +3505,22 @@
       ]
     },
     "Op": {
-      "description": "One modeling step. Field `op` selects the kind; `id` is unique (`^[a-z][a-z0-9_]{0,31}$`) and becomes the name of the body/sketch this op CREATES. Ops that MODIFY a body (fillet, chamfer, shell, hole, transform, pattern merge, draft, scale) keep the existing body name. Numbers may be param expressions: `\"$w/2 - 3\"`. Units: mm and degrees.",
+      "description": "One modeling step. Field `op` selects the kind; `id` is unique (`^[a-z][a-z0-9_]{0,31}$`) and\nbecomes the name of the body/sketch this op CREATES. Ops that MODIFY a body (fillet, chamfer,\nshell, hole, transform, pattern merge, draft, scale) keep the existing body name. Numbers may be\nparam expressions: `\"$w/2 - 3\"`. Units: mm and degrees.",
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "2D sketch on a plane: named entities + constraints. Creates no body; extrude/revolve/loft/sweep use it by `id`. Entity coordinates are the plane's local (u, v) (XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z).",
+          "description": "2D sketch on a plane: named entities + constraints. Creates no body;\nextrude/revolve/loft/sweep use it by `id`. Entity coordinates are the plane's local (u, v)\n(XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z).",
           "properties": {
             "constraints": {
               "default": [],
-              "description": "Constraints between named entities (optional; the initial geometry already defines the shape).",
+              "description": "Constraints between named entities (optional; the initial geometry already defines the\nshape).",
               "items": {
                 "$ref": "#/definitions/ConstraintSpec"
               },
               "type": "array"
             },
             "entities": {
-              "description": "Externally tagged entities, e.g. `{\"rect\":{\"center\":[0,0],\"w\":60,\"h\":40,\"name\":\"outline\"}}`.",
+              "description": "Externally tagged entities, e.g.\n`{\"rect\":{\"center\":[0,0],\"w\":60,\"h\":40,\"name\":\"outline\"}}`.",
               "items": {
                 "$ref": "#/definitions/EntitySpec"
               },
@@ -3547,20 +3541,20 @@
                   "$ref": "#/definitions/PlaneSpec"
                 }
               ],
-              "description": "`\"XY\"`/`\"XZ\"`/`\"YZ\"`, `{\"base\":\"XY\",\"offset\":10}`, or `{\"body\":\"plate\",\"face\":\">Z\"}` (planar face; origin = face centroid)."
+              "description": "`\"XY\"`/`\"XZ\"`/`\"YZ\"`, `{\"base\":\"XY\",\"offset\":10}`, or `{\"body\":\"plate\",\"face\":\">Z\"}`\n(planar face; origin = face centroid)."
             }
           },
           "required": [
-            "entities",
-            "id",
             "op",
-            "plane"
+            "id",
+            "plane",
+            "entities"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Extrude closed sketch regions along the plane normal. `mode` `new` creates body `id`; `add`/`cut` unions with / cuts body `target` (its name is kept). Holes inside a region are carried along.",
+          "description": "Extrude closed sketch regions along the plane normal. `mode` `new` creates body `id`;\n`add`/`cut` unions with / cuts body `target` (its name is kept). Holes inside a region are\ncarried along.",
           "properties": {
             "direction": {
               "allOf": [
@@ -3631,7 +3625,7 @@
                 }
               ],
               "default": "all",
-              "description": "Regions to extrude: `\"all\"` (default), `{\"names\":[\"outline\"]}`, or `{\"at\":[u,v]}` (smallest region containing the point)."
+              "description": "Regions to extrude: `\"all\"` (default), `{\"names\":[\"outline\"]}`, or `{\"at\":[u,v]}`\n(smallest region containing the point)."
             },
             "sketch": {
               "description": "Id of the source sketch op.",
@@ -3654,19 +3648,19 @@
                   "type": "null"
                 }
               ],
-              "description": "Extrude up to a planar face parallel to the sketch plane, e.g. `{\"body\":\"base\",\"face\":\">Z\"}`: the distance follows the face when the body changes and the side is taken from the face (`direction` must stay `normal`)."
+              "description": "Extrude up to a planar face parallel to the sketch plane, e.g.\n`{\"body\":\"base\",\"face\":\">Z\"}`: the distance follows the face when the body changes and the\nside is taken from the face (`direction` must stay `normal`)."
             }
           },
           "required": [
-            "id",
             "op",
+            "id",
             "sketch"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Revolve sketch regions around an axis in the sketch plane. The profile must not cross the axis.",
+          "description": "Revolve sketch regions around an axis in the sketch plane. The profile must not cross the\naxis.",
           "properties": {
             "angle_deg": {
               "anyOf": [
@@ -3729,16 +3723,16 @@
             }
           },
           "required": [
-            "axis",
-            "id",
             "op",
-            "sketch"
+            "id",
+            "sketch",
+            "axis"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Primitive body named `id`. Box: minimum corner at `at` (or centered on `at` when `centered`). Cylinder/cone: base center at `at`, growing toward +Z. Sphere: center at `at`.",
+          "description": "Primitive body named `id`. Box: minimum corner at `at` (or centered on `at` when\n`centered`). Cylinder/cone: base center at `at`, growing toward +Z. Sphere: center at `at`.",
           "properties": {
             "at": {
               "default": [
@@ -3769,19 +3763,19 @@
                   "$ref": "#/definitions/PrimitiveSpec"
                 }
               ],
-              "description": "`{\"box\":{\"size\":[x,y,z]}}`, `{\"cylinder\":{\"r\":5,\"h\":10}}`, `{\"sphere\":{\"r\":5}}`, `{\"cone\":{\"r1\":5,\"r2\":0,\"h\":10}}`, `{\"torus\":{\"major\":10,\"minor\":2}}` (around +Z)."
+              "description": "`{\"box\":{\"size\":[x,y,z]}}`, `{\"cylinder\":{\"r\":5,\"h\":10}}`, `{\"sphere\":{\"r\":5}}`,\n`{\"cone\":{\"r1\":5,\"r2\":0,\"h\":10}}`, `{\"torus\":{\"major\":10,\"minor\":2}}` (around +Z)."
             }
           },
           "required": [
-            "id",
             "op",
+            "id",
             "shape"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Boolean of two bodies → new body named `id`. Bodies `a` and `b` are CONSUMED (referencing them again → `body_consumed`); use `id` in later ops.",
+          "description": "Boolean of two bodies → new body named `id`. Bodies `a` and `b` are CONSUMED (referencing\nthem again → `body_consumed`); use `id` in later ops.",
           "properties": {
             "a": {
               "description": "First body (for `subtract`: the one being cut).",
@@ -3810,11 +3804,11 @@
             }
           },
           "required": [
-            "a",
-            "b",
+            "op",
             "id",
             "kind",
-            "op"
+            "a",
+            "b"
           ],
           "type": "object"
         },
@@ -3860,10 +3854,10 @@
             }
           },
           "required": [
+            "op",
+            "id",
             "body",
             "edges",
-            "id",
-            "op",
             "radius"
           ],
           "type": "object"
@@ -3899,17 +3893,17 @@
             }
           },
           "required": [
-            "body",
-            "distance",
-            "edges",
+            "op",
             "id",
-            "op"
+            "body",
+            "edges",
+            "distance"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Hollow the body into a shell of `thickness`, opening faces `remove_faces` (body modified in place; walls grow inward). Any face can be opened, so the cavity can face any direction.",
+          "description": "Hollow the body into a shell of `thickness`, opening faces `remove_faces` (body modified in\nplace; walls grow inward). Any face can be opened, so the cavity can face any direction.",
           "properties": {
             "body": {
               "description": "Name of the body to modify.",
@@ -3924,7 +3918,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Cavity depth in mm, measured from the opened face into the body. Omitted or `0` = full cavity (down to a floor of `thickness`). `> 0` leaves the material below that depth solid; it needs exactly 1 planar opened face and must be < body height − `thickness` (else `shell_depth_too_deep` + `fixes`)."
+              "description": "Cavity depth in mm, measured from the opened face into the body. Omitted or `0` = full\ncavity (down to a floor of `thickness`). `> 0` leaves the material below that depth\nsolid; it needs exactly 1 planar opened face and must be < body height − `thickness`\n(else `shell_depth_too_deep` + `fixes`)."
             },
             "id": {
               "type": "string"
@@ -3936,7 +3930,7 @@
               "type": "string"
             },
             "remove_faces": {
-              "description": "Selector of the faces to remove: `\">Z\"` opens the top, `\"<Z\"` the bottom, `\">X\"`, `\"<X\"`, `\">Y\"`, `\"<Y\"` a side; several faces open several sides.",
+              "description": "Selector of the faces to remove: `\">Z\"` opens the top, `\"<Z\"` the bottom, `\">X\"`,\n`\"<X\"`, `\">Y\"`, `\"<Y\"` a side; several faces open several sides.",
               "type": "string"
             },
             "thickness": {
@@ -3949,9 +3943,9 @@
             }
           },
           "required": [
-            "body",
-            "id",
             "op",
+            "id",
+            "body",
             "remove_faces",
             "thickness"
           ],
@@ -3959,11 +3953,11 @@
         },
         {
           "additionalProperties": false,
-          "description": "Standard/custom hole perpendicular to a planar face, going into the material (body modified in place). Give `at` and/or `at_world`.",
+          "description": "Standard/custom hole perpendicular to a planar face, going into the material (body modified\nin place). Give `at` and/or `at_world`.",
           "properties": {
             "at": {
               "default": [],
-              "description": "Local (u, v) points on the face plane: origin = face centroid, u = world +X projected onto the face (+Y if the face is perpendicular to X), v = normal × u. Face `>Z`: u = X, v = Y.",
+              "description": "Local (u, v) points on the face plane: origin = face centroid, u = world +X projected\nonto the face (+Y if the face is perpendicular to X), v = normal × u. Face `>Z`: u = X,\nv = Y.",
               "items": {
                 "items": {
                   "$ref": "#/definitions/Num"
@@ -4010,21 +4004,21 @@
                   "$ref": "#/definitions/HoleSpecRef"
                 }
               ],
-              "description": "`{\"iso\":\"M5\"}` (clearance, through), `{\"iso\":\"M6\",\"kind\":\"counterbore\"}`, `{\"diameter\":4.2,\"depth\":10}`, or a custom stepped hole such as `{\"diameter\":6.6,\"kind\":\"counterbore\",\"cbore_diameter\":12,\"cbore_depth\":6.5}`."
+              "description": "`{\"iso\":\"M5\"}` (clearance, through), `{\"iso\":\"M6\",\"kind\":\"counterbore\"}`,\n`{\"diameter\":4.2,\"depth\":10}`, or a custom stepped hole such as\n`{\"diameter\":6.6,\"kind\":\"counterbore\",\"cbore_diameter\":12,\"cbore_depth\":6.5}`."
             }
           },
           "required": [
+            "op",
+            "id",
             "body",
             "face",
-            "id",
-            "op",
             "spec"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Pattern copies of a body. `merge: false` (default): new copies `id.1`, `id.2`, …; `merge: true`: all copies are unioned into `body`.",
+          "description": "Pattern copies of a body. `merge: false` (default): new copies `id.1`, `id.2`, …; `merge:\ntrue`: all copies are unioned into `body`.",
           "properties": {
             "body": {
               "description": "Name of the source body.",
@@ -4039,7 +4033,7 @@
                   "$ref": "#/definitions/PatternKind"
                 }
               ],
-              "description": "`{\"linear\":{\"count\":[nx,ny,nz],\"pitch\":[dx,dy,dz]}}` or `{\"circular\":{\"pivot\":[0,0,0],\"axis\":[0,0,1],\"count\":6,\"angle_deg\":360}}` (or `\"axis\":\"axis:<id>\"` for a datum axis, without `pivot`), or `{\"path\":{\"path\":\"<sketch id>\"|{\"points\":[…]},\"count\":5,\"align\":true}}`. `count` includes the original."
+              "description": "`{\"linear\":{\"count\":[nx,ny,nz],\"pitch\":[dx,dy,dz]}}` or\n`{\"circular\":{\"pivot\":[0,0,0],\"axis\":[0,0,1],\"count\":6,\"angle_deg\":360}}` (or\n`\"axis\":\"axis:<id>\"` for a datum axis, without `pivot`), or\n`{\"path\":{\"path\":\"<sketch id>\"|{\"points\":[…]},\"count\":5,\"align\":true}}`. `count`\nincludes the original."
             },
             "merge": {
               "default": false,
@@ -4054,10 +4048,10 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "kind",
-            "op"
+            "body",
+            "kind"
           ],
           "type": "object"
         },
@@ -4109,9 +4103,9 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "op"
+            "body"
           ],
           "type": "object"
         },
@@ -4134,15 +4128,15 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "op"
+            "body"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Give a body a new name from this point of the oplog on (any text, e.g. `\"Bracket kiri\"`); later ops refer to the body by `name`. The old name is no longer valid.",
+          "description": "Give a body a new name from this point of the oplog on (any text, e.g. `\"Bracket kiri\"`);\nlater ops refer to the body by `name`. The old name is no longer valid.",
           "properties": {
             "body": {
               "description": "Current name of the body.",
@@ -4163,16 +4157,16 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "name",
-            "op"
+            "body",
+            "name"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Loft a solid through ≥ 2 ordered sketches (one closed region per sketch; any plane, e.g. `{\"base\":\"XY\",\"offset\":30}`).",
+          "description": "Loft a solid through ≥ 2 ordered sketches (one closed region per sketch; any plane, e.g.\n`{\"base\":\"XY\",\"offset\":30}`).",
           "properties": {
             "id": {
               "type": "string"
@@ -4209,8 +4203,8 @@
             }
           },
           "required": [
-            "id",
             "op",
+            "id",
             "sections"
           ],
           "type": "object"
@@ -4255,7 +4249,7 @@
               "description": "Section region (see `extrude.profile`)."
             },
             "sketch": {
-              "description": "Id of the section sketch (closed region), ideally perpendicular to the start of the path.",
+              "description": "Id of the section sketch (closed region), ideally perpendicular to the start of the\npath.",
               "type": "string"
             },
             "target": {
@@ -4268,16 +4262,16 @@
             }
           },
           "required": [
-            "id",
             "op",
-            "path",
-            "sketch"
+            "id",
+            "sketch",
+            "path"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Spring / thread: a section swept along a helix. External/internal thread = `mode: \"add\"`/`\"cut\"` on a shaft/hole.",
+          "description": "Spring / thread: a section swept along a helix. External/internal thread = `mode:\n\"add\"`/`\"cut\"` on a shaft/hole.",
           "properties": {
             "at": {
               "default": [
@@ -4384,12 +4378,12 @@
             }
           },
           "required": [
-            "id",
             "op",
-            "pitch",
+            "id",
             "r",
-            "section",
-            "turns"
+            "pitch",
+            "turns",
+            "section"
           ],
           "type": "object"
         },
@@ -4443,17 +4437,17 @@
             }
           },
           "required": [
-            "angle_deg",
+            "op",
+            "id",
             "body",
             "faces",
-            "id",
-            "op"
+            "angle_deg"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Mirror a body across a plane. `copy` (default): new body named `id`; `merge`: the original body is replaced by its union with the mirror image.",
+          "description": "Mirror a body across a plane. `copy` (default): new body named `id`; `merge`: the original\nbody is replaced by its union with the mirror image.",
           "properties": {
             "body": {
               "description": "Name of the source body.",
@@ -4488,9 +4482,9 @@
             }
           },
           "required": [
-            "body",
-            "id",
             "op",
+            "id",
+            "body",
             "plane"
           ],
           "type": "object"
@@ -4540,16 +4534,16 @@
             }
           },
           "required": [
-            "body",
-            "factor",
+            "op",
             "id",
-            "op"
+            "body",
+            "factor"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Cut a body with a plane. `keep: \"both\"` (default): the original body keeps the side along `normal`, new body `id` keeps the other side.",
+          "description": "Cut a body with a plane. `keep: \"both\"` (default): the original body keeps the side along\n`normal`, new body `id` keeps the other side.",
           "properties": {
             "body": {
               "description": "Name of the body to cut.",
@@ -4598,16 +4592,16 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "normal",
-            "op"
+            "body",
+            "normal"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Assign a mechanical material (density, Young's modulus, Poisson ratio, yield strength) to a body. Drives `mass_g`, the inertia tensor, the `mass`/`moment_of_inertia` checks and simulation studies. Does not change the body's appearance or geometry.",
+          "description": "Assign a mechanical material (density, Young's modulus, Poisson ratio, yield strength) to a\nbody. Drives `mass_g`, the inertia tensor, the `mass`/`moment_of_inertia` checks and\nsimulation studies. Does not change the body's appearance or geometry.",
           "properties": {
             "body": {
               "description": "Name of the body to assign the material to.",
@@ -4622,7 +4616,7 @@
                   "$ref": "#/definitions/MechMaterialSpec"
                 }
               ],
-              "description": "Library key (`abs`, `pa6`, `pc`, `al_6061_t6`, `al_7075_t6`, `s235`, `s355`, `aisi_304`, `aisi_1045`, `ti_6al_4v`, `brass`, `copper`, `soda_lime_glass`) or `{\"custom\": {\"density_g_cm3\": 7.85, \"young_modulus_gpa\": 210, \"poisson_ratio\": 0.3, \"yield_strength_mpa\": 355, \"ultimate_strength_mpa\": 510}}`."
+              "description": "Library key (`abs`, `pa6`, `pc`, `al_6061_t6`, `al_7075_t6`, `s235`, `s355`, `aisi_304`,\n`aisi_1045`, `ti_6al_4v`, `brass`, `copper`, `soda_lime_glass`) or\n`{\"custom\": {\"density_g_cm3\": 7.85, \"young_modulus_gpa\": 210, \"poisson_ratio\": 0.3,\n\"yield_strength_mpa\": 355, \"ultimate_strength_mpa\": 510}}`."
             },
             "op": {
               "enum": [
@@ -4632,16 +4626,16 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "material",
-            "op"
+            "body",
+            "material"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Sheet metal: create the base plate of a folded part from a sketch with one closed region (lines, arcs and curves; arcs/curves are faceted). Holes inside the region become sheet cutouts that unfold with the part. The body remembers thickness, bend radius and k-factor for later `edge_flange` / `hem` / `jog` / `unfold` / `flat_pattern` ops.",
+          "description": "Sheet metal: create the base plate of a folded part from a sketch with one closed region\n(lines, arcs and curves; arcs/curves are faceted). Holes inside the region become sheet\ncutouts that unfold with the part. The body remembers thickness, bend radius and k-factor for later\n`edge_flange` / `hem` / `jog` / `unfold` / `flat_pattern` ops.",
           "properties": {
             "bend_radius": {
               "anyOf": [
@@ -4660,7 +4654,7 @@
             },
             "k_factor": {
               "default": null,
-              "description": "Neutral-axis k-factor (0..1) used for bend allowance BA = angle * (R + k*t); default 0.44.",
+              "description": "Neutral-axis k-factor (0..1) used for bend allowance BA = angle * (R + k*t); default\n0.44.",
               "format": "double",
               "type": [
                 "number",
@@ -4687,8 +4681,8 @@
             }
           },
           "required": [
-            "id",
             "op",
+            "id",
             "sketch",
             "thickness"
           ],
@@ -4696,7 +4690,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Sheet metal: bend a flange up from one or more free straight edges of the base flange, or from the free tip edge of an existing flange (the chain continues). The flange spans the full edge.",
+          "description": "Sheet metal: bend a flange up from one or more free straight edges of the base flange, or\nfrom the free tip edge of an existing flange (the chain continues). The flange spans the\nfull edge.",
           "properties": {
             "angle": {
               "anyOf": [
@@ -4708,14 +4702,14 @@
                 }
               ],
               "default": null,
-              "description": "Bend angle in degrees (default 90). Positive bends toward the sketch normal, negative away from it; magnitude in (0, 180]."
+              "description": "Bend angle in degrees (default 90). Positive bends toward the sketch normal, negative\naway from it; magnitude in (0, 180]."
             },
             "body": {
               "description": "Name of a body created by `base_flange`.",
               "type": "string"
             },
             "edges": {
-              "description": "Edge selector resolving to outer straight edges of the base plate (top or bottom rim) or to the tip edge of an existing flange.",
+              "description": "Edge selector resolving to outer straight edges of the base plate (top or bottom rim) or\nto the tip edge of an existing flange.",
               "type": "string"
             },
             "id": {
@@ -4754,15 +4748,15 @@
                 }
               ],
               "default": "none",
-              "description": "Bend relief notch cut at both ends of the bend: `none` (default), `rect`, `obround`. Width = min(t, edge/3), depth = R + t into the base plate; also cut in the flat pattern."
+              "description": "Bend relief notch cut at both ends of the bend: `none` (default), `rect`, `obround`.\nWidth = min(t, edge/3), depth = R + t into the base plate; also cut in the flat\npattern."
             }
           },
           "required": [
+            "op",
+            "id",
             "body",
             "edges",
-            "id",
-            "length",
-            "op"
+            "length"
           ],
           "type": "object"
         },
@@ -4788,7 +4782,7 @@
                 }
               ],
               "default": null,
-              "description": "Gap between the lip and the plate in mm (inner bend radius = gap / 2); default = thickness (an open hem)."
+              "description": "Gap between the lip and the plate in mm (inner bend radius = gap / 2); default =\nthickness (an open hem)."
             },
             "id": {
               "type": "string"
@@ -4814,11 +4808,11 @@
             }
           },
           "required": [
+            "op",
+            "id",
             "body",
             "edges",
-            "id",
-            "length",
-            "op"
+            "length"
           ],
           "type": "object"
         },
@@ -4885,18 +4879,18 @@
             }
           },
           "required": [
+            "op",
+            "id",
             "body",
             "edges",
-            "id",
-            "length",
             "offset",
-            "op"
+            "length"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Sheet metal: replace the folded body by its flat blank (bend allowance applied). Undo with `fold`.",
+          "description": "Sheet metal: replace the folded body by its flat blank (bend allowance applied). Undo with\n`fold`.",
           "properties": {
             "body": {
               "description": "Name of a sheet metal body.",
@@ -4913,9 +4907,9 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "op"
+            "body"
           ],
           "type": "object"
         },
@@ -4938,15 +4932,15 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "op"
+            "body"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Sheet metal: punch a grid of round holes into the base plate (perforated sheet). Holes keep `margin` from the plate edges, existing cutouts and relief notches; at most 2000 holes.",
+          "description": "Sheet metal: punch a grid of round holes into the base plate (perforated sheet). Holes keep\n`margin` from the plate edges, existing cutouts and relief notches; at most 2000 holes.",
           "properties": {
             "body": {
               "description": "Name of a sheet metal body.",
@@ -4973,7 +4967,7 @@
                 }
               ],
               "default": null,
-              "description": "Minimum clear distance from hole edge to plate edge / other holes; default max(d, 2t + R)."
+              "description": "Minimum clear distance from hole edge to plate edge / other holes; default\nmax(d, 2t + R)."
             },
             "op": {
               "enum": [
@@ -4996,17 +4990,17 @@
             }
           },
           "required": [
+            "op",
+            "id",
             "body",
             "d",
-            "id",
-            "op",
             "pitch"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Sheet metal: turn an existing flat plate solid of uniform thickness (e.g. an imported STEP blank) into a sheet metal body, so flanges / perforation / flat pattern work on it. Round through holes become cutouts. A solid that is already bent is rejected; the error context lists the bend radii found.",
+          "description": "Sheet metal: turn an existing flat plate solid of uniform thickness (e.g. an imported STEP\nblank) into a sheet metal body, so flanges / perforation / flat pattern work on it. Round\nthrough holes become cutouts. A solid that is already bent is rejected; the error context\nlists the bend radii found.",
           "properties": {
             "bend_radius": {
               "anyOf": [
@@ -5044,15 +5038,15 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "op"
+            "body"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Sheet metal: create a new body `id` holding the flat blank of `body` (the folded body is kept). The outcome `detail` lists the bend lines; export the blank with `ducad-cli build --formats flat`.",
+          "description": "Sheet metal: create a new body `id` holding the flat blank of `body` (the folded body is\nkept). The outcome `detail` lists the bend lines; export the blank with\n`ducad-cli build --formats flat`.",
           "properties": {
             "body": {
               "description": "Name of a sheet metal body.",
@@ -5069,15 +5063,15 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "op"
+            "body"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Insert a standard part from the toolbox as a new body `id`: axis along +Z, seating plane at `at` (screws: underside of the head, shank toward -Z; nuts, washers, bearings and pins: bottom face). Threads are cosmetic (plain shank). The BOM lists the standard designation.",
+          "description": "Insert a standard part from the toolbox as a new body `id`: axis along +Z, seating plane\nat `at` (screws: underside of the head, shank toward -Z; nuts, washers, bearings and pins:\nbottom face). Threads are cosmetic (plain shank). The BOM lists the standard designation.",
           "properties": {
             "at": {
               "default": [
@@ -5115,25 +5109,25 @@
               "type": "string"
             },
             "size": {
-              "description": "Screws, nuts, washers: `M3`, `M4`, `M5`, `M6`, `M8`, `M10`, `M12`. Pins: diameter `2`..`12`. Bearings: `608`, `6000`, `6001`, `6002`, `6200`, `6201`, `6202`, `6204`, `6205`.",
+              "description": "Screws, nuts, washers: `M3`, `M4`, `M5`, `M6`, `M8`, `M10`, `M12`. Pins: diameter\n`2`..`12`. Bearings: `608`, `6000`, `6001`, `6002`, `6200`, `6201`, `6202`, `6204`,\n`6205`.",
               "type": "string"
             },
             "standard": {
-              "description": "`iso4762` (socket head cap screw), `iso4014` (hex bolt), `iso4032` (hex nut), `iso7089` (plain washer), `iso2338` (parallel pin), `bearing` (deep groove ball bearing).",
+              "description": "`iso4762` (socket head cap screw), `iso4014` (hex bolt), `iso4032` (hex nut),\n`iso7089` (plain washer), `iso2338` (parallel pin), `bearing` (deep groove ball\nbearing).",
               "type": "string"
             }
           },
           "required": [
-            "id",
             "op",
-            "size",
-            "standard"
+            "id",
+            "standard",
+            "size"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Thread on an external cylindrical face (ISO metric 60 degree profile). `cosmetic: true` (default) only records the thread for notes; `cosmetic: false` cuts the helical groove into the body (slow: about a second per ten turns).",
+          "description": "Thread on an external cylindrical face (ISO metric 60 degree profile). `cosmetic: true`\n(default) only records the thread for notes; `cosmetic: false` cuts the helical groove\ninto the body (slow: about a second per ten turns).",
           "properties": {
             "body": {
               "description": "Name of the body to modify.",
@@ -5193,16 +5187,16 @@
             }
           },
           "required": [
-            "body",
-            "face",
+            "op",
             "id",
-            "op"
+            "body",
+            "face"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Add body geometry to an EXISTING sketch (creates no body). `mode` `project` (default): project the edges picked by `edges` and/or the boundary edges of the faces picked by `faces` onto the sketch plane. `intersect`: the intersection curve of `body` with the sketch plane (`edges`/`faces` must be omitted). New entities are named `<id>.1`, `<id>.2`, … and can be used by `extrude.profile` like any other entity.",
+          "description": "Add body geometry to an EXISTING sketch (creates no body). `mode` `project` (default):\nproject the edges picked by `edges` and/or the boundary edges of the faces picked by\n`faces` onto the sketch plane. `intersect`: the intersection curve of `body` with the\nsketch plane (`edges`/`faces` must be omitted). New entities are named `<id>.1`,\n`<id>.2`, … and can be used by `extrude.profile` like any other entity.",
           "properties": {
             "body": {
               "description": "Source body name.",
@@ -5251,16 +5245,16 @@
             }
           },
           "required": [
-            "body",
-            "id",
             "op",
-            "sketch"
+            "id",
+            "sketch",
+            "body"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Datum axis named `id` (creates no body). Reference it as `\"axis:<id>\"` in `revolve.axis` (the axis must lie in the sketch plane), in a circular `pattern` axis, in plane `perpendicular_to` / `through_edges`, and in point `two_edges`.",
+          "description": "Datum axis named `id` (creates no body). Reference it as `\"axis:<id>\"` in `revolve.axis`\n(the axis must lie in the sketch plane), in a circular `pattern` axis, in plane\n`perpendicular_to` / `through_edges`, and in point `two_edges`.",
           "properties": {
             "by": {
               "allOf": [
@@ -5268,7 +5262,7 @@
                   "$ref": "#/definitions/AxisDef"
                 }
               ],
-              "description": "`{\"two_points\":{\"a\":[0,0,0],\"b\":[0,0,10]}}`, `{\"edge\":{\"body\":\"b\",\"edge\":\"|Z and >X and >Y\"}}`, `{\"normal_to_face\":{\"body\":\"b\",\"face\":\">Z\"}}`, `{\"through_cylinder\":{\"body\":\"b\",\"face\":\"all[kind=cylinder]\"}}`, `{\"two_planes\":{\"a\":\"XZ\",\"b\":{\"base\":\"YZ\",\"offset\":10}}}`."
+              "description": "`{\"two_points\":{\"a\":[0,0,0],\"b\":[0,0,10]}}`, `{\"edge\":{\"body\":\"b\",\"edge\":\"|Z and >X and >Y\"}}`,\n`{\"normal_to_face\":{\"body\":\"b\",\"face\":\">Z\"}}`,\n`{\"through_cylinder\":{\"body\":\"b\",\"face\":\"all[kind=cylinder]\"}}`,\n`{\"two_planes\":{\"a\":\"XZ\",\"b\":{\"base\":\"YZ\",\"offset\":10}}}`."
             },
             "id": {
               "type": "string"
@@ -5281,15 +5275,15 @@
             }
           },
           "required": [
-            "by",
+            "op",
             "id",
-            "op"
+            "by"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Datum point named `id` (creates no body). Reference it as `\"point:<id>\"` wherever a datum point is accepted (`two_points`, `through`).",
+          "description": "Datum point named `id` (creates no body). Reference it as `\"point:<id>\"` wherever a\ndatum point is accepted (`two_points`, `through`).",
           "properties": {
             "by": {
               "allOf": [
@@ -5297,7 +5291,7 @@
                   "$ref": "#/definitions/PointDef"
                 }
               ],
-              "description": "`{\"vertex\":{\"body\":\"b\",\"near\":[30,20,10]}}`, `{\"center\":{\"body\":\"b\",\"edge\":\"...\"}}`, `{\"edge_plane\":{\"body\":\"b\",\"edge\":\"|Z\",\"plane\":{\"base\":\"XY\",\"offset\":5}}}`, `{\"two_edges\":{\"a\":{\"body\":\"b\",\"edge\":\"...\"},\"b\":\"axis:ax1\"}}`, `{\"three_planes\":{\"a\":\"XY\",\"b\":\"XZ\",\"c\":\"YZ\"}}`, `{\"along_path\":{\"body\":\"b\",\"edge\":\"...\",\"fraction\":0.25}}`."
+              "description": "`{\"vertex\":{\"body\":\"b\",\"near\":[30,20,10]}}`, `{\"center\":{\"body\":\"b\",\"edge\":\"...\"}}`,\n`{\"edge_plane\":{\"body\":\"b\",\"edge\":\"|Z\",\"plane\":{\"base\":\"XY\",\"offset\":5}}}`,\n`{\"two_edges\":{\"a\":{\"body\":\"b\",\"edge\":\"...\"},\"b\":\"axis:ax1\"}}`,\n`{\"three_planes\":{\"a\":\"XY\",\"b\":\"XZ\",\"c\":\"YZ\"}}`,\n`{\"along_path\":{\"body\":\"b\",\"edge\":\"...\",\"fraction\":0.25}}`."
             },
             "id": {
               "type": "string"
@@ -5310,15 +5304,15 @@
             }
           },
           "required": [
-            "by",
+            "op",
             "id",
-            "op"
+            "by"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Store a simulation study (fixtures, loads, mesh settings) in the design. Creates no body and does not run the solver: run it with tool `simulate_static` (or `ducad-cli sim`), then assert on the result with checks `max_stress`, `max_displacement`, `min_safety_factor` (kinds `static`, `thermal_stress`), `min_natural_frequency` (`frequency`), `min_buckling_factor` (`buckling`) or `max_temperature` (`thermal`). The body needs a mechanical material (op `set_material`) before the study can run.",
+          "description": "Store a simulation study (fixtures, loads, mesh settings) in the design. Creates no body\nand does not run the solver: run it with tool `simulate_static` (or `ducad-cli sim`), then\nassert on the result with checks `max_stress`, `max_displacement`, `min_safety_factor`\n(kinds `static`, `thermal_stress`), `min_natural_frequency` (`frequency`),\n`min_buckling_factor` (`buckling`) or `max_temperature` (`thermal`).\nThe body needs a mechanical material (op `set_material`) before the study can run.",
           "properties": {
             "id": {
               "type": "string"
@@ -5335,7 +5329,7 @@
             "modes": {
               "description": "Number of modes for kinds `frequency` (default 10) and `buckling` (default 3); 1..=40.",
               "format": "uint32",
-              "minimum": 0.0,
+              "minimum": 0,
               "type": [
                 "integer",
                 "null"
@@ -5353,7 +5347,7 @@
                   "$ref": "#/definitions/SimSetup"
                 }
               ],
-              "description": "Body, fixtures, loads and mesh settings. `frequency` ignores loads; `thermal` uses only `body` and `mesh` (fixtures and loads may be empty lists)."
+              "description": "Body, fixtures, loads and mesh settings. `frequency` ignores loads; `thermal` uses\nonly `body` and `mesh` (fixtures and loads may be empty lists)."
             },
             "thermal": {
               "anyOf": [
@@ -5368,8 +5362,8 @@
             }
           },
           "required": [
-            "id",
             "op",
+            "id",
             "setup"
           ],
           "type": "object"
@@ -5405,11 +5399,11 @@
             }
           },
           "required": [
-            "body",
-            "distance",
-            "faces",
+            "op",
             "id",
-            "op"
+            "body",
+            "faces",
+            "distance"
           ],
           "type": "object"
         },
@@ -5436,10 +5430,10 @@
             }
           },
           "required": [
-            "body",
-            "faces",
+            "op",
             "id",
-            "op"
+            "body",
+            "faces"
           ],
           "type": "object"
         },
@@ -5474,10 +5468,10 @@
             }
           },
           "required": [
+            "op",
+            "id",
             "body",
             "face",
-            "id",
-            "op",
             "with"
           ],
           "type": "object"
@@ -5541,8 +5535,8 @@
             }
           },
           "required": [
-            "id",
             "op",
+            "id",
             "path",
             "r"
           ],
@@ -5592,12 +5586,12 @@
             }
           },
           "required": [
-            "body",
-            "depth",
-            "id",
             "op",
+            "id",
+            "body",
             "sketch",
-            "thickness"
+            "thickness",
+            "depth"
           ],
           "type": "object"
         },
@@ -5646,11 +5640,11 @@
             }
           },
           "required": [
-            "body",
-            "depth",
-            "id",
             "op",
-            "sketch"
+            "id",
+            "sketch",
+            "body",
+            "depth"
           ],
           "type": "object"
         },
@@ -5701,10 +5695,10 @@
             }
           },
           "required": [
+            "op",
+            "id",
             "body",
             "from",
-            "id",
-            "op",
             "to"
           ],
           "type": "object"
@@ -5743,9 +5737,9 @@
             }
           },
           "required": [
-            "bodies",
-            "id",
             "op",
+            "id",
+            "bodies",
             "points"
           ],
           "type": "object"
@@ -5803,9 +5797,9 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "op"
+            "body"
           ],
           "type": "object"
         },
@@ -5818,7 +5812,7 @@
               "type": "string"
             },
             "faces": {
-              "description": "Face selector of the faces to split; default every face the tool crosses (plane) / every face (sketch).",
+              "description": "Face selector of the faces to split; default every face the tool crosses (plane) /\nevery face (sketch).",
               "type": [
                 "string",
                 "null"
@@ -5843,16 +5837,16 @@
             }
           },
           "required": [
-            "body",
-            "id",
             "op",
+            "id",
+            "body",
             "tool"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Surface (sheet) modeling: open-profile extrude/revolve/sweep/loft, patch, boundary, ruled, offset, extend, trim/untrim, stitch/unstitch, thicken, blend, match, fair, reverse.",
+          "description": "Surface (sheet) modeling: open-profile extrude/revolve/sweep/loft, patch, boundary,\nruled, offset, extend, trim/untrim, stitch/unstitch, thicken, blend, match, fair, reverse.",
           "properties": {
             "id": {
               "type": "string"
@@ -5873,15 +5867,15 @@
             }
           },
           "required": [
+            "op",
             "id",
-            "make",
-            "op"
+            "make"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Injection-molded plastic features on `body` (boss, lip/groove, snap fit, rest); omitted sizes default to the active `dfm-injection` rules (draft, wall, radius).",
+          "description": "Injection-molded plastic features on `body` (boss, lip/groove, snap fit, rest); omitted\nsizes default to the active `dfm-injection` rules (draft, wall, radius).",
           "properties": {
             "body": {
               "description": "Name of the body to modify.",
@@ -5906,16 +5900,16 @@
             }
           },
           "required": [
-            "body",
+            "op",
             "id",
-            "make",
-            "op"
+            "body",
+            "make"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Push/pull one face along its outward normal (body modified in place): `distance > 0` adds a prism on a planar face (or grows a curved face), `< 0` cuts into the body.",
+          "description": "Push/pull one face along its outward normal (body modified in place): `distance > 0` adds\na prism on a planar face (or grows a curved face), `< 0` cuts into the body.",
           "properties": {
             "body": {
               "description": "Name of the body to modify.",
@@ -5944,17 +5938,17 @@
             }
           },
           "required": [
-            "body",
-            "distance",
-            "face",
+            "op",
             "id",
-            "op"
+            "body",
+            "face",
+            "distance"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Revolve one planar face around an axis lying in its plane; the swept solid is unioned into `body` (in place).",
+          "description": "Revolve one planar face around an axis lying in its plane; the swept solid is unioned into\n`body` (in place).",
           "properties": {
             "angle_deg": {
               "anyOf": [
@@ -5994,17 +5988,17 @@
             }
           },
           "required": [
-            "axis",
+            "op",
+            "id",
             "body",
             "face",
-            "id",
-            "op"
+            "axis"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Fillet (or chamfer) every edge meeting at the body corner nearest `near` (in place). The corner must lie within 5 mm of `near`.",
+          "description": "Fillet (or chamfer) every edge meeting at the body corner nearest `near` (in place). The\ncorner must lie within 5 mm of `near`.",
           "properties": {
             "body": {
               "description": "Name of the body to modify.",
@@ -6043,17 +6037,17 @@
             }
           },
           "required": [
-            "body",
-            "id",
-            "near",
             "op",
+            "id",
+            "body",
+            "near",
             "radius"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Stiffening rib from `start` to `end`, `thickness` wide (centered on the line) and `depth` tall along `normal`, unioned into `body` (in place).",
+          "description": "Stiffening rib from `start` to `end`, `thickness` wide (centered on the line) and `depth`\ntall along `normal`, unioned into `body` (in place).",
           "properties": {
             "body": {
               "description": "Name of the body that receives the rib.",
@@ -6124,20 +6118,20 @@
             }
           },
           "required": [
-            "body",
-            "depth",
-            "end",
-            "id",
-            "normal",
             "op",
+            "id",
+            "body",
             "start",
-            "thickness"
+            "end",
+            "normal",
+            "thickness",
+            "depth"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Resize the body along an edge from `start` to `end` to the new `length` (in place): the planar end face perpendicular to the edge moves; otherwise the body scales uniformly.",
+          "description": "Resize the body along an edge from `start` to `end` to the new `length` (in place): the\nplanar end face perpendicular to the edge moves; otherwise the body scales uniformly.",
           "properties": {
             "body": {
               "description": "Name of the body to modify.",
@@ -6180,12 +6174,12 @@
             }
           },
           "required": [
-            "body",
-            "end",
-            "id",
-            "length",
             "op",
-            "start"
+            "id",
+            "body",
+            "start",
+            "end",
+            "length"
           ],
           "type": "object"
         },
@@ -6230,16 +6224,16 @@
             }
           },
           "required": [
-            "body",
-            "id",
             "op",
+            "id",
+            "body",
             "thickness"
           ],
           "type": "object"
         },
         {
           "additionalProperties": false,
-          "description": "Frozen geometry from an edit that has no parametric op: sets the geometry of `body` to the stored shape (creates body `body` when it does not exist). Written by the GUI; not editable.",
+          "description": "Frozen geometry from an edit that has no parametric op: sets the geometry of `body` to the\nstored shape (creates body `body` when it does not exist). Written by the GUI; not editable.",
           "properties": {
             "body": {
               "description": "Name of the body that receives the geometry.",
@@ -6260,10 +6254,10 @@
             }
           },
           "required": [
-            "body",
-            "brep",
+            "op",
             "id",
-            "op"
+            "body",
+            "brep"
           ],
           "type": "object"
         }
@@ -6299,7 +6293,7 @@
           ]
         },
         "sheets": {
-          "description": "Sheets in order. Empty = automatic: cover, stored drawings (or an assembly sheet plus one part sheet per body), flat patterns, BOM, compliance.",
+          "description": "Sheets in order. Empty = automatic: cover, stored drawings (or an assembly sheet plus\none part sheet per body), flat patterns, BOM, compliance.",
           "items": {
             "$ref": "#/definitions/SheetSpec"
           },
@@ -6335,7 +6329,7 @@
                 "count": {
                   "items": {
                     "format": "uint32",
-                    "minimum": 0.0,
+                    "minimum": 0,
                     "type": "integer"
                   },
                   "maxItems": 3,
@@ -6382,7 +6376,7 @@
                 },
                 "count": {
                   "format": "uint32",
-                  "minimum": 0.0,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "pivot": {
@@ -6401,9 +6395,9 @@
                 }
               },
               "required": [
-                "angle_deg",
                 "axis",
-                "count"
+                "count",
+                "angle_deg"
               ],
               "type": "object"
             }
@@ -6415,7 +6409,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Copies spaced evenly along a path (first copy = original at the path start), e.g. `{\"path\":{\"path\":\"rail\",\"count\":5,\"align\":true}}`.",
+          "description": "Copies spaced evenly along a path (first copy = original at the path start), e.g.\n`{\"path\":{\"path\":\"rail\",\"count\":5,\"align\":true}}`.",
           "properties": {
             "path": {
               "additionalProperties": false,
@@ -6428,7 +6422,7 @@
                 "count": {
                   "description": "Total instances including the original (≥ 2).",
                   "format": "uint32",
-                  "minimum": 0.0,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "path": {
@@ -6441,8 +6435,8 @@
                 }
               },
               "required": [
-                "count",
-                "path"
+                "path",
+                "count"
               ],
               "type": "object"
             }
@@ -6537,7 +6531,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Plane tangent to one cylindrical face. Give `angle_deg` (around the cylinder axis, CCW from world +X projected onto the cross-section; +Y when the axis is parallel to X) or `through` (tangent at the surface point nearest to it); neither = angle 0.",
+          "description": "Plane tangent to one cylindrical face. Give `angle_deg` (around the cylinder axis, CCW from\nworld +X projected onto the cross-section; +Y when the axis is parallel to X) or `through`\n(tangent at the surface point nearest to it); neither = angle 0.",
           "properties": {
             "angle_deg": {
               "anyOf": [
@@ -6615,7 +6609,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Plane through three non-collinear points (`[x,y,z]` or `\"point:<id>\"`); origin = first point, u toward the second.",
+          "description": "Plane through three non-collinear points (`[x,y,z]` or `\"point:<id>\"`); origin = first\npoint, u toward the second.",
           "properties": {
             "three_points": {
               "items": {
@@ -6633,7 +6627,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Explicit plane frame (e.g. a GUI datum plane at any angle): origin, in-plane axes `u`/`v` and `normal` (unit vectors are normalised; `normal` may differ in sign from `u × v`).",
+          "description": "Explicit plane frame (e.g. a GUI datum plane at any angle): origin, in-plane axes `u`/`v`\nand `normal` (unit vectors are normalised; `normal` may differ in sign from `u × v`).",
           "properties": {
             "frame": {
               "$ref": "#/definitions/FrameSpec"
@@ -6645,10 +6639,10 @@
           "type": "object"
         }
       ],
-      "description": "Sketch plane: a name (`\"XY\"`/`\"XZ\"`/`\"YZ\"`, aliases `\"top\"`/`\"front\"`/`\"right\"`, case-insensitive), an offset named plane, a planar face of a body, or a construction plane: `{\"midplane\":[A,B]}`, `{\"perpendicular_to\":LINE,\"through\":POINT}`, `{\"tangent_to\":{\"body\":\"b\",\"face\":\"...\"},\"angle_deg\":90}`, `{\"along\":{\"body\":\"b\",\"edge\":\"...\"},\"fraction\":0.5}`, `{\"through_edges\":[LINE,LINE]}`, `{\"three_points\":[P,P,P]}`, or an explicit frame `{\"frame\":{\"origin\":[x,y,z],\"u\":[..],\"v\":[..],\"normal\":[..]}}`. Every variant has its own key set, so the form is never ambiguous."
+      "description": "Sketch plane: a name (`\"XY\"`/`\"XZ\"`/`\"YZ\"`, aliases `\"top\"`/`\"front\"`/`\"right\"`,\ncase-insensitive), an offset named plane, a planar face of a body, or a construction plane:\n`{\"midplane\":[A,B]}`, `{\"perpendicular_to\":LINE,\"through\":POINT}`,\n`{\"tangent_to\":{\"body\":\"b\",\"face\":\"...\"},\"angle_deg\":90}`,\n`{\"along\":{\"body\":\"b\",\"edge\":\"...\"},\"fraction\":0.5}`, `{\"through_edges\":[LINE,LINE]}`,\n`{\"three_points\":[P,P,P]}`, or an explicit frame\n`{\"frame\":{\"origin\":[x,y,z],\"u\":[..],\"v\":[..],\"normal\":[..]}}`.\nEvery variant has its own key set, so the form is never ambiguous."
     },
     "PlasticSpec": {
-      "description": "Feature of op `plastic` (externally tagged). Points use the `hole` convention: `at` local (u, v) on the face, or `at_world` projected onto it.",
+      "description": "Feature of op `plastic` (externally tagged). Points use the `hole` convention: `at` local\n(u, v) on the face, or `at_world` projected onto it.",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -6746,7 +6740,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Lip raised along the inner loop of a planar rim face (`groove`: cut instead, grown by `clearance`).",
+          "description": "Lip raised along the inner loop of a planar rim face (`groove`: cut instead, grown by\n`clearance`).",
           "properties": {
             "lip": {
               "additionalProperties": false,
@@ -6875,9 +6869,9 @@
               },
               "required": [
                 "face",
-                "hook",
                 "length",
-                "width"
+                "width",
+                "hook"
               ],
               "type": "object"
             }
@@ -6945,7 +6939,7 @@
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "A body vertex: the `end` (`start` default / `end`) of one edge picked by `edge`, or the vertex nearest to `near` [x,y,z]. Give exactly one of `edge` / `near`.",
+          "description": "A body vertex: the `end` (`start` default / `end`) of one edge picked by `edge`, or the\nvertex nearest to `near` [x,y,z]. Give exactly one of `edge` / `near`.",
           "properties": {
             "vertex": {
               "additionalProperties": false,
@@ -6992,7 +6986,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Center of one circle/arc edge (`edge`) or of one sphere/torus face (`face`); give exactly one.",
+          "description": "Center of one circle/arc edge (`edge`) or of one sphere/torus face (`face`); give exactly\none.",
           "properties": {
             "center": {
               "additionalProperties": false,
@@ -7156,7 +7150,7 @@
           "type": "string"
         }
       ],
-      "description": "A point: `[x,y,z]` (numbers or expressions) or `\"point:<id>\"` (datum point from op `construct_point`)."
+      "description": "A point: `[x,y,z]` (numbers or expressions) or `\"point:<id>\"` (datum point from op\n`construct_point`)."
     },
     "PrimitiveSpec": {
       "description": "Externally tagged: `{\"box\": {...}}`.",
@@ -7205,8 +7199,8 @@
                 }
               },
               "required": [
-                "h",
-                "r"
+                "r",
+                "h"
               ],
               "type": "object"
             }
@@ -7254,9 +7248,9 @@
                 }
               },
               "required": [
-                "h",
                 "r1",
-                "r2"
+                "r2",
+                "h"
               ],
               "type": "object"
             }
@@ -7268,7 +7262,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Torus around +Z centered on `at`: `major` = tube center radius, `minor` = tube radius (`major > minor > 0`).",
+          "description": "Torus around +Z centered on `at`: `major` = tube center radius, `minor` = tube radius\n(`major > minor > 0`).",
           "properties": {
             "torus": {
               "additionalProperties": false,
@@ -7386,7 +7380,7 @@
           "type": "object"
         }
       ],
-      "description": "Profile selection: `\"all\"`, `{\"names\": [...]}` (sketch entity names), or `{\"at\": [u, v]}` (smallest region containing the point)."
+      "description": "Profile selection: `\"all\"`, `{\"names\": [...]}` (sketch entity names), or `{\"at\": [u, v]}`\n(smallest region containing the point)."
     },
     "ProjectMode": {
       "description": "`sketch_project` mode.",
@@ -7466,14 +7460,14 @@
         }
       },
       "required": [
-        "angle_deg",
+        "pivot",
         "axis",
-        "pivot"
+        "angle_deg"
       ],
       "type": "object"
     },
     "RulePackRef": {
-      "description": "A rule pack to expand into checks: either its id (`\"dfm-cnc\"`) or `{\"pack\": \"dfm-cnc\", \"body\": \"plate\", \"vars\": {\"min_wall\": 1.5}}`.",
+      "description": "A rule pack to expand into checks: either its id (`\"dfm-cnc\"`) or\n`{\"pack\": \"dfm-cnc\", \"body\": \"plate\", \"vars\": {\"min_wall\": 1.5}}`.",
       "properties": {
         "body": {
           "description": "Body the rules apply to; `\"*\"` (default) = the only body.",
@@ -7492,13 +7486,13 @@
         },
         "vars": {
           "additionalProperties": true,
-          "description": "Overrides of the pack variables (number or string; a string may be an expression such as `\"$t\"`).",
+          "description": "Overrides of the pack variables (number or string; a string may be an expression such\nas `\"$t\"`).",
           "type": "object"
         }
       },
       "required": [
-        "body",
         "pack",
+        "body",
         "vars"
       ],
       "type": "object"
@@ -7651,8 +7645,8 @@
             }
           },
           "required": [
-            "body",
-            "kind"
+            "kind",
+            "body"
           ],
           "type": "object"
         },
@@ -7687,8 +7681,8 @@
             }
           },
           "required": [
-            "body",
-            "kind"
+            "kind",
+            "body"
           ],
           "type": "object"
         },
@@ -7728,14 +7722,14 @@
     },
     "SimSetup": {
       "additionalProperties": false,
-      "description": "Linear static study setup: which body to analyse, how it is held (fixtures) and what acts on it (loads). Units: mm, N, MPa, m/s^2.",
+      "description": "Linear static study setup: which body to analyse, how it is held\n(fixtures) and what acts on it (loads). Units: mm, N, MPa, m/s^2.",
       "properties": {
         "body": {
           "description": "Name of the body to analyse (the id of the op that created it).",
           "type": "string"
         },
         "fixtures": {
-          "description": "Supports. At least one is required; together they must block all six rigid-body motions, otherwise the run fails with SIM_UNDERCONSTRAINED.",
+          "description": "Supports. At least one is required; together they must block all six\nrigid-body motions, otherwise the run fails with SIM_UNDERCONSTRAINED.",
           "items": {
             "$ref": "#/definitions/Fixture"
           },
@@ -7806,7 +7800,7 @@
     },
     "StackLink": {
       "additionalProperties": false,
-      "description": "One link of a tolerance chain. Give either `plus`/`minus` (amounts above/below nominal, both normally >= 0) or an ISO 286 `fit` class such as `\"H7\"` or `\"g6\"`. `reverse: true` for a link that runs against the chain direction (its nominal is subtracted).",
+      "description": "One link of a tolerance chain. Give either `plus`/`minus` (amounts above/below nominal, both\nnormally >= 0) or an ISO 286 `fit` class such as `\"H7\"` or `\"g6\"`. `reverse: true` for a link\nthat runs against the chain direction (its nominal is subtracted).",
       "properties": {
         "fit": {
           "default": null,
@@ -7891,7 +7885,7 @@
           "type": "string"
         },
         {
-          "description": "Steady-state conduction followed by a static study loaded by thermal expansion (plus any mechanical loads); the stress-free reference temperature is 20 degrees Celsius.",
+          "description": "Steady-state conduction followed by a static study loaded by thermal expansion (plus any\nmechanical loads); the stress-free reference temperature is 20 degrees Celsius.",
           "enum": [
             "thermal_stress"
           ],
@@ -7970,13 +7964,13 @@
         }
       },
       "required": [
-        "segs",
-        "start"
+        "start",
+        "segs"
       ],
       "type": "object"
     },
     "SurfaceSpec": {
-      "description": "Surface operation of op `surface` (externally tagged). Creating forms make body `id`; `extend`, `trim`, `untrim`, `thicken`, `reverse`, `fair`, `match` change `body` in place; `stitch` consumes `bodies`; `unstitch` keeps the rest in `body` and makes `id.1`, `id.2`, ….",
+      "description": "Surface operation of op `surface` (externally tagged). Creating forms make body `id`;\n`extend`, `trim`, `untrim`, `thicken`, `reverse`, `fair`, `match` change `body` in place;\n`stitch` consumes `bodies`; `unstitch` keeps the rest in `body` and makes `id.1`, `id.2`, ….",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -8001,8 +7995,8 @@
                 }
               },
               "required": [
-                "end",
-                "sketch"
+                "sketch",
+                "end"
               ],
               "type": "object"
             }
@@ -8035,8 +8029,8 @@
                 }
               },
               "required": [
-                "axis",
-                "sketch"
+                "sketch",
+                "axis"
               ],
               "type": "object"
             }
@@ -8061,8 +8055,8 @@
                 }
               },
               "required": [
-                "path",
-                "sketch"
+                "sketch",
+                "path"
               ],
               "type": "object"
             }
@@ -8173,7 +8167,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Strip `distance` wide from edges, along the face normal (default), the face tangent, or a fixed `direction`.",
+          "description": "Strip `distance` wide from edges, along the face normal (default), the face tangent, or\na fixed `direction`.",
           "properties": {
             "ruled": {
               "additionalProperties": false,
@@ -8209,8 +8203,8 @@
               },
               "required": [
                 "body",
-                "distance",
-                "edges"
+                "edges",
+                "distance"
               ],
               "type": "object"
             }
@@ -8239,8 +8233,8 @@
               },
               "required": [
                 "body",
-                "distance",
-                "faces"
+                "faces",
+                "distance"
               ],
               "type": "object"
             }
@@ -8329,8 +8323,8 @@
               },
               "required": [
                 "body",
-                "distance",
-                "edges"
+                "edges",
+                "distance"
               ],
               "type": "object"
             }
@@ -8364,8 +8358,8 @@
               },
               "required": [
                 "body",
-                "keep",
-                "plane"
+                "plane",
+                "keep"
               ],
               "type": "object"
             }
@@ -8608,13 +8602,12 @@
           "type": "object"
         }
       ],
-      "description": "Sweep path: id of a sketch holding an open chain (lines/arcs/splines), or `{\"points\": [[x,y,z], ...]}` 3D polyline."
+      "description": "Sweep path: id of a sketch holding an open chain (lines/arcs/splines), or `{\"points\": [[x,y,z],\n...]}` 3D polyline."
     },
     "ThermalBc": {
-      "description": "A thermal boundary condition on one or more faces, for example `{\"id\":\"hot\",\"faces\":\"<X\",\"kind\":\"temperature\",\"celsius\":120}`.",
+      "description": "A thermal boundary condition on one or more faces, for example\n`{\"id\":\"hot\",\"faces\":\"<X\",\"kind\":\"temperature\",\"celsius\":120}`.",
       "oneOf": [
         {
-          "additionalProperties": false,
           "description": "Fixed temperature on the faces.",
           "properties": {
             "celsius": {
@@ -8630,13 +8623,12 @@
             }
           },
           "required": [
-            "celsius",
-            "kind"
+            "kind",
+            "celsius"
           ],
           "type": "object"
         },
         {
-          "additionalProperties": false,
           "description": "Prescribed heat flux through the faces.",
           "properties": {
             "kind": {
@@ -8658,7 +8650,6 @@
           "type": "object"
         },
         {
-          "additionalProperties": false,
           "description": "Convection to a fluid at ambient temperature.",
           "properties": {
             "ambient_c": {
@@ -8679,9 +8670,9 @@
             }
           },
           "required": [
-            "ambient_c",
+            "kind",
             "h_w_mm2k",
-            "kind"
+            "ambient_c"
           ],
           "type": "object"
         }
@@ -8697,14 +8688,14 @@
         }
       },
       "required": [
-        "faces",
-        "id"
+        "id",
+        "faces"
       ],
       "type": "object"
     },
     "ThermalSetup": {
       "additionalProperties": false,
-      "description": "Steady-state thermal study setup: boundary conditions on faces. Faces without a boundary condition are insulated. At least one `temperature` or `convection` boundary is required. Units: degrees Celsius, W, mm.",
+      "description": "Steady-state thermal study setup: boundary conditions on faces. Faces\nwithout a boundary condition are insulated. At least one `temperature`\nor `convection` boundary is required. Units: degrees Celsius, W, mm.",
       "properties": {
         "boundary": {
           "description": "Thermal boundary conditions.",
@@ -8779,10 +8770,10 @@
           "type": "null"
         }
       ],
-      "description": "Optional design brief with numbered requirements (same shape as tool `set_brief`). Checks reference a requirement through their `requirement` field."
+      "description": "Optional design brief with numbered requirements (same shape as tool `set_brief`).\nChecks reference a requirement through their `requirement` field."
     },
     "checks": {
-      "description": "Optional design checks (P7 format); `ducad-cli run` installs them into `design.checks` before running the ops.",
+      "description": "Optional design checks (P7 format); `ducad-cli run` installs them into `design.checks`\nbefore running the ops.",
       "items": {
         "$ref": "#/definitions/CheckItem"
       },
@@ -8796,7 +8787,7 @@
       "type": "array"
     },
     "drawings": {
-      "description": "Optional stored drawing sheets (same fields as the `drawing` tool: name, paper, title, notes, sections, views, scale, shaded, dimensions). `ducad-cli build` renders the first one.",
+      "description": "Optional stored drawing sheets (same fields as the `drawing` tool: name, paper, title,\nnotes, sections, views, scale, shaded, dimensions). `ducad-cli build` renders the first one.",
       "items": true,
       "type": "array"
     },
@@ -8815,7 +8806,7 @@
           "type": "null"
         }
       ],
-      "description": "Optional design package: the sheets of the multi-page document set built by `ducad-cli build --package` / tool `build_package`. Omitted = automatic."
+      "description": "Optional design package: the sheets of the multi-page document set built by\n`ducad-cli build --package` / tool `build_package`. Omitted = automatic."
     },
     "params": {
       "additionalProperties": {
@@ -8826,7 +8817,7 @@
       "type": "object"
     },
     "rule_packs": {
-      "description": "Optional rule packs expanded into extra checks when the file is loaded, e.g. `[\"dfm-cnc\"]` or `[{\"pack\": \"dfm-sheet-metal\", \"vars\": {\"thickness\": \"$t\"}}]`.",
+      "description": "Optional rule packs expanded into extra checks when the file is loaded, e.g.\n`[\"dfm-cnc\"]` or `[{\"pack\": \"dfm-sheet-metal\", \"vars\": {\"thickness\": \"$t\"}}]`.",
       "items": {
         "$ref": "#/definitions/RulePackRef"
       },

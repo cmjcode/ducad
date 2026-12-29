@@ -155,7 +155,7 @@ impl DuCADApp {
     ) {
         let popup_rect =
             egui::Rect::from_center_size(pos_2d + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
-        egui::Area::new(egui::Id::new(("ducad-dim-pill-edit-popup", id.data().as_ffi())))
+        egui::Area::new(egui::Id::unique(("ducad-dim-pill-edit-popup", id.data().as_ffi())))
             .fixed_pos(popup_rect.min)
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
@@ -428,7 +428,7 @@ impl DuCADApp {
                                 pos_2d + egui::vec2(0.0, 28.0),
                                 egui::vec2(100.0, 32.0),
                             );
-                            egui::Area::new(egui::Id::new((
+                            egui::Area::new(egui::Id::unique((
                                 "ducad-edge-dim-edit-popup",
                                 bid_raw,
                                 edge_idx,
@@ -695,7 +695,7 @@ impl DuCADApp {
                                 pos_2d + egui::vec2(0.0, 28.0),
                                 egui::vec2(100.0, 32.0),
                             );
-                            egui::Area::new(egui::Id::new(("ducad-constraint-dim-popup", c_idx)))
+                            egui::Area::new(egui::Id::unique(("ducad-constraint-dim-popup", c_idx)))
                                 .fixed_pos(popup_rect.min)
                                 .order(egui::Order::Foreground)
                                 .show(ui.ctx(), |ui| {
@@ -927,7 +927,7 @@ impl DuCADApp {
             egui::vec2(100.0, 32.0),
         );
         let mut outcome = GizmoPopupOutcome::Open;
-        egui::Area::new(egui::Id::new(id_salt))
+        egui::Area::new(egui::Id::unique(id_salt))
             .fixed_pos(popup_rect.min)
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
@@ -1628,7 +1628,7 @@ impl DuCADApp {
 
                     // Dukungan Drag Langsung pada Viewport
                     if self.datum_mode == ducad_ui::DatumPlaneMode::Offset {
-                        let handle_id = egui::Id::new("datum_offset_viewport_drag");
+                        let handle_id = egui::Id::unique("datum_offset_viewport_drag");
                         let handle_resp = ui.interact(bg_r, handle_id, egui::Sense::drag());
                         if handle_resp.hovered() {
                             ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
@@ -1640,7 +1640,7 @@ impl DuCADApp {
                             self.datum_offset_input = format!("{:.1}", cur);
                         }
                     } else if self.datum_mode == ducad_ui::DatumPlaneMode::Angled {
-                        let handle_id = egui::Id::new("datum_angle_viewport_drag");
+                        let handle_id = egui::Id::unique("datum_angle_viewport_drag");
                         let handle_resp = ui.interact(bg_r, handle_id, egui::Sense::drag());
                         if handle_resp.hovered() {
                             ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
@@ -1800,7 +1800,7 @@ impl DuCADApp {
                             }
                             if self.pattern_dimension_editing_x {
                                 let popup_rect = egui::Rect::from_center_size(pill_pos_x + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
-                                egui::Area::new(egui::Id::new("ducad-pattern-edit-popup-x"))
+                                egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-x"))
                                     .fixed_pos(popup_rect.min)
                                     .order(egui::Order::Foreground)
                                     .show(ui.ctx(), |ui| {
@@ -1862,7 +1862,7 @@ impl DuCADApp {
                             }
                             if self.pattern_dimension_editing_y {
                                 let popup_rect = egui::Rect::from_center_size(pill_pos_y + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
-                                egui::Area::new(egui::Id::new("ducad-pattern-edit-popup-y"))
+                                egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-y"))
                                     .fixed_pos(popup_rect.min)
                                     .order(egui::Order::Foreground)
                                     .show(ui.ctx(), |ui| {
@@ -1925,7 +1925,7 @@ impl DuCADApp {
                                 }
                                 if self.pattern_dimension_editing_z {
                                     let popup_rect = egui::Rect::from_center_size(pill_pos_z + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
-                                    egui::Area::new(egui::Id::new("ducad-pattern-edit-popup-z"))
+                                    egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-z"))
                                         .fixed_pos(popup_rect.min)
                                         .order(egui::Order::Foreground)
                                         .show(ui.ctx(), |ui| {
@@ -2036,7 +2036,7 @@ impl DuCADApp {
                             }
                             if self.pattern_dimension_editing_angle {
                                 let popup_rect = egui::Rect::from_center_size(pill_pos_ang + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
-                                egui::Area::new(egui::Id::new("ducad-pattern-edit-popup-ang"))
+                                egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-ang"))
                                     .fixed_pos(popup_rect.min)
                                     .order(egui::Order::Foreground)
                                     .show(ui.ctx(), |ui| {
@@ -2099,7 +2099,7 @@ impl DuCADApp {
                             }
                             if self.pattern_dimension_editing_radius {
                                 let popup_rect = egui::Rect::from_center_size(pill_pos_rad + egui::vec2(0.0, 28.0), egui::vec2(100.0, 32.0));
-                                egui::Area::new(egui::Id::new("ducad-pattern-edit-popup-rad"))
+                                egui::Area::new(egui::Id::unique("ducad-pattern-edit-popup-rad"))
                                     .fixed_pos(popup_rect.min)
                                     .order(egui::Order::Foreground)
                                     .show(ui.ctx(), |ui| {
@@ -3364,7 +3364,7 @@ impl DuCADApp {
 
                 let mut key_ids: Vec<u64> = group.iter().map(|id| id.data().as_ffi()).collect();
                 key_ids.sort_unstable();
-                let handle_id = egui::Id::new(("ducad_sketch_move_handle", key_ids));
+                let handle_id = egui::Id::unique(("ducad_sketch_move_handle", key_ids));
 
                 let is_dragging_this = is_target && self.sketch_move_dragging;
                 let is_armed_this = is_target && self.sketch_move_armed;
@@ -3468,7 +3468,7 @@ impl DuCADApp {
                                 pos_2d + egui::vec2(0.0, 28.0),
                                 egui::vec2(100.0, 32.0),
                             );
-                            egui::Area::new(egui::Id::new((
+                            egui::Area::new(egui::Id::unique((
                                 "ducad-body-dim-edit-popup",
                                 bid_raw,
                                 axis,
@@ -4076,7 +4076,7 @@ impl DuCADApp {
                                     pos_2d + egui::vec2(0.0, 26.0),
                                     egui::vec2(90.0, 30.0),
                                 );
-                                egui::Area::new(egui::Id::new((
+                                egui::Area::new(egui::Id::unique((
                                     "ducad-hole-ruler-edit-popup",
                                     idx,
                                 )))

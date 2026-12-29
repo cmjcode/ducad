@@ -46,7 +46,7 @@ impl AssistDialog {
         let mut event = None;
         let mut open = true;
         let assist_title = t!("assist-title");
-        let assist_area_id = egui::Id::new(assist_title.as_str());
+        let assist_area_id = egui::Id::unique(assist_title.as_str());
         egui::Window::new(assist_title.as_str())
             .open(&mut open)
             .collapsible(false)

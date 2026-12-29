@@ -106,7 +106,7 @@ pub fn render_bottom_right_panel_custom<R>(
     let margin_right = 16.0;
     let pos = Pos2::new(screen_rect.max.x - margin_right, anchor_bottom_y);
 
-    let area_response = egui::Area::new(Id::new(id_str))
+    let area_response = egui::Area::new(Id::unique(id_str))
         .fixed_pos(pos)
         .pivot(Align2::RIGHT_BOTTOM)
         .constrain_to(screen_rect)

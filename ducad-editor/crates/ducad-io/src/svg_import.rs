@@ -74,7 +74,7 @@ pub fn import_svg_entities(bytes: &[u8], opts: &SvgImportOptions) -> Result<SvgI
     if bytes.is_empty() {
         bail!("berkas SVG kosong");
     }
-    let tree = usvg::Tree::from_data(bytes, &usvg::Options::default())
+    let tree = usvg::Tree::from_data(bytes, &usvg::Options::default(), &usvg::Resolvers::default())
         .map_err(|e| anyhow!("SVG tidak bisa dibaca: {e}"))?;
     let k = PX_TO_MM * opts.scale;
     let mut out = SvgImport::default();

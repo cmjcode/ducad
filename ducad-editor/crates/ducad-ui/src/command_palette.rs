@@ -137,7 +137,7 @@ impl CommandPalette {
         let dark = ctx.global_style().visuals.dark_mode;
         let colors = Colors::new(dark);
         let width = PALETTE_WIDTH.min(ctx.content_rect().width() - 32.0).max(260.0);
-        let id = egui::Id::new("ducad-command-palette");
+        let id = egui::Id::unique("ducad-command-palette");
 
         let mut result = None;
         let modal = egui::Modal::new(id)
@@ -569,7 +569,7 @@ mod tests {
             assert_eq!(frame(input()), None);
         }
         let rect = ctx
-            .memory(|m| m.area_rect(egui::Id::new("ducad-command-palette")))
+            .memory(|m| m.area_rect(egui::Id::unique("ducad-command-palette")))
             .expect("area palette terdaftar");
         assert!(rect.height() > LIST_MAX_HEIGHT, "tinggi palette {}", rect.height());
         assert!((rect.width() - PALETTE_WIDTH).abs() < 4.0, "lebar palette {}", rect.width());

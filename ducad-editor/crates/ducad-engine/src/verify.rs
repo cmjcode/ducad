@@ -192,7 +192,7 @@ impl VerifySpec {
 
 /// JSON Schema spec (`ducad-cli schema --verify-spec`).
 pub fn spec_json_schema() -> Value {
-    serde_json::to_value(schemars::schema_for!(VerifySpec)).unwrap_or(Value::Null)
+    crate::ops::spec::draft07_schema_for::<VerifySpec>()
 }
 
 // ---------------------------------------------------------------------

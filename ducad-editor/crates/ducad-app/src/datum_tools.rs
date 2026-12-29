@@ -1252,7 +1252,7 @@ impl DuCADApp {
         let pos = egui::pos2(screen_rect.center().x, screen_rect.bottom() - 130.0);
         let mut run_revolve = None;
         let mut run_mate = None;
-        egui::Area::new(egui::Id::new("ducad-datum-axis-usage"))
+        egui::Area::new(egui::Id::unique("ducad-datum-axis-usage"))
             .fixed_pos(pos)
             .pivot(egui::Align2::CENTER_BOTTOM)
             .order(egui::Order::Foreground)

@@ -572,7 +572,7 @@ pub struct Onboarding;
 
 impl Onboarding {
     fn target_id(target: OnboardingTarget) -> egui::Id {
-        egui::Id::new(("ducad-onboarding-target", target))
+        egui::Id::unique(("ducad-onboarding-target", target))
     }
 
     /// Dipanggil widget pemilik tombol (top bar, toolbar, bilah konteks) tiap
@@ -628,7 +628,7 @@ impl Onboarding {
 
     fn show_welcome(ctx: &egui::Context, state: &mut OnboardingState) -> Option<OnboardingEvent> {
         let mut event = None;
-        egui::Modal::new(egui::Id::new("ducad-onboarding-welcome"))
+        egui::Modal::new(egui::Id::unique("ducad-onboarding-welcome"))
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
                 card_frame().show(ui, |ui| {
@@ -743,7 +743,7 @@ impl Onboarding {
     ) -> Option<OnboardingEvent> {
         let mut event = None;
         let is_last = state.step >= STEPS.len() - 1;
-        egui::Modal::new(egui::Id::new(("ducad-onboarding-chapter-end", step.key)))
+        egui::Modal::new(egui::Id::unique(("ducad-onboarding-chapter-end", step.key)))
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
                 card_frame().show(ui, |ui| {
@@ -850,7 +850,7 @@ impl Onboarding {
         // kartu panduan tool, tengah bawah dipakai bilah konteks. Kartu bisa
         // digeser bila menutupi bagian yang sedang dikerjakan.
         let default_pos = Pos2::new(bounds.right() - CARD_W - 44.0, bounds.top() + 64.0);
-        egui::Area::new(egui::Id::new("ducad-onboarding-lesson"))
+        egui::Area::new(egui::Id::unique("ducad-onboarding-lesson"))
             .default_pos(default_pos)
             .movable(true)
             .constrain_to(bounds)
@@ -1078,7 +1078,7 @@ fn paint_spotlight(ctx: &egui::Context, target: Rect) {
     let pulse = ((time * 3.0).sin() * 0.5 + 0.5) as f32;
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Tooltip,
-        egui::Id::new("ducad-onboarding-spotlight"),
+        egui::Id::unique("ducad-onboarding-spotlight"),
     ));
     let ring = target.expand(3.0 + pulse * 3.0);
     painter.rect_stroke(

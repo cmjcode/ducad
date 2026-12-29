@@ -1,6 +1,7 @@
 //! Bench budget §7 (`00-konvensi.md`): boolean 2 path × 100 segmen ≤ 5 ms.
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
 use ducad_sketch::{boolean, BoolOp, FillRule, PathSeg, Subpath};
 use glam::DVec2;
 

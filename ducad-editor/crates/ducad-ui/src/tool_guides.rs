@@ -32,7 +32,7 @@ impl ToolGuides {
     pub const CORNER_MARGIN: f32 = 16.0;
 
     fn card_rect_id() -> egui::Id {
-        egui::Id::new("ducad-tool-guide-card-rect")
+        egui::Id::unique("ducad-tool-guide-card-rect")
     }
 
     /// Simpan rect kartu beserta nomor frame, agar widget HUD lain

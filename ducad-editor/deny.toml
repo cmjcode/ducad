@@ -25,9 +25,9 @@ ignore = [
     # Transitive dari `image` (`exr`/`pulp` & `ravif`/`rav1e` -> `paste`).
     { id = "RUSTSEC-2024-0436", reason = "Transitive unmaintained proc-macro (paste) dari crate image; tidak ada celah keamanan." },
     # Transitive dari `eframe` -> `accesskit_unix` -> `zbus 5` (`zvariant`, `zbus_names`, `zvariant_derive` digabung ke zbus 6).
-    { id = "RUSTSEC-2026-0370", reason = "Digabung ke zbus 6; masih ditarik transitif oleh accesskit_unix di eframe 0.36." },
-    { id = "RUSTSEC-2026-0371", reason = "Digabung ke zbus 6; masih ditarik transitif oleh accesskit_unix di eframe 0.36." },
-    { id = "RUSTSEC-2026-0372", reason = "Digabung ke zbus 6; masih ditarik transitif oleh accesskit_unix di eframe 0.36." },
+    { id = "RUSTSEC-2026-0370", reason = "Digabung ke zbus 6; masih ditarik transitif oleh accesskit_unix di eframe 0.38." },
+    { id = "RUSTSEC-2026-0371", reason = "Digabung ke zbus 6; masih ditarik transitif oleh accesskit_unix di eframe 0.38." },
+    { id = "RUSTSEC-2026-0372", reason = "Digabung ke zbus 6; masih ditarik transitif oleh accesskit_unix di eframe 0.38." },
     # Parser font sketsa 2D (`ducad-sketch`); berstatus unmaintained tanpa CVE, dijadwalkan migrasi ke `skrifa`.
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser diarsipkan tanpa celah keamanan; dijadwalkan migrasi ke fontations/skrifa." },
     # `chrono` dipakai untuk stempel waktu lokal (riwayat, log, laporan crash, sesi cloud) dan

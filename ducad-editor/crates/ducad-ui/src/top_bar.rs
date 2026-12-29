@@ -541,7 +541,7 @@ impl TopBar {
                     if state.plane_menu_open {
                         let p_rect = plane_btn.rect;
                         let menu_pos = egui::pos2(p_rect.left(), p_rect.bottom() + 6.0);
-                        egui::Area::new(egui::Id::new("ducad-topbar-plane-select-popup"))
+                        egui::Area::new(egui::Id::unique("ducad-topbar-plane-select-popup"))
                             .fixed_pos(menu_pos)
                             .order(egui::Order::Tooltip)
                             .show(ui.ctx(), |ui| {
@@ -919,7 +919,7 @@ impl TopBar {
     }
 
     fn free_center_id() -> egui::Id {
-        egui::Id::new("ducad-topbar-free-center-width")
+        egui::Id::unique("ducad-topbar-free-center-width")
     }
 
     /// Simpan lebar celah antara kelompok tombol kiri dan kanan (px). Tidak

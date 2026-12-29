@@ -1,0 +1,41 @@
+# Vendored dari crates.io egui_icons 0.0.1 (MIT, github.com/Jayuda/egui_icons)
+# dengan egui dinaikkan ke 0.38. Hapus vendor ini + entri [patch.crates-io]
+# begitu egui_icons versi untuk egui 0.38 terbit di crates.io.
+[package]
+name = "egui_icons"
+version = "0.0.1"
+edition = "2021"
+description = "Icons for egui."
+readme = "README.md"
+keywords = ["egui", "icons", "material", "pictogrammers"]
+categories = ["gui"]
+license = "MIT"
+repository = "https://github.com/Jayuda/egui_icons"
+
+exclude = [
+    "assets/*",
+    "icons/*",
+    "*.svg",
+    "*.png",
+    ".github/*",
+    "gen_codepoints.rs",
+    "MaterialSymbolsRounded-Regular.codepoints",
+    "materialdesignicons.scss",
+    "*.sh",
+    ".gitignore",
+]
+
+[features]
+default = ["filled"]
+filled = []
+outline = []
+compressed = ["dep:include-flate"]
+
+[lib]
+name = "egui_icons"
+path = "src/lib.rs"
+
+[dependencies]
+egui = { version = "0.38", default-features = false }
+include-flate = { version = "0.3.4", optional = true }
+

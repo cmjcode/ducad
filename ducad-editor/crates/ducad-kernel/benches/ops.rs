@@ -7,7 +7,8 @@
 //! cargo bench -p ducad-kernel --bench ops -- --save-baseline truck
 //! ```
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
 use ducad_kernel::{
     chamfer_all, fillet_all, linear_pattern_shape, make_box, make_cylinder, revolve_profile,
     shell_open, subtract, translate_shape, union, Direction, KernelShape, Profile,

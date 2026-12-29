@@ -188,7 +188,7 @@ pub fn glass_menu<R>(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)
 }
 
 /// Jadikan isi `egui::Window` berlatar kaca (termasuk title bar). `area_id`
-/// = `egui::Id::new(judul)` kecuali window memakai `.id(..)`. Pasang
+/// = `egui::Id::unique(judul)` kecuali window memakai `.id(..)`. Pasang
 /// `.frame(glass_frame().transparent_flat())` pada window-nya.
 pub fn glass_window<R>(
     ui: &mut egui::Ui,

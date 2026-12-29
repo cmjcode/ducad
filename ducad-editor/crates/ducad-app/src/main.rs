@@ -15,7 +15,7 @@ fn load_icon() -> IconData {
 
     const ICON_TARGET_PX: u32 = 256;
     if let Ok(svg_bytes) = fs::read(svg_path) {
-        if let Ok(tree) = Tree::from_data(&svg_bytes, &Options::default()) {
+        if let Ok(tree) = Tree::from_data(&svg_bytes, &Options::default(), &resvg::usvg::Resolvers::default()) {
             let intrinsic = tree.size();
             let width = ICON_TARGET_PX;
             let height = ICON_TARGET_PX;

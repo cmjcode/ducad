@@ -321,7 +321,7 @@ impl CompactKeyboard {
     }
 
     fn paint(&self, ctx: &Context, rect: Rect) {
-        let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::new("compact_keyboard")));
+        let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("compact_keyboard")));
         let visuals = ctx.global_style().visuals.clone();
         let radius = CornerRadius::same(12);
         painter.add(
@@ -570,8 +570,8 @@ mod tests {
         let rect = place(field, panel_size(layout), screen());
         kb.keys = layout_keys(layout, rect);
         kb.rect = Some(rect);
-        kb.focus = Some(Id::new("field"));
-        kb.prefs.insert(Id::new("field"), FieldPrefs { layout, system: false });
+        kb.focus = Some(Id::unique("field"));
+        kb.prefs.insert(Id::unique("field"), FieldPrefs { layout, system: false });
         kb
     }
 
@@ -690,7 +690,7 @@ mod tests {
             ..Default::default()
         };
         kb.filter_input(&mut raw);
-        assert!(kb.prefs[&Id::new("field")].system);
+        assert!(kb.prefs[&Id::unique("field")].system);
     }
 
     #[test]

@@ -177,7 +177,7 @@ impl DuCADApp {
                 continue;
             }
             let resp = ui
-                .interact(r, ui.id().with(("ducad-cglyph", spec.index, k)), egui::Sense::click())
+                .interact(r, ui.scope_id().with(("ducad-cglyph", spec.index, k)), egui::Sense::click())
                 .on_hover_text(spec.action.tooltip());
             if resp.clicked() {
                 clicked = Some(spec.index);

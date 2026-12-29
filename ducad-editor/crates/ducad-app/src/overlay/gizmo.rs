@@ -355,7 +355,7 @@ impl DuCADApp {
         ];
         let current = self.extrude_extent;
         let mut picked = None;
-        egui::Area::new(egui::Id::new("ducad-extrude-extent"))
+        egui::Area::new(egui::Id::unique("ducad-extrude-extent"))
             .fixed_pos(pos)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {

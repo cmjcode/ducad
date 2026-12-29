@@ -592,7 +592,7 @@ impl DuCADApp {
         }
         let data = self.brief_studio_data();
         let mut event = None;
-        egui::Area::new(egui::Id::new("ducad-brief-studio-overlay"))
+        egui::Area::new(egui::Id::unique("ducad-brief-studio-overlay"))
             .fixed_pos(rect.min)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {

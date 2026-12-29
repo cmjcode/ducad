@@ -215,7 +215,7 @@ impl BriefStudio {
         // Layar ini menutup kanvas: klik di area kosong tidak boleh tembus.
         ui.interact(
             full,
-            ui.id().with("brief-studio-bg"),
+            ui.scope_id().with("brief-studio-bg"),
             Sense::click_and_drag(),
         );
 

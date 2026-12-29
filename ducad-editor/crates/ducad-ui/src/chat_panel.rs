@@ -513,7 +513,7 @@ fn tool_row_ui(ui: &mut egui::Ui, item: &ChatItem, idx: usize) {
                 if let Some(tex) = &item.image {
                     ui.add_space(2.0);
                     let w = ui.available_width().min(320.0);
-                    let size = tex.size_vec2();
+                    let size = tex.resolution_vec2();
                     let h = if size.x > 0.0 { w * size.y / size.x } else { w };
                     ui.add(egui::Image::new((tex.id(), egui::vec2(w, h))).corner_radius(6.0));
                 }
@@ -531,7 +531,7 @@ fn tool_row_ui(ui: &mut egui::Ui, item: &ChatItem, idx: usize) {
                 })
                 .show(ui, |ui| {
                     let w = ui.available_width().min(320.0);
-                    let size = tex.size_vec2();
+                    let size = tex.resolution_vec2();
                     let h = if size.x > 0.0 { w * size.y / size.x } else { w };
                     ui.add(egui::Image::new((tex.id(), egui::vec2(w, h))).corner_radius(6.0));
                 });
@@ -764,7 +764,7 @@ impl ChatPanel {
     }
 
     fn area_id() -> egui::Id {
-        egui::Id::new("ducad-chat-sidebar")
+        egui::Id::unique("ducad-chat-sidebar")
     }
 
     fn default_width(ctx: &egui::Context) -> f32 {
@@ -1022,7 +1022,7 @@ impl ChatPanel {
                     // Composer: kartu membulat yang seluruhnya kotak teks (teks
                     // bisa sampai tepi bawah); tombol bulat kirim/berhenti dan
                     // label usage mengambang di atasnya, di sudut bawah kartu.
-                    let composer_id = ui.id().with("chat-composer");
+                    let composer_id = ui.scope_id().with("chat-composer");
                     let focused = ui.memory(|m| m.has_focus(composer_id));
                     let stroke = if focused {
                         egui::Stroke::new(1.0, ACCENT_BLUE)

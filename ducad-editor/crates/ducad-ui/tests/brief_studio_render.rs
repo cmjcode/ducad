@@ -32,7 +32,7 @@ fn frame(
             ..Default::default()
         },
         |ui| {
-            egui::Area::new(egui::Id::new("brief-test"))
+            egui::Area::new(egui::Id::unique("brief-test"))
                 .fixed_pos(bounds.min)
                 .show(ui.ctx(), |ui| {
                     ui.set_width(bounds.width());
