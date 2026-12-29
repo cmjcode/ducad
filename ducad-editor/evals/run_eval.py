@@ -64,11 +64,8 @@ def cli_has_check(cli):
     return code == 0
 
 
-def write_mcp_config(workdir, mcp_bin, vault_copy):
+def write_mcp_config(workdir, mcp_bin):
     servers = {"ducad": {"command": mcp_bin or "ducad-mcp", "args": ["--root", str(workdir)]}}
-    if vault_copy:
-        mnemonic = find_binary("mnemonic-cli", "DUCAD_MNEMONIC") or "mnemonic-cli"
-        servers["mnemonic"] = {"command": mnemonic, "args": ["--vault", str(vault_copy), "mcp"]}
     (workdir / ".mcp.json").write_text(json.dumps({"mcpServers": servers}, indent=2) + "\n")
 
 
@@ -165,14 +162,7 @@ def setup_task(task, workdir, cli):
 def run_one(task, run_idx, args, cli, mcp_bin):
     workdir = Path(tempfile.mkdtemp(prefix=f"ducad-eval-{task['id']}-{run_idx}-"))
     (workdir / "out").mkdir()
-    vault_copy = None
-    if args.with_memory:
-        vault_copy = workdir / "vault"
-        if Path(args.vault).exists():
-            shutil.copytree(args.vault, vault_copy)
-        else:
-            vault_copy.mkdir()
-    write_mcp_config(workdir, mcp_bin, vault_copy)
+    write_mcp_config(workdir, mcp_bin)
     prompt_file = workdir / "prompt.txt"
     prompt_file.write_text(task["prompt"] + "\n")
 
@@ -241,8 +231,6 @@ def main():
     ap.add_argument("--agent-cmd", default=os.environ.get("DUCAD_EVAL_AGENT_CMD"))
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--out", default=None)
-    ap.add_argument("--with-memory", action="store_true", help="sertakan server mnemonic (salinan vault)")
-    ap.add_argument("--vault", default=str(Path.home() / "DUCAD-Memory"))
     ap.add_argument("--keep-workdirs", action="store_true")
     ap.add_argument("--only", action="append", default=[], help="jalankan tugas tertentu saja (boleh diulang)")
     args = ap.parse_args()

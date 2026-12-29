@@ -1,5 +1,4 @@
-//! Backend GGUF lokal di CPU (fitur `local-gguf`), pola dari
-//! `MNEMONIC/src/llm/candle_engine.rs`. Model Qwen2.5-Instruct terkuantisasi;
+//! Backend GGUF lokal di CPU (fitur `local-gguf`) memakai candle. Model Qwen2.5-Instruct terkuantisasi;
 //! berkas dibaca dari disk saja — modul ini tidak pernah menyentuh jaringan
 //! (unduhan hanya lewat dialog persetujuan, lihat ADR 0002).
 

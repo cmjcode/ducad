@@ -226,10 +226,6 @@ pub struct DuCADApp {
     pub ai: crate::assist_ui::AiState,
     /// Panel chat AI (P13.3).
     pub chat: crate::chat_ui::ChatState,
-    /// Memori MNEMONIC tertaut langsung (P11.5); dibuka saat pertama
-    /// dipakai supaya aplikasi tidak menunggu indeks vault saat start.
-    #[cfg(feature = "memory")]
-    pub memory: Option<std::sync::Arc<crate::memory::VaultMemory>>,
     /// Alat coretan bebas (P12.3).
     pub freehand: crate::freehand::FreehandState,
     pub closed_objects: crate::closed_objects::ClosedObjectsState,
@@ -713,8 +709,6 @@ impl DuCADApp {
             brief: crate::brief_studio_ui::BriefStudioApp::default(),
             ai: crate::assist_ui::AiState::default(),
             chat: crate::chat_ui::ChatState::default(),
-            #[cfg(feature = "memory")]
-            memory: None,
             freehand: crate::freehand::FreehandState::new(),
             closed_objects: Default::default(),
             error_card: ducad_ui::ErrorCardState::default(),
@@ -1090,8 +1084,6 @@ impl DuCADApp {
             brief: crate::brief_studio_ui::BriefStudioApp::default(),
             ai: crate::assist_ui::AiState::default(),
             chat: crate::chat_ui::ChatState::default(),
-            #[cfg(feature = "memory")]
-            memory: None,
             freehand: crate::freehand::FreehandState::new(),
             closed_objects: Default::default(),
             error_card: ducad_ui::ErrorCardState::default(),

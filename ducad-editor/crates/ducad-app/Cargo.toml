@@ -22,10 +22,6 @@ default = []
 # dan build iOS tidak terpengaruh.
 apple-fm = ["ducad-assist/apple-fm"]
 local-gguf = ["ducad-assist/local-gguf"]
-# Memori MNEMONIC tertaut langsung (P11.5) — dipakai di iPad, tempat
-# server MCP tidak tersedia. Mati secara default: pustakanya berat
-# (indeks SQLite + model embedding) dan hanya relevan bila vault dipakai.
-memory = ["dep:mnemonic"]
 
 [dependencies]
 indexmap = "2.14"
@@ -47,9 +43,6 @@ ducad-photoreal = { workspace = true }
 ducad-assist = { workspace = true }
 ducad-chat = { workspace = true }
 ducad-mcp = { workspace = true }
-# Pustaka MNEMONIC headless (fitur `gui` MATI): `VaultService` dipanggil
-# langsung, bukan lewat server MCP. Lihat fitur `memory` di atas.
-mnemonic = { git = "https://github.com/cmjcode/mnemonic", branch = "main", default-features = false, optional = true }
 eframe = { workspace = true }
 egui = { workspace = true }
 egui_wgpu = { workspace = true }

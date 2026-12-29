@@ -23,6 +23,12 @@ Versions 0.8.1 to 0.8.3 were bumped in-tree but never tagged; their changes are 
 - `scripts/update-signing-setup.sh` to create the Minisign key pair and, on request, store it as GitHub secrets.
 - macOS joins the blocking CI matrix; `.gitattributes` normalises line endings (fixes Windows `schema_file_is_up_to_date`).
 
+### Removed
+- MNEMONIC memory integration: the `memory` Cargo feature and `ducad-app/src/memory.rs`, the `mnemonic` MCP server in `.mcp.json`, its install line in `make install-agent-tools`, `scripts/init_memory_vault.sh`, and the eval runner's `--with-memory` option. The dependency had no license and pulled vulnerable `zip 8.6` / `calamine` / `pulldown-cmark` / `cfb` into the lockfile, which kept CI's `cargo-deny` red; no release build enabled it. The firm profile fallback `~/DUCAD-Memory/Standards/firm.json` is unchanged.
+
+### Changed
+- `rusqlite` 0.40 → 0.44 (it was held back only to share `libsqlite3-sys` with MNEMONIC); the `RUSTSEC-2026-0459` exception is gone.
+
 ### Performance
 - Replay checkpoint cache in `ducad-engine`: undo, append and edits of downstream parameters resume from the deepest unchanged prefix instead of replaying the whole oplog (`DUCAD_REPLAY_CACHE=0` disables it).
 - Hole op: validity/sheet checks are cached per shape and batched cutters are checked for overlap geometrically instead of by volume measurement.

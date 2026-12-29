@@ -46,9 +46,6 @@ pub mod live_tools;
 pub mod logging;
 pub mod loose_ends;
 pub mod mass_ui;
-/// Memori MNEMONIC tertaut langsung (P11.5); lihat fitur `memory`.
-#[cfg(feature = "memory")]
-pub mod memory;
 pub mod mobile;
 pub mod mode;
 pub mod motion_tools;

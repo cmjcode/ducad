@@ -126,5 +126,6 @@ tetap menjadi pilihan untuk perangkat ber-RAM kecil.
   perangkat.
 - Weak-linking `FoundationModels` untuk bundel yang menargetkan macOS < 26.
 - Dialog persetujuan unduh model (nama, ukuran, lisensi).
-- P11.5 (memori MNEMONIC di iPad): perubahan lintas repo, butuh persetujuan
-  pemilik repo — tidak disentuh.
+- P11.5 (memori MNEMONIC di iPad): sempat ditautkan lewat fitur `memory`,
+  lalu dihapus seluruhnya di 0.9.0 (tanpa lisensi, menarik `zip` yang rentan,
+  mengunci `rusqlite`; tidak ada build rilis yang memakainya).

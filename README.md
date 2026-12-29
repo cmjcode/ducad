@@ -384,9 +384,6 @@ same modeling code the application does.
   application over a Unix socket, so you watch the model being built. One agent
   batch = one GUI undo step. Risky changes go through `propose_ops` and wait for
   Accept/Reject.
-* **Long-term memory (MNEMONIC)**: preferences, standards, lessons and session
-  logs in a Markdown vault, reachable as an MCP server on desktop or linked into
-  the app (feature `memory`) on iPadOS, which cannot spawn child processes.
 * **Eval harness**: eleven reference tasks with analytically computed
   expectations in `evals/`, plus a stdlib-only Python runner to measure agent
   pass rates.
@@ -445,8 +442,8 @@ DUCAD/
 │   ├── docs/                # Guides, analyses, ADRs, CI templates
 │   └── Cargo.toml           # Workspace root manifest
 ├── examples/                # Industrial demo, design packages, sample ops files
-├── scripts/                 # Memory vault bootstrap and helper scripts
-└── .mcp.json                # MCP server registration (ducad + mnemonic)
+├── scripts/                 # Release, signing and helper scripts
+└── .mcp.json                # MCP server registration (ducad-mcp)
 ```
 
 **Hard rule**: only `ducad-kernel` may use `solidcraft_*`/`truck_*`, and
@@ -472,7 +469,7 @@ This is enforced by the `engine_has_no_gui_dependency` test.
 ### Agent tooling
 
 ```bash
-make install-agent-tools                               # ducad-cli + ducad-mcp (+ mnemonic-cli if present)
+make install-agent-tools                               # ducad-cli + ducad-mcp
 ducad-cli build parts/plate.ops.json --out dist/plate  # deterministic artifacts
 ducad-cli check dist/plate/plate.ducad --json          # exit 3 = a check failed
 ducad-cli oplog part.ducad --out part.ops.json         # git-diffable oplog
@@ -486,10 +483,9 @@ Optional Cargo features of the application (all **off by default**):
 |---|---|
 | `apple-fm` | Apple Foundation Models backend for the on-device assistant (used by **Ask AI…**) |
 | `local-gguf` | Compiles the local GGUF model backend (candle) into `ducad-assist`; the app does not use it yet |
-| `memory` | Links the headless MNEMONIC library so the memory vault works on iPadOS |
 
 ```bash
-cargo build -p ducad-app --features memory
+cargo build -p ducad-app --features apple-fm
 ```
 
 ### Tests
@@ -755,7 +751,7 @@ everything before it.
 |---|---|
 | P0–P1 | `ducad-engine` extracted from the app; `Op`/oplog with JSON Schema, params expressions, semantic selectors, `.ducad` v2 with a `design` field and stable body UUIDs |
 | P2–P3 | `ducad-cli` and the `ducad-mcp` server (20 tools at the time; 37 today) |
-| P4 | MNEMONIC memory vault, `AGENTS.md` conventions, the `ducad-modeling` agent skill |
+| P4 | `AGENTS.md` conventions, the `ducad-modeling` agent skill (the MNEMONIC memory vault from this phase was removed in 0.9.0) |
 | P6 | Eval harness: ten tasks with analytic expectations + Python runner (eleven today) |
 | P7 | `Check`/`CheckResult`, mesh-based minimum wall thickness, hole counting, GUI checks panel |
 | P8 | Git-friendly oplog, oplog + geometric diff, colored diff SVG, **proposal/ghost preview**, branching from history |

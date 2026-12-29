@@ -23,7 +23,7 @@ Dokumen ini mencatat pelaksanaan bertahap dari temuan audit produk dan rekayasa 
 ### 3. Pembaruan Dependensi Rentan & Kelulusan `cargo deny check`
 - Memperbarui `zip` (`8.6.0` → `9.5.1`, menutup CVE/RUSTSEC terkait ekstraksi arsip) dan menyesuaikan API pembacaan nama entri arsip 3MF di `crates/ducad-io/src/mesh_formats.rs`.
 - Memperbarui `rustls` (`0.23.45` → `0.23.46`), `rustls-webpki` (`0.103.15` → `0.103.16`), `webpki-roots` (`1.0.9` → `1.0.12`), `async-executor`, `clipboard-win`, dan `yoke`.
-- Mendokumentasikan pengecualian terbatas `RUSTSEC-2026-0459` (`rusqlite 0.40` / `libsqlite3-sys 0.38.2` yang dikunci oleh dependensi git `mnemonic`) di `ducad-editor/deny.toml`, karena `ducad-app` hanya membuka basis data internal di `~/.ducad/`.
+- Mendokumentasikan pengecualian terbatas `RUSTSEC-2026-0459` (`rusqlite 0.40` / `libsqlite3-sys 0.38.2` yang dikunci oleh dependensi git `mnemonic`) di `ducad-editor/deny.toml`, karena `ducad-app` hanya membuka basis data internal di `~/.ducad/`. (Dicabut di 0.9.0: `mnemonic` dihapus dan `rusqlite` naik ke 0.44.)
 - Menambahkan `publish = false` pada seluruh 20 crate internal agar pemeriksaan `cargo deny check bans` (`allow-wildcard-paths = true`) lulus 100%.
 - Menambahkan `.github/dependabot.yml` untuk pemantauan mingguan Cargo dan GitHub Actions.
 

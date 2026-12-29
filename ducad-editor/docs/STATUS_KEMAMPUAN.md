@@ -90,7 +90,7 @@ ulang langsung. Path relatif dari `crates/` kecuali disebut lain.
 | Kode error + fix terverifikasi | keduanya | terbatas | `ducad-engine/tests/diagnose.rs`; `sample_project.rs::verified_fixes_survive_full_replay` (ignored) | B0-2 ditutup Step 3: fix di-replay penuh sebelum ditawarkan (`verified_fixes_survive_full_replay`, tidak lagi ignored); hanya untuk op oplog (diperbarui Step 5) |
 | Live bridge + proposal/ghost | keduanya | stabil (logika) | `ducad-app/src/proposal_ui.rs`; `ducad-mcp/src/attach.rs` | Unix saja; render ghost tidak diuji |
 | `ducad-assist` loop proposal | oplog | stabil (backend tiruan) | `ducad-assist/tests/assist.rs` | — |
-| Ask AI apple-fm / GGUF, MNEMONIC, eval | GUI / n.a. | eksperimental | `ducad-assist/src/{apple,gguf}.rs`; `ducad-app/src/memory.rs`; `evals/` | Tidak dibangun CI; GGUF tidak tersambung GUI; eval 11 tugas (README diselaraskan Step 5) |
+| Ask AI apple-fm / GGUF, eval | GUI / n.a. | eksperimental | `ducad-assist/src/{apple,gguf}.rs`; `evals/` | Tidak dibangun CI; GGUF tidak tersambung GUI; eval 11 tugas (README diselaraskan Step 5) |
 | **Simulasi dan industri** | | | | |
 | Mass properties, FEA statik, konfigurasi, ISO 286, standard part | keduanya | stabil | `ducad-engine/tests/{inspect_mass,configurations,standard_parts}.rs`; `ducad-sim/tests/static_pipeline.rs` | FEA estimasi ±10 % |
 | Frequency/buckling/thermal | keduanya | eksperimental | `ducad-sim/tests/p18_gates.rs`; `ducad-engine/tests/study_kinds.rs` | Dibekukan & dilabeli eksperimental di UI; panel GUI hanya statik |
@@ -211,5 +211,5 @@ project" dan petunjuk langkah berikutnya di kanvas disebut.
 
 Perilaku visual/perangkat (palm rejection, ghost, glyph, layout iPad), "UI tidak
 membeku" saat impor besar, AR Quick Look, STEP dari CAD lain, akurasi FEA, build
-fitur opsional (apple-fm, GGUF, MNEMONIC, Android), dan cloud sync terhadap
+fitur opsional (apple-fm, GGUF, Android), dan cloud sync terhadap
 server nyata. Butuh `docs/CEKLIS_UJI_GUI.md` atau perangkat.

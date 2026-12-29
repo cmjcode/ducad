@@ -31,9 +31,6 @@ cargo run -p ducad-app
 # Build dengan asisten AI di perangkat (butuh macOS 26+ dan Apple Intelligence
 # aktif; lihat docs/adr/0002-ai-lokal.md)
 cargo run -p ducad-app --features apple-fm
-
-# Build dengan memori MNEMONIC tertaut langsung (P11.5)
-cargo run -p ducad-app --features memory
 ```
 
 **Berkas uji.** Beberapa butir butuh part yang punya oplog + checks — ini tidak
@@ -163,15 +160,6 @@ bisa diuji di macOS.
 | A6.5 | Tekan Terapkan | Geometri berubah, tercatat di drawer Aktivitas | ☐ |
 | A6.6 | Jalankan pada dokumen non-parametrik (hasil gambar manual di GUI) | Pesan jelas bahwa dokumen ini bukan part parametrik — bukan crash atau diam saja | ☐ |
 | A6.7 | Tekan Batal saat model masih bekerja | Dialog kembali normal, hasil yang telat datang diabaikan | ☐ |
-
-### A7. Memori MNEMONIC tertaut (P11.5) — build `--features memory`
-
-| # | Langkah | Hasil yang diharapkan | Status |
-|---|---|---|---|
-| A7.1 | Jalankan `--features memory` pertama kali | Folder `~/DUCAD-Memory` dibuat sendiri bila belum ada; aplikasi tidak melambat saat start (vault dibuka saat pertama dipakai) | ☐ |
-| A7.2 | Isi vault (mis. jalankan `scripts/init_memory_vault.sh`), lalu pakai "Tanya AI…" | Pelajaran/preferensi dari vault ikut jadi konteks model | ☐ |
-| A7.3 | Terapkan usulan AI, lalu lihat `~/DUCAD-Memory/Sessions/<tanggal>.md` | Ada baris log sesi hari ini | ☐ |
-| A7.4 | Hapus/rusak folder vault lalu jalankan lagi | Aplikasi tetap jalan; memori sekadar tidak aktif (dicatat di log), bukan crash | ☐ |
 
 ### A8. Cabang dari histori (P8.5)
 
@@ -1243,7 +1231,6 @@ Application Support/DUCAD) agar tutorial tampil seperti pertama kali.
 | B6.3 | Mode Hybrid | ☐ |
 | B6.4 | Tata letak tidak bertabrakan: TopBar vs ViewCube, menu "⋯" muncul di layar sempit | ☐ |
 | B6.5 | Freehand dengan Pencil terasa < 100 ms per coretan | ☐ |
-| B6.6 | Build `--features memory`: vault di folder Documents aplikasi bisa dibaca/ditulis | ☐ |
 | B6.7 | Agent Bridge **tidak** tersedia di iPad (memang desktop saja) — pastikan tidak ada tombol yang menyesatkan | ☐ |
 | B6.8 | Ketuk kolom angka (mis. nilai extrude) → keyboard lunak iPadOS muncul, angka masuk; ketuk di luar → keyboard turun | ☐ |
 | B6.9 | Berkas ▸ Buka → picker Files.app muncul (iCloud Drive/penyedia lain); pilih `.ducad` → terbuka. Batal → tidak ada perubahan | ☐ |
@@ -1280,8 +1267,7 @@ Supaya tidak dilaporkan sebagai bug:
 - **`accept_proposal` untuk agent di sesi live** memang tidak tersedia: hanya
   pengguna yang boleh menerima proposal. Ini pagar keselamatan, bukan kelalaian.
 - **Agent Bridge dan CLI agent di iPadOS/Android** tidak ada (soket Unix dan
-  proses anak, desktop saja). Memori di tablet memakai jalur tertaut
-  (`--features memory`), bukan jembatan.
+  proses anak, desktop saja).
 - **Picker berkas di Android** belum memakai Storage Access Framework: Buka
   mengambil berkas terbaru di folder Dokumen aplikasi (lihat `docs/TABLET.md`).
 - **Backend AI di perangkat** hanya muncul bila OS mendukungnya (macOS 26+/

@@ -1,5 +1,4 @@
-//! Transport MCP: JSON-RPC 2.0, satu pesan per baris (pola
-//! `MNEMONIC/src/api/mcp.rs`). stdout hanya berisi balasan protokol.
+//! Transport MCP: JSON-RPC 2.0, satu pesan per baris. stdout hanya berisi balasan protokol.
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};

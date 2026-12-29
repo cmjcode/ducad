@@ -416,9 +416,6 @@ xcode-publish-all: xcode-project
 
 # Pasang binary headless ke ~/.cargo/bin; `.mcp.json` di root repo
 # menjalankan ${HOME}/.cargo/bin/ducad-mcp.
-# MNEMONIC (memori agent) dipasang dari GitHub (sumber yang sama dengan
-# dependency `mnemonic` di crates/ducad-app/Cargo.toml).
 install-agent-tools:
 	cargo install --path crates/ducad-cli --locked
 	cargo install --path crates/ducad-mcp --locked
-	cargo install --git https://github.com/cmjcode/mnemonic --branch main --bin mnemonic-cli --locked
