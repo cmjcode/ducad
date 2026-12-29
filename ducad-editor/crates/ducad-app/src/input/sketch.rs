@@ -500,7 +500,7 @@ impl DuCADApp {
     }
 
     /// Ambang (px layar) seretan primer yang masih dihitung ketukan.
-    pub const TAP_SLOP_PX: f32 = 14.0;
+    pub const TAP_SLOP_PX: f32 = ducad_ui::touch::TAP_SLOP_PX;
 
     /// Perbarui `canvas_tap` / `canvas_short_drag_ended` untuk frame ini;
     /// dipanggil sekali di awal `handle_sketch_input`.
@@ -533,7 +533,7 @@ impl DuCADApp {
     /// Seretan dari `origin` yang paling jauh menempuh `max_travel` px dan
     /// dilepas di `release` dihitung ketukan bila keduanya ≤ `TAP_SLOP_PX`.
     pub fn short_drag_is_tap(origin: egui::Pos2, max_travel: f32, release: egui::Pos2) -> bool {
-        max_travel <= Self::TAP_SLOP_PX && origin.distance(release) <= Self::TAP_SLOP_PX
+        ducad_ui::touch::short_drag_is_tap(origin, max_travel, release)
     }
 
     /// Lama pointer harus diam selagi diseret agar posisinya menjadi titik.

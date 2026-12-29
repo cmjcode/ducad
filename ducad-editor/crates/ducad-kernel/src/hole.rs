@@ -158,6 +158,50 @@ pub fn create_hole_cutter(
     Ok(transformed_cutter)
 }
 
+/// Jari-jari terbesar profil pemotong `spec` (kepala counterbore/countersink,
+/// chamfer masuk tap, atau bor), termasuk ekstensi `z_top` di atas face.
+fn cutter_max_radius(spec: &HoleSpec) -> f64 {
+    let r_main = (spec.diameter / 2.0).max(0.05);
+    let z_top = 0.5_f64;
+    match spec.kind {
+        HoleKind::Simple => r_main,
+        HoleKind::Counterbore => (spec.counterbore_diameter / 2.0).max(r_main + 0.05),
+        HoleKind::Countersink => {
+            let r_cs = (spec.countersink_diameter / 2.0).max(r_main + 0.05);
+            let angle_rad = (spec.countersink_angle_deg / 2.0)
+                .to_radians()
+                .clamp(10.0_f64.to_radians(), 85.0_f64.to_radians());
+            r_cs + z_top * angle_rad.tan()
+        }
+        HoleKind::Tapped => {
+            let (d_nom, _, _, _, _, _, _) = spec.thread_size.standard_params();
+            (d_nom / 2.0).max(r_main) + z_top
+        }
+    }
+}
+
+/// Pemotong `spec` di `positions` (sumbu sejajar `normal`) tidak saling
+/// menyentuh: jarak antarsumbu > dua kali jari-jari terbesar profil.
+fn cutters_are_disjoint(
+    spec: &HoleSpec,
+    positions: &[(f64, f64, f64)],
+    normal: (f64, f64, f64),
+) -> bool {
+    let n = dvec3(normal.0, normal.1, normal.2);
+    if n.length() < 1e-9 {
+        return false;
+    }
+    let n = n.normalize();
+    let min_gap = 2.0 * cutter_max_radius(spec) + 1e-6;
+    let pts: Vec<_> = positions.iter().map(|p| dvec3(p.0, p.1, p.2)).collect();
+    pts.iter().enumerate().all(|(i, a)| {
+        pts[i + 1..].iter().all(|b| {
+            let d = *b - *a;
+            (d - n * d.dot(n)).length() > min_gap
+        })
+    })
+}
+
 /// Terapkan operasi pembuatan lubang (*Hole Wizard*) pada solid `target_shape`.
 /// Memotong geometri solid menggunakan Boolean Subtraction.
 pub fn apply_hole(
@@ -185,18 +229,19 @@ pub fn apply_holes(
     if positions.is_empty() {
         bail!("posisi lubang tidak boleh kosong");
     }
-    if positions.len() > 1 {
+    // Gabungan sah hanya bila pemotong tidak saling tumpang tindih. Semua
+    // pemotong berbagi spec dan arah, jadi cukup bandingkan jarak antarsumbu
+    // dengan diameter terbesar profil — dulu dicek lewat volume gabungan vs
+    // jumlah volume pemotong, yang masing-masing butuh tesselasi halus
+    // `measure` (±8 % waktu op `hole` pada bracket contoh).
+    if positions.len() > 1 && cutters_are_disjoint(spec, positions, normal) {
         let cutters = positions
             .iter()
             .map(|p| create_hole_cutter(spec, *p, normal))
             .collect::<Result<Vec<_>>>()?;
         let refs: Vec<&KernelShape> = cutters.iter().collect();
         if let Ok(tool) = crate::shape::make_compound(&refs) {
-            let expected: f64 = cutters.iter().map(|c| c.volume()).sum();
-            // Gabungan sah hanya bila pemotong tidak saling tumpang tindih.
-            if (tool.volume() - expected).abs() <= 1e-6 * expected.max(1.0) {
-                return subtract(target_shape, &tool);
-            }
+            return subtract(target_shape, &tool);
         }
     }
     let mut current: Option<KernelShape> = None;
@@ -205,4 +250,48 @@ pub fn apply_holes(
         current = Some(apply_hole(base, spec, *p, normal)?);
     }
     current.ok_or_else(|| anyhow::anyhow!("posisi lubang tidak boleh kosong"))
+}
+
+#[cfg(test)]
+mod disjoint_tests {
+    use super::*;
+
+    fn spec(kind: HoleKind) -> HoleSpec {
+        HoleSpec {
+            kind,
+            diameter: 5.5,
+            counterbore_diameter: 10.0,
+            countersink_diameter: 11.0,
+            ..HoleSpec::default()
+        }
+    }
+
+    #[test]
+    fn disjoint_check_uses_largest_profile_radius() {
+        let z = (0.0, 0.0, 1.0);
+        let far = [(0.0, 0.0, 0.0), (20.0, 0.0, 0.0)];
+        let near = [(0.0, 0.0, 0.0), (8.0, 0.0, 0.0)];
+        assert!(cutters_are_disjoint(&spec(HoleKind::Simple), &far, z));
+        assert!(cutters_are_disjoint(&spec(HoleKind::Simple), &near, z), "Ø5,5 berjarak 8 mm");
+        assert!(
+            !cutters_are_disjoint(&spec(HoleKind::Counterbore), &near, z),
+            "kepala Ø10 berjarak 8 mm saling memotong"
+        );
+        // Jarak sepanjang sumbu tidak memisahkan pemotong yang sesumbu.
+        assert!(!cutters_are_disjoint(&spec(HoleKind::Simple), &[(0.0, 0.0, 0.0), (0.0, 0.0, 30.0)], z));
+    }
+
+    /// Hasil jalur gabungan sama dengan memotong satu per satu.
+    #[test]
+    fn batched_holes_match_sequential_cut() {
+        let block = crate::make_box(40.0, 20.0, 10.0, false).unwrap();
+        let s = spec(HoleKind::Counterbore);
+        let pts = [(10.0, 10.0, 10.0), (30.0, 10.0, 10.0)];
+        let batched = apply_holes(&block, &s, &pts, (0.0, 0.0, 1.0)).unwrap();
+        let mut seq = apply_hole(&block, &s, pts[0], (0.0, 0.0, 1.0)).unwrap();
+        seq = apply_hole(&seq, &s, pts[1], (0.0, 0.0, 1.0)).unwrap();
+        let (vb, vs) = (batched.volume(), seq.volume());
+        assert!((vb - vs).abs() <= 1e-4 * vs, "{vb} vs {vs}");
+        assert!(batched.is_valid());
+    }
 }

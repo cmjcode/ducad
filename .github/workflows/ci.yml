@@ -159,18 +159,20 @@ jobs:
         run: scripts/release-gate.sh
 
   # ---------------------------------------------------------------------
-  # Lane penuh: seluruh workspace, Linux + Windows (Rust murni, tanpa cmake).
+  # Lane penuh: seluruh workspace, Linux + macOS + Windows (Rust murni,
+  # tanpa cmake).
   #
-  # Paket macOS hanya dibangun di mesin lokal (Developer ID + notarisasi:
-  # `make bundle-macos` + `./notarize.sh`); jalankan `cargo test --workspace`
-  # di macOS sebelum rilis.
+  # macOS (arm64) adalah platform utama persona designer, jadi lane-nya
+  # MEMBLOKIR (B0-10 BASELINE_DESIGNER_UX). Paket macOS tetap dibangun di
+  # mesin lokal (Developer ID + notarisasi: `make bundle-macos` +
+  # `./notarize.sh`); lane ini menjaga tes & clippy-nya.
   # ---------------------------------------------------------------------
   full:
     name: clippy + test (workspace, ${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -196,7 +198,7 @@ jobs:
           key: full-${{ matrix.os }}
 
       - name: clippy
-        if: runner.os == 'Linux'
+        if: runner.os != 'Windows'
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       # Windows baru masuk CI: kode produksi sudah memagari API Unix
@@ -215,9 +217,14 @@ jobs:
 
       # Tes yang membangun valve body dilewati saat runtime (R7,
       # known_failures.truck.txt) sampai performanya diperbaiki.
+      # `--no-fail-fast`: semua biner tes jalan walau ada yang gagal, supaya
+      # satu kegagalan tidak menyembunyikan yang lain (dulu di Windows hanya
+      # `schema_file_is_up_to_date` yang terlihat karena cargo berhenti di sana).
+      # Windows masih tidak memblokir: hapus `continue-on-error` setelah satu
+      # run hijau sejak `.gitattributes` (eol=lf) masuk.
       - name: test
         continue-on-error: ${{ runner.os == 'Windows' }}
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
 
       # Gate kernel: replay korpus contoh terhadap golden referensi beku
       # (tests/goldens/occt). Perbedaan

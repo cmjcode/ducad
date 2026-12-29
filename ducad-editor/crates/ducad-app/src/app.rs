@@ -300,7 +300,8 @@ pub struct DuCADApp {
     pub editing_constraint_idx: Option<usize>,
 
     pub import_worker: ImportWorker,
-    pub pending_imports: u32,
+    /// Pesan status yang tampil di kanvas (`status_messages`).
+    pub status_queue: crate::status_messages::StatusQueue,
 
     pub left_toolbar: LeftToolbar,
     pub items_drawer: ItemsDrawer,
@@ -592,7 +593,9 @@ impl DuCADApp {
             .options_mut(|o| o.input_options.horizontal_scroll_modifier = egui::Modifiers::NONE);
 
         let mut history_db = crate::history_db::HistoryDb::new();
-        history_db.clear(); // Selalu mulai dengan riwayat kosong saat aplikasi dibuka
+        // Riwayat berkas bertahan antarsesi (dikunci per dokumen); hanya
+        // riwayat dokumen tanpa nama dari sesi lama yang dibuang.
+        history_db.purge_stale_untitled();
         let activity_cache = history_db.load_activities();
 
         let loaded_account = ducad_cloud::load_account();
@@ -756,7 +759,7 @@ impl DuCADApp {
             editing_constraint_idx: None,
 
             import_worker: ImportWorker::spawn(),
-            pending_imports: 0,
+            status_queue: Default::default(),
 
             left_toolbar: LeftToolbar::default(),
             items_drawer: ItemsDrawer::default(),
@@ -1133,7 +1136,7 @@ impl DuCADApp {
             editing_constraint_idx: None,
 
             import_worker: ImportWorker::spawn(),
-            pending_imports: 0,
+            status_queue: Default::default(),
 
             left_toolbar: LeftToolbar::default(),
             items_drawer: ItemsDrawer::default(),
@@ -2033,7 +2036,7 @@ impl eframe::App for DuCADApp {
         self.poll_agent_bridge(&ctx);
         self.poll_import_worker();
         self.poll_shell_job(&ctx);
-        if self.pending_imports > 0 {
+        if self.import_worker.pending() > 0 {
             ctx.request_repaint();
         }
 
@@ -4859,12 +4862,15 @@ impl eframe::App for DuCADApp {
                 }
             }
             // Satu tindakan berikutnya, di bawah pil status (Step 5).
+            let mut messages_anchor = status_anchor + egui::vec2(0.0, 28.0);
             if let Some(next) = self.next_action() {
                 let hint_anchor = status_anchor + egui::vec2(0.0, 28.0);
                 if CanvasHud::show_next_action(ui, hint_anchor, &next.text()) {
                     self.next_action_hidden = true;
                 }
+                messages_anchor.y += 26.0;
             }
+            self.show_status_messages(ui, messages_anchor);
         }
 
         // Dihitung ulang: event top bar di atas bisa mengubah label (tema, seleksi).

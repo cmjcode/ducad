@@ -210,7 +210,7 @@ pub struct Body {
 }
 
 /// Dokumen aktif: kumpulan body + status modifikasi.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Document {
     pub bodies: BodyMap,
     pub dirty: bool,

@@ -101,6 +101,9 @@ impl DuCADApp {
                     .and_then(|n| n.to_str())
                     .unwrap_or("model.ducad");
                 self.file_status = Some(ducad_i18n::t!("file-saved-to", name = name));
+                self.history_db
+                    .adopt_document(crate::history_db::file_key(&path));
+                self.activity_cache = self.history_db.load_activities();
                 self.current_file_path = Some(path);
                 self.onboarding.note_saved();
                 crate::mobile::clear_autosave();
@@ -239,9 +242,12 @@ impl DuCADApp {
                     .unwrap_or("document")
                     .to_string();
                 self.file_status = Some(ducad_i18n::t!("file-opened", name = name.as_str()));
+                // Riwayat (dan cabang) berkas ini dari sesi sebelumnya ikut
+                // kembali; entri "dibuka" ditambahkan di atasnya.
+                self.history_db
+                    .set_document(crate::history_db::file_key(&path));
                 self.current_file_path = Some(path);
-                self.history_db.clear();
-                self.activity_cache.clear();
+                self.activity_cache = self.history_db.load_activities();
                 let act_title = ducad_i18n::t!("file-act-open");
                 let act_desc = ducad_i18n::t!("file-act-open-desc", name = name.as_str());
                 self.record_activity(
@@ -329,7 +335,6 @@ impl DuCADApp {
             path: path.clone(),
         });
         self.file_status = Some(ducad_i18n::t!("file-importing-step", name = name.as_str()));
-        self.pending_imports += 1;
     }
 
     pub fn import_stl(&mut self) {
@@ -352,14 +357,10 @@ impl DuCADApp {
             path: path.clone(),
         });
         self.file_status = Some(ducad_i18n::t!("file-importing-stl", name = name.as_str()));
-        self.pending_imports += 1;
     }
 
     pub fn poll_import_worker(&mut self) {
         for res in self.import_worker.poll() {
-            if self.pending_imports > 0 {
-                self.pending_imports -= 1;
-            }
             let is_stl = res.name.to_lowercase().ends_with(".stl");
             match res.outcome {
                 Ok((shape, mesh)) => {

@@ -6,7 +6,10 @@
 //! - `crash-<ts>.ducad` — salinan dokumen saat itu (sketsa, body, oplog),
 //!   yang bisa diputar ulang: `ducad-cli replay crash-<ts>.ducad`.
 //!
-//! Hanya lokal — tidak dikirim ke mana pun. Menu: palette "Laporan crash".
+//! Hanya lokal — tidak dikirim ke mana pun secara otomatis. Tombol "Laporkan"
+//! membuka formulir issue GitHub yang sudah terisi metadata laporan (tanpa
+//! salinan dokumen); pengguna membaca dan mengirimnya sendiri di browser.
+//! Menu: palette "Laporan crash".
 
 use std::path::{Path, PathBuf};
 
@@ -69,6 +72,58 @@ pub fn write_report_in(
     std::fs::write(&path, text)?;
     prune_in(dir, MAX_REPORTS);
     Ok(path)
+}
+
+/// URL formulir issue GitHub untuk `r`: judul + isi berisi versi, backend,
+/// OS, aksi, dan pesan panik. Dokumen TIDAK ikut (bisa berisi desain
+/// rahasia); isi meminta pengguna melampirkannya sendiri bila mau.
+pub fn issue_url(r: &CrashReport) -> String {
+    let title = format!("Crash: {} — {}", r.action, first_line(&r.message, 80));
+    let body = format!(
+        "**Versi**: {}\n**Kernel**: {}\n**OS**: {} {}\n**Aksi**: {}\n**Waktu**: {}\n\n\
+         **Pesan**\n```\n{}\n```\n\n\
+         Langkah sebelum crash:\n1. \n\n\
+         _Salinan dokumen saat crash tersimpan lokal ({}). Lampirkan hanya bila \
+         desainnya boleh dibagikan; bisa diputar ulang dengan `ducad-cli replay`._",
+        r.version,
+        r.backend,
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        r.action,
+        r.ts,
+        r.message,
+        if r.document.is_empty() { "-" } else { r.document.as_str() },
+    );
+    format!(
+        "https://github.com/{}/issues/new?labels=crash&title={}&body={}",
+        ducad_update::DEFAULT_REPO,
+        percent_encode(&title),
+        // URL GitHub dibatasi ±8 KB; pesan panik panjang dipotong.
+        percent_encode(&truncate_chars(&body, 6000)),
+    )
+}
+
+fn first_line(s: &str, max: usize) -> String {
+    truncate_chars(s.lines().next().unwrap_or(""), max)
+}
+
+fn truncate_chars(s: &str, max: usize) -> String {
+    match s.char_indices().nth(max) {
+        Some((i, _)) => format!("{}…", &s[..i]),
+        None => s.to_string(),
+    }
+}
+
+/// Percent-encoding komponen query (RFC 3986 unreserved dibiarkan).
+fn percent_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() * 3);
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
 }
 
 /// Laporan di `dir`, terbaru dulu: (path json, isi).
@@ -145,6 +200,7 @@ impl crate::app::DuCADApp {
         let mut open = true;
         let mut delete: Option<PathBuf> = None;
         let mut copy: Option<String> = None;
+        let mut report_url: Option<String> = None;
         egui::Window::new(ducad_i18n::t!("crash-title"))
             .open(&mut open)
             .collapsible(false)
@@ -179,6 +235,13 @@ impl crate::app::DuCADApp {
                                     copy = Some(path.display().to_string());
                                 }
                                 if ui
+                                    .button(ducad_i18n::t!("crash-report-issue"))
+                                    .on_hover_text(ducad_i18n::t!("crash-report-issue-tip"))
+                                    .clicked()
+                                {
+                                    report_url = Some(issue_url(r));
+                                }
+                                if ui
                                     .button(egui_icons::icons::ICON_DELETE.codepoint)
                                     .on_hover_text(ducad_i18n::t!("crash-delete"))
                                     .clicked()
@@ -194,6 +257,14 @@ impl crate::app::DuCADApp {
             ctx.copy_text(text);
             self.file_status = Some(ducad_i18n::t!("crash-copied"));
         }
+        if let Some(url) = report_url {
+            if let Err(e) = ducad_cloud::open_url(&url) {
+                // Tanpa browser: salin URL-nya agar tetap bisa dikirim.
+                log::warn!("gagal membuka browser untuk laporan crash: {e}");
+                ctx.copy_text(url);
+                self.file_status = Some(ducad_i18n::t!("crash-copied"));
+            }
+        }
         if let Some(p) = delete {
             delete_report(&p);
         }
@@ -206,6 +277,26 @@ impl crate::app::DuCADApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn issue_url_has_metadata_but_never_the_document() {
+        let r = CrashReport {
+            ts: "20261229T010203.000Z".into(),
+            version: "0.9.0".into(),
+            backend: "truck".into(),
+            action: "Fillet & Chamfer".into(),
+            message: "index out of bounds: the len is 3\nbaris dua".into(),
+            document: "crash-20261229T010203.000Z.ducad".into(),
+        };
+        let url = issue_url(&r);
+        assert!(url.starts_with("https://github.com/cmjcode/ducad/issues/new?labels=crash&title=Crash%3A%20Fillet%20%26%20Chamfer"));
+        assert!(url.contains("0.9.0") && url.contains("truck"));
+        assert!(!url.contains(' ') && !url.contains('\n'));
+        // Hanya nama berkas yang disebut, isinya tidak ikut.
+        assert!(url.contains("crash-20261229T010203.000Z.ducad"));
+        let long = CrashReport { message: "x".repeat(20_000), ..r };
+        assert!(issue_url(&long).len() < 8_000 * 3, "URL dibatasi");
+    }
 
     #[test]
     fn write_list_prune_delete() {

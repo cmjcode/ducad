@@ -63,7 +63,7 @@ pub use canvas_hud::{
     BooleanHudAction, BooleanOpKind, CanvasHud, CanvasHudEvent, ChainHudAction, DatumPlaneHudAction,
     DatumPlaneMode, DatumPlanePicks,
     DraftHudAction, DraftInspectionHudAction, DraftPullDir, GizmoConfirmAction, LoftHudAction,
-    MateHudAction,
+    MateHudAction, StatusLevel, StatusMessage,
     PatternAxisPreset, PatternHudAction, PatternKind, PolygonHudAction, RenamePopupEvent,
     RevolveHudAction, RibHudAction, RoundingHudAction, RoundingHudStyle, ShellHudAction,
     SlotHudAction, SplitHudAction, SplitMode, SplitPlaneKind, StudioHudAction,
@@ -164,6 +164,6 @@ pub use top_bar::{
     TopBar, TopBarCommand, TopBarCommandGroup, TopBarEvent, TopBarFileOp, TopBarState,
     TopBarZoom, ZOOM_PRESETS, ZOOM_STEP, format_zoom_percent,
 };
-pub use touch::{TouchDesignConfig, TouchDesignMode};
+pub use touch::{TapResponse, TouchDesignConfig, TouchDesignMode};
 pub use viewcube::{ViewCube, ViewCubeAction};
 pub use ducad_i18n::{current_language, set_language, t, Language};

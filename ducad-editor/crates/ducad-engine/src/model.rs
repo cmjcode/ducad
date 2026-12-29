@@ -88,6 +88,22 @@ impl BodyGeometry {
     }
 }
 
+impl BodyGeometry {
+    /// Salinan murah: shape B-rep dan mesh berbagi data (`Arc`, keduanya
+    /// tidak pernah dimutasi setelah dibuat); hanya cache garis/dimensi
+    /// tepi yang disalin.
+    pub fn snapshot(&self) -> Self {
+        Self {
+            shape: ducad_kernel::clone_shape(&self.shape).unwrap_or_else(|_| KernelShape::empty()),
+            mesh: self.mesh.clone(),
+            mesh_fingerprint: self.mesh_fingerprint,
+            edge_dims: self.edge_dims.clone(),
+            edge_lines: self.edge_lines.clone(),
+            vertices: self.vertices.clone(),
+        }
+    }
+}
+
 /// FNV-1a atas bit posisi, normal, dan indeks. Stabil lintas jalan program
 /// (bukan `DefaultHasher`), sehingga key cache GPU tidak berubah-ubah.
 fn mesh_fingerprint(mesh: &KernelMesh) -> u64 {
@@ -122,6 +138,19 @@ fn mesh_fingerprint(mesh: &KernelMesh) -> u64 {
 pub struct ModelDoc {
     pub doc: Document,
     pub geometry: IdMap<BodyGeometry>,
+}
+
+impl ModelDoc {
+    /// Salinan dengan id body yang sama (termasuk penghitung id berikutnya),
+    /// sehingga op yang dijalankan di atas salinan menghasilkan id yang sama
+    /// dengan op di atas aslinya. Geometri dibagi, lihat
+    /// [`BodyGeometry::snapshot`].
+    pub fn snapshot(&self) -> Self {
+        Self {
+            doc: self.doc.clone(),
+            geometry: self.geometry.map_ref(BodyGeometry::snapshot),
+        }
+    }
 }
 
 /// Tambah satu body baru dari geometri yang SUDAH dihitung (dry-run sudah

@@ -171,6 +171,60 @@ impl TouchDesignConfig {
     }
 }
 
+/// Ambang (px layar) seretan primer yang masih dihitung ketukan, sama untuk
+/// kanvas (`DuCADApp::TAP_SLOP_PX`) dan widget di atasnya.
+pub const TAP_SLOP_PX: f32 = 14.0;
+
+/// Ketukan yang tahan tergelincir untuk widget `click_and_drag`.
+///
+/// egui hanya melaporkan `clicked()` bila pointer dilepas < 6 pt dari asal
+/// tekanan; ketukan Apple Pencil/jari yang sedikit tergelincir menjadi
+/// seretan, sehingga tombol yang hanya memeriksa `clicked()` (pill dimensi
+/// overlay) diam saja. `tapped()` = `clicked()` ATAU seretan primer yang
+/// tidak pernah menjauh lebih dari [`TAP_SLOP_PX`] dari asalnya.
+///
+/// Harus dipanggil SETIAP frame untuk respons yang sama (bukan hanya di
+/// cabang tertentu), karena asal tekanan dicatat saat seretan dimulai.
+pub trait TapResponse {
+    fn tapped(&self) -> bool;
+}
+
+impl TapResponse for egui::Response {
+    fn tapped(&self) -> bool {
+        if self.clicked() {
+            return true;
+        }
+        let key = self.id.with("ducad-tap-press");
+        if self.drag_started_by(egui::PointerButton::Primary) {
+            let origin = self.ctx.input(|i| i.pointer.press_origin());
+            if let Some(o) = origin {
+                self.ctx.data_mut(|d| d.insert_temp(key, (o, 0.0_f32)));
+            }
+        }
+        if let Some(pos) = self.interact_pointer_pos() {
+            self.ctx.data_mut(|d| {
+                if let Some((o, max)) = d.get_temp::<(egui::Pos2, f32)>(key) {
+                    d.insert_temp(key, (o, max.max(o.distance(pos))));
+                }
+            });
+        }
+        if self.drag_stopped_by(egui::PointerButton::Primary) {
+            let press = self.ctx.data_mut(|d| d.remove_temp::<(egui::Pos2, f32)>(key));
+            if let Some((origin, max)) = press {
+                let release = self.interact_pointer_pos().unwrap_or(origin);
+                return short_drag_is_tap(origin, max, release);
+            }
+        }
+        false
+    }
+}
+
+/// Seretan dari `origin` yang paling jauh menempuh `max_travel` px dan
+/// dilepas di `release` dihitung ketukan bila keduanya ≤ [`TAP_SLOP_PX`].
+pub fn short_drag_is_tap(origin: egui::Pos2, max_travel: f32, release: egui::Pos2) -> bool {
+    max_travel <= TAP_SLOP_PX && origin.distance(release) <= TAP_SLOP_PX
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,5 +296,51 @@ mod tests {
         assert!(cfg.is_hybrid());
         assert_eq!(cfg.touch_target_size, 40.0);
     }
-}
 
+    /// Pill dimensi: ketukan yang tergelincir 10 px tetap "tapped", seretan
+    /// 40 px tidak, dan klik biasa tetap terbaca.
+    #[test]
+    fn tapped_accepts_slipped_tap_and_rejects_real_drag() {
+        fn run(path: &[egui::Pos2]) -> bool {
+            let ctx = egui::Context::default();
+            let mut any = false;
+            let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(200.0, 200.0));
+            let frame = |events: Vec<egui::Event>, any: &mut bool| {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0))),
+                    events,
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let r = ui.interact(rect, egui::Id::new("pill"), egui::Sense::click_and_drag());
+                        *any |= r.tapped();
+                    });
+                });
+            };
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(vec![egui::Event::PointerMoved(path[0])], &mut any);
+            frame(vec![button(path[0], true)], &mut any);
+            for p in &path[1..] {
+                frame(vec![egui::Event::PointerMoved(*p)], &mut any);
+            }
+            let last = *path.last().unwrap();
+            frame(vec![button(last, false)], &mut any);
+            frame(vec![], &mut any);
+            any
+        }
+        let o = egui::pos2(100.0, 100.0);
+        assert!(run(&[o]), "klik biasa");
+        assert!(run(&[o, o + egui::vec2(5.0, 0.0), o + egui::vec2(10.0, 0.0)]), "tergelincir 10 px");
+        assert!(!run(&[o, o + egui::vec2(20.0, 0.0), o + egui::vec2(40.0, 0.0)]), "seretan 40 px");
+        assert!(
+            !run(&[o, o + egui::vec2(30.0, 0.0), o + egui::vec2(5.0, 0.0)]),
+            "menjauh lalu kembali bukan ketukan"
+        );
+    }
+}

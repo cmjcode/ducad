@@ -20,7 +20,11 @@ struct ShapeCache {
     topology: OnceLock<Topology>,
     /// Hasil `solidcraft_kernel::measure`; `None` bila gagal.
     measure: OnceLock<Option<Measured>>,
-    valid: OnceLock<bool>,
+    /// `Body::validity` (masalah yang ditemukan), dihitung sekali per shape
+    /// dengan volume dari `measure` di atas — `is_valid` dan `is_sheet`
+    /// dulu masing-masing menjalankan `validity` (dan tesselasi halusnya)
+    /// sendiri, padahal setiap body hasil op melewati keduanya.
+    issues: OnceLock<Vec<String>>,
     /// Volume, pusat massa, tensor inersia (`super::query::volume_properties`).
     mass: OnceLock<VolumeProps>,
 }
@@ -111,9 +115,11 @@ impl KernelShape {
     /// Body permukaan terbuka (sheet, Paritas 6.A): semua shell terbuka
     /// tapi berorientasi rapi — bukan solid rusak.
     pub fn is_sheet(&self) -> bool {
-        let Some(b) = &self.body else { return false };
-        match solidcraft_kernel::guard("validity", || Ok(b.validity())) {
-            Ok(issues) => {
+        if self.body.is_none() {
+            return false;
+        }
+        match self.validity_issues() {
+            Some(issues) => {
                 issues.iter().any(|i| i.contains("not closed"))
                     && issues.iter().all(|i| {
                         (i.contains("not closed") && !i.contains("Irregular"))
@@ -121,22 +127,41 @@ impl KernelShape {
                             || i.starts_with("no measure")
                     })
             }
-            Err(_) => false,
+            None => false,
         }
     }
 
     pub fn is_valid(&self) -> bool {
-        *self.cache.valid.get_or_init(|| match &self.body {
+        match &self.body {
             None => true,
-            Some(b) => solidcraft_kernel::guard("validity", || Ok(b.validity()))
-                .map(|issues| {
+            Some(_) => match self.validity_issues() {
+                Some(issues) => {
                     if !issues.is_empty() {
                         log::debug!("body truck tidak valid: {issues:?}");
                     }
                     issues.is_empty()
-                })
-                .unwrap_or(false),
+                }
+                None => false,
+            },
+        }
+    }
+
+    /// Masalah validitas (`Body::validity`), di-cache. `None` = pemeriksaan
+    /// itu sendiri panik (dipagari `guard`), dianggap tidak valid.
+    fn validity_issues(&self) -> Option<&[String]> {
+        let b = self.body.as_ref()?;
+        if let Some(cached) = self.cache.issues.get() {
+            return Some(cached);
+        }
+        let issues = solidcraft_kernel::guard("validity", || {
+            Ok(b.validity_with_volume(|| {
+                self.measured()
+                    .map(|m| m.volume)
+                    .ok_or_else(|| "measure gagal".to_string())
+            }))
         })
+        .ok()?;
+        Some(self.cache.issues.get_or_init(|| issues))
     }
 
     /// Luas permukaan total dalam mm², dari tesselasi halus konvergen

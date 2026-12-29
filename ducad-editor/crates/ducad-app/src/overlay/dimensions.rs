@@ -1,4 +1,5 @@
 use ducad_core::BodyId;
+use ducad_ui::TapResponse;
 use ducad_render::sketch::TransformGizmoPart;
 use ducad_render::SketchPlane;
 use ducad_sketch::{
@@ -361,7 +362,7 @@ impl DuCADApp {
             if resp.secondary_clicked() {
                 self.sketch_dims.show_diameter = !diameter;
             }
-            if resp.clicked() && !is_editing {
+            if resp.tapped() && !is_editing {
                 self.editing_dimension_entity = Some(id);
                 self.editing_dimension_input = format!("{:.2}", self.unit.to_display_val(shown));
             }
@@ -415,7 +416,7 @@ impl DuCADApp {
                                 )
                             })
                             .inner;
-                        if resp.clicked() && !is_editing {
+                        if resp.tapped() && !is_editing {
                             self.editing_edge_dim = Some((id, edge_idx));
                             self.editing_edge_dim_input =
                                 format!("{:.2}", self.unit.to_display_val(*length));
@@ -521,7 +522,7 @@ impl DuCADApp {
                                 })
                                 .inner;
                             self.handle_dim_text_drag(&resp, rect, text_key, mid);
-                            if resp.clicked() && !is_editing {
+                            if resp.tapped() && !is_editing {
                                 self.editing_dimension_entity = Some(id);
                                 self.editing_dimension_input =
                                     format!("{:.2}", self.unit.to_display_val(len));
@@ -567,7 +568,7 @@ impl DuCADApp {
                                     )
                                 })
                                 .inner;
-                            if resp.clicked() && !is_editing {
+                            if resp.tapped() && !is_editing {
                                 self.editing_dimension_entity = Some(id);
                                 self.editing_dimension_input =
                                     format!("{:.2}", self.unit.to_display_val(*radius));
@@ -612,7 +613,7 @@ impl DuCADApp {
                                     )
                                 })
                                 .inner;
-                            if resp.clicked() && !is_editing {
+                            if resp.tapped() && !is_editing {
                                 self.editing_dimension_entity = Some(id);
                                 self.editing_dimension_input =
                                     format!("{:.2}", self.unit.to_display_val(*radius));
@@ -684,7 +685,7 @@ impl DuCADApp {
                             toggle_driven = Some(c_idx);
                         }
                         // Dimensi driven tidak bisa diketik nilainya.
-                        if resp.clicked() && !is_editing && !*driven {
+                        if resp.tapped() && !is_editing && !*driven {
                             self.editing_constraint_idx = Some(c_idx);
                             self.editing_dimension_input =
                                 format!("{:.2}", self.unit.to_display_val(*value));
@@ -1789,7 +1790,7 @@ impl DuCADApp {
                                 &format!("X: {}", self.unit.format(self.pattern_pitch_x)),
                                 self.pattern_dimension_editing_x,
                             );
-                            if pill_resp_x.clicked() {
+                            if pill_resp_x.tapped() {
                                 self.pattern_dimension_editing_x = !self.pattern_dimension_editing_x;
                                 self.pattern_dimension_editing_y = false;
                                 self.pattern_dimension_editing_z = false;
@@ -1851,7 +1852,7 @@ impl DuCADApp {
                                 &format!("Y: {}", self.unit.format(self.pattern_pitch_y)),
                                 self.pattern_dimension_editing_y,
                             );
-                            if pill_resp_y.clicked() {
+                            if pill_resp_y.tapped() {
                                 self.pattern_dimension_editing_y = !self.pattern_dimension_editing_y;
                                 self.pattern_dimension_editing_x = false;
                                 self.pattern_dimension_editing_z = false;
@@ -1914,7 +1915,7 @@ impl DuCADApp {
                                     &format!("Z: {}", self.unit.format(self.pattern_pitch_z)),
                                     self.pattern_dimension_editing_z,
                                 );
-                                if pill_resp_z.clicked() {
+                                if pill_resp_z.tapped() {
                                     self.pattern_dimension_editing_z = !self.pattern_dimension_editing_z;
                                     self.pattern_dimension_editing_x = false;
                                     self.pattern_dimension_editing_y = false;
@@ -2025,7 +2026,7 @@ impl DuCADApp {
                                 &format!("Sudut: {:.0}°", self.pattern_circ_angle_deg),
                                 self.pattern_dimension_editing_angle,
                             );
-                            if pill_resp_ang.clicked() {
+                            if pill_resp_ang.tapped() {
                                 self.pattern_dimension_editing_angle = !self.pattern_dimension_editing_angle;
                                 self.pattern_dimension_editing_x = false;
                                 self.pattern_dimension_editing_y = false;
@@ -2088,7 +2089,7 @@ impl DuCADApp {
                                 &format!("Radius: {}", self.unit.format(self.pattern_circ_radius)),
                                 self.pattern_dimension_editing_radius,
                             );
-                            if pill_resp_rad.clicked() {
+                            if pill_resp_rad.tapped() {
                                 self.pattern_dimension_editing_radius = !self.pattern_dimension_editing_radius;
                                 self.pattern_dimension_editing_x = false;
                                 self.pattern_dimension_editing_y = false;
@@ -2543,7 +2544,7 @@ impl DuCADApp {
                         &text,
                         self.gizmo_dimension_editing,
                     );
-                    if pill_resp.clicked() && !self.gizmo_dimension_editing {
+                    if pill_resp.tapped() && !self.gizmo_dimension_editing {
                         self.gizmo_dimension_editing = true;
                         self.gizmo_edit_select_all = true;
                         self.gizmo_edit_input =
@@ -2691,7 +2692,7 @@ impl DuCADApp {
                     &text,
                     self.face_gizmo_dimension_editing,
                 );
-                if pill_resp.clicked() && !self.face_gizmo_dimension_editing {
+                if pill_resp.tapped() && !self.face_gizmo_dimension_editing {
                     self.face_gizmo_dimension_editing = true;
                     self.gizmo_edit_select_all = true;
                     self.face_gizmo_edit_input = if self.face_gizmo_distance.abs() < 1e-4
@@ -2731,7 +2732,7 @@ impl DuCADApp {
                         );
                         let resp = CanvasHud::render_interactive_dimension_pill(ui, pos, label, false)
                             .on_hover_text("Ubah radius/jarak rounding yang membentuk face ini");
-                        if resp.clicked() {
+                        if resp.tapped() {
                             self.begin_round_op_edit(&op_id);
                             ui.ctx().request_repaint();
                         }
@@ -2899,7 +2900,7 @@ impl DuCADApp {
                     &pill_text,
                     self.vertex_gizmo_dimension_editing,
                 );
-                if pill_resp.clicked() && !self.vertex_gizmo_dimension_editing {
+                if pill_resp.tapped() && !self.vertex_gizmo_dimension_editing {
                     self.vertex_gizmo_dimension_editing = true;
                     self.gizmo_edit_select_all = true;
                     self.vertex_gizmo_edit_input =
@@ -3177,7 +3178,7 @@ impl DuCADApp {
                     &pill_text,
                     self.edge_gizmo_dimension_editing,
                 );
-                if pill_resp.clicked() && !self.edge_gizmo_dimension_editing {
+                if pill_resp.tapped() && !self.edge_gizmo_dimension_editing {
                     self.edge_gizmo_dimension_editing = true;
                     self.gizmo_edit_select_all = true;
                     self.edge_gizmo_edit_input =
@@ -3457,7 +3458,7 @@ impl DuCADApp {
                                 )
                             })
                             .inner;
-                        if resp.clicked() && !is_editing {
+                        if resp.tapped() && !is_editing {
                             self.editing_body_dim_axis = Some(axis);
                             self.editing_body_dim_input =
                                 format!("{:.2}", self.unit.to_display_val(length));
@@ -3967,7 +3968,7 @@ impl DuCADApp {
                         is_this_corner_active && self.sketch_corner_dimension_editing,
                     );
 
-                    if pill_resp.clicked() && !(is_this_corner_active && self.sketch_corner_dimension_editing) {
+                    if pill_resp.tapped() && !(is_this_corner_active && self.sketch_corner_dimension_editing) {
                         self.active_sketch_corner = Some((id1, id2, corner_2d));
                         self.active_sketch_fillet_arc = arc_id_opt;
                         self.sketch_corner_gizmo_radius = display_r;
@@ -4062,7 +4063,7 @@ impl DuCADApp {
                                 egui::Sense::click(),
                             );
 
-                            if pill_resp.clicked() {
+                            if pill_resp.tapped() {
                                 self.editing_hole_ruler_idx = Some(idx);
                                 self.editing_hole_ruler_input = format!(
                                     "{:.1}",

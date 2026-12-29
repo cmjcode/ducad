@@ -2344,6 +2344,8 @@ crash-copy-replay = Salin perintah replay
 crash-copy-path = Salin path
 crash-delete = Hapus laporan
 crash-copied = Disalin ke clipboard
+crash-report-issue = Laporkan…
+crash-report-issue-tip = Buka issue GitHub yang sudah terisi versi, aksi, dan pesan galat laporan ini. Berkas desain tidak ikut; Anda sendiri yang memeriksa dan mengirimnya.
 feature-tree-move-up = Naikkan
 feature-tree-move-down = Turunkan
 feature-tree-rename = Ganti nama
@@ -2607,6 +2609,11 @@ pref-reduce-transparency-on = Kurangi Transparansi: Matikan
 pref-reduce-transparency-off = Kurangi Transparansi: Nyalakan
 
 notif-dismiss = Tutup notifikasi
+busy-cancel = Batal
+busy-cancel-tip = Berhenti menunggu pekerjaan ini; hasilnya dibuang
+import-busy = Mengimpor { $name } ({ $secs } dtk)
+import-busy-many = Mengimpor { $count } berkas ({ $secs } dtk)
+import-cancelled = Impor dibatalkan: { $name }
 notif-clear-all = Bersihkan notifikasi
 
 palette-new-doc = Dokumen Baru

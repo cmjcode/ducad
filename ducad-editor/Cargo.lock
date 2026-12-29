@@ -284,7 +284,7 @@ version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -295,7 +295,7 @@ checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -1653,7 +1653,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1717,7 +1717,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "ducad-android"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "android-activity",
  "android_logger",
@@ -1728,7 +1728,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-app"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1780,7 +1780,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-assist"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "candle-core",
@@ -1794,7 +1794,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-chat"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1807,7 +1807,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-cli"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1831,7 +1831,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-cloud"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1851,7 +1851,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-core"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "glam 0.34.3",
  "serde",
@@ -1861,7 +1861,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-engine"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "ducad-core",
@@ -1885,7 +1885,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-glass"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "bytemuck",
  "egui",
@@ -1895,7 +1895,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-i18n"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "fluent-bundle",
  "fluent-syntax",
@@ -1906,7 +1906,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-ink"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "criterion",
  "ducad-core",
@@ -1922,7 +1922,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-io"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1942,7 +1942,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-kernel"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "criterion",
@@ -1956,7 +1956,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-mcp"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1973,7 +1973,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-photoreal"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "ducad-core",
  "ducad-engine",
@@ -1990,7 +1990,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-render"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "bytemuck",
  "criterion",
@@ -2007,7 +2007,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-sim"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "schemars",
  "serde",
@@ -2017,7 +2017,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-sketch"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "criterion",
  "ducad-core",
@@ -2034,7 +2034,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-ui"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "ducad-cloud",
  "ducad-core",
@@ -2053,7 +2053,7 @@ dependencies = [
 
 [[package]]
 name = "ducad-update"
-version = "0.8.3"
+version = "0.9.0"
 dependencies = [
  "base64 0.23.1",
  "hex",
@@ -2412,7 +2412,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2698,9 +2698,9 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "form_urlencoded"
-version = "1.2.2"
+version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
 ]
@@ -3515,7 +3515,7 @@ checksum = "3640c1c38b8e4e43584d8df18be5fc6b0aa314ce6ebf51b53313d4306cca8e46"
 dependencies = [
  "hermit-abi",
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5894,7 +5894,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6098,9 +6098,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -6547,10 +6547,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.4",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -7090,7 +7090,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
 dependencies = [
  "memoffset",
  "tempfile",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -7252,9 +7252,9 @@ dependencies = [
 
 [[package]]
 name = "url"
-version = "2.5.8"
+version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
+checksum = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
 dependencies = [
  "form_urlencoded",
  "idna",
@@ -7822,7 +7822,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -8272,9 +8272,9 @@ dependencies = [
 
 [[package]]
 name = "zbus"
-version = "5.19.0"
+version = "5.19.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5db4be7c075cb421e4b7ee645541604239bd243ba7c357511f4ff3a74b555907"
+checksum = "2da099b19fd41254aef284ef9072100ec53f8f456bad64bd819155c333253b0b"
 dependencies = [
  "async-broadcast",
  "async-executor",
@@ -8331,9 +8331,9 @@ dependencies = [
 
 [[package]]
 name = "zbus_macros"
-version = "5.19.0"
+version = "5.19.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2990635d09ade6df1868f72f8cac69a876a90981e8bd3c40b1be413f8dc88f40"
+checksum = "6dc816465340e04d4ee24d162b2884cc783a034fa2ab235a7542a6cc6250abdb"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",

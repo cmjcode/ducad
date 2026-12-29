@@ -2344,6 +2344,8 @@ crash-copy-replay = Copy replay command
 crash-copy-path = Copy path
 crash-delete = Delete report
 crash-copied = Copied to clipboard
+crash-report-issue = Report…
+crash-report-issue-tip = Open a pre-filled GitHub issue with this report's version, action, and error message. The design file is not included; you review and submit it yourself.
 feature-tree-move-up = Move up
 feature-tree-move-down = Move down
 feature-tree-rename = Rename
@@ -2607,6 +2609,11 @@ pref-reduce-transparency-on = Reduce Transparency: Turn Off
 pref-reduce-transparency-off = Reduce Transparency: Turn On
 
 notif-dismiss = Dismiss notification
+busy-cancel = Cancel
+busy-cancel-tip = Stop waiting for this job; its result is discarded
+import-busy = Importing { $name } ({ $secs } s)
+import-busy-many = Importing { $count } files ({ $secs } s)
+import-cancelled = Import cancelled: { $name }
 notif-clear-all = Clear notifications
 
 palette-new-doc = New Document

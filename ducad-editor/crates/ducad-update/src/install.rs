@@ -319,8 +319,11 @@ fn verify_manifest_if_configured(
     manifest_bytes: &[u8],
 ) -> Result<(), UpdateError> {
     let Some(pubkey) = configured_pubkey() else {
-        log::debug!(
-            "Kunci publik manifest pembaruan belum dikonfigurasi; melewati verifikasi Ed25519 untuk {}",
+        // `warn`, bukan `debug`: build tanpa kunci tertanam hanya memeriksa
+        // integritas (SHA-256), bukan keaslian, dan itu harus terlihat di log.
+        log::warn!(
+            "Kunci publik manifest pembaruan tidak tertanam di build ini; {} hanya dicek SHA-256 \
+             (tanpa verifikasi tanda tangan Ed25519)",
             checksum_asset.name
         );
         return Ok(());

@@ -441,6 +441,12 @@ impl DuCADApp {
             return;
         }
         self.current_file_path = info.original_path;
+        // Sisihan dibuka lewat path sementara; riwayatnya milik dokumen asli.
+        match &self.current_file_path {
+            Some(p) => self.history_db.set_document(crate::history_db::file_key(p)),
+            None => self.history_db.new_untitled(),
+        }
+        self.activity_cache = self.history_db.load_activities();
         self.model.doc.dirty = info.dirty;
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_file(&info_file);

@@ -440,4 +440,42 @@ fn baseline_timings() {
         "build {build_ms:.1} ms | regen t=8 {regen_ms:.1} ms | save {save_ms:.1} ms | \
          open {open_ms:.1} ms | step {step_ms:.1} ms | drawing+pdf {drawing_ms:.1} ms"
     );
+
+    // Edit yang dibantu cache checkpoint replay (`session/replay_cache.rs`):
+    // `open` di atas sudah mengisi cache untuk desain ini.
+    let mut s = Session::replay(s.design().clone()).unwrap();
+    let mut p = s.design().params.clone();
+    p.insert("hole_off".into(), 12.0);
+    let t = Instant::now();
+    assert!(s.set_params(p).unwrap().committed);
+    let hole_param_ms = ms(t);
+    let t = Instant::now();
+    assert!(s.undo().unwrap());
+    let undo_ms = ms(t);
+    let t = Instant::now();
+    let _ = s.edit_oplog(None, Vec::new(), Vec::new(), false);
+    let noop_ms = ms(t);
+    let last = s.design().oplog.last().unwrap().clone();
+    let t = Instant::now();
+    assert!(s.undo().unwrap());
+    let undo_op_ms = ms(t);
+    let t = Instant::now();
+    assert!(s.run(vec![last], false).committed);
+    let append_ms = ms(t);
+    println!(
+        "cache: set $hole_off {hole_param_ms:.1} ms | undo param {undo_ms:.1} ms | \
+         edit kosong {noop_ms:.1} ms | undo op {undo_op_ms:.1} ms | tambah op {append_ms:.1} ms"
+    );
+
+    // Rincian per op (satu op per batch) untuk menemukan op yang mahal.
+    let f = fixture();
+    let mut s = Session::new();
+    assert!(s.set_params(f.params).unwrap().committed);
+    for op in f.ops {
+        let id = op.id().to_string();
+        let t = Instant::now();
+        let r = s.run(vec![op], false);
+        assert!(r.committed, "{:?}", r.error);
+        println!("  op {id:<14} {:>8.1} ms", ms(t));
+    }
 }

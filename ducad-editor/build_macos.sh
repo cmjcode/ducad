@@ -32,6 +32,13 @@ fi
 
 cd "$EDITOR_DIR"
 
+# Kunci publik Minisign updater (`ducad-update::DEFAULT_UPDATE_PUBKEY`) ditanam
+# saat build. Isi `DUCAD_UPDATE_PUBKEY` di `.env` dengan nilai yang sama dengan
+# repository variable GitHub (scripts/update-signing-setup.sh).
+if [ -n "${DUCAD_UPDATE_PUBKEY:-}" ]; then
+    export DUCAD_UPDATE_PUBKEY_BUILTIN="$DUCAD_UPDATE_PUBKEY"
+fi
+
 APP_NAME="DUCAD"
 
 # Ambil versi dari VERSION file sebagai single source of truth
@@ -291,6 +298,21 @@ upload_github_release() {
         fi
         if [ -f "$sha_file" ]; then
             upload_files+=("$sha_file")
+            # Manifest bertanda tangan: wajib bila build menanam kunci publik
+            # (updater menolak pembaruan tanpa `.minisig`), opsional bila tidak.
+            if [ -n "${DUCAD_UPDATE_MINISIGN_SECKEY_FILE:-}" ]; then
+                if ! command -v minisign >/dev/null 2>&1; then
+                    print_error "minisign tidak terpasang (brew install minisign)"
+                    return 1
+                fi
+                print_status "Menandatangani $(basename "$sha_file") (Minisign)..."
+                minisign -S -s "$DUCAD_UPDATE_MINISIGN_SECKEY_FILE" -m "$sha_file" \
+                    -t "DUCAD v${VERSION} $(basename "$sha_file")" || return 1
+                upload_files+=("${sha_file}.minisig")
+            elif [ -n "${DUCAD_UPDATE_PUBKEY:-}" ]; then
+                print_error "DUCAD_UPDATE_PUBKEY diset tetapi DUCAD_UPDATE_MINISIGN_SECKEY_FILE kosong: DMG tanpa tanda tangan akan ditolak updater"
+                return 1
+            fi
         fi
     done
 

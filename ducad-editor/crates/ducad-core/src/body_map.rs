@@ -120,6 +120,15 @@ impl<V> IdMap<V> {
     pub fn retain(&mut self, mut f: impl FnMut(BodyId, &mut V) -> bool) {
         self.items.retain(|i, v| f(id_from_idx(*i), v));
     }
+
+    /// Peta baru dengan id yang sama dan penghitung id berikutnya yang sama
+    /// (id yang dialokasikan setelahnya identik dengan peta asal).
+    pub fn map_ref<W>(&self, mut f: impl FnMut(&V) -> W) -> IdMap<W> {
+        IdMap {
+            items: self.items.iter().map(|(i, v)| (*i, f(v))).collect(),
+            next_idx: self.next_idx,
+        }
+    }
 }
 
 impl<V> std::ops::Index<BodyId> for IdMap<V> {

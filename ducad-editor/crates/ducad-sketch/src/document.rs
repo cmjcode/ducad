@@ -99,6 +99,20 @@ pub struct SketchSlot {
     pub undo: UndoStack,
 }
 
+/// Salinan slot TANPA riwayat undo-nya (command undo tidak bisa diklon).
+/// Dipakai [`SketchSet::clone_without_undo`]; jangan dipakai untuk slot yang
+/// sedang diedit pengguna.
+impl Clone for SketchSlot {
+    fn clone(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            plane: self.plane,
+            sketch: self.sketch.clone(),
+            undo: UndoStack::default(),
+        }
+    }
+}
+
 impl SketchSlot {
     fn new(name: impl Into<String>, plane: PlaneRef) -> Self {
         Self {
@@ -126,6 +140,17 @@ impl Default for SketchSet {
 }
 
 impl SketchSet {
+    /// Salinan lengkap (id slot, urutan, sketsa aktif sama) tanpa riwayat
+    /// undo per sketsa. Dipakai checkpoint replay engine, yang tidak pernah
+    /// meng-undo sketsa slot.
+    pub fn clone_without_undo(&self) -> Self {
+        Self {
+            slots: self.slots.clone(),
+            active: self.active,
+            order: self.order.clone(),
+        }
+    }
+
     /// Dokumen baru: satu sketsa kosong di masing-masing bidang standar,
     /// dengan Top sebagai yang aktif — setara keadaan awal larik lama.
     pub fn new() -> Self {

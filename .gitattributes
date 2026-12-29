@@ -1,3 +1,14 @@
+# Semua berkas teks di-checkout dengan LF di setiap OS. Banyak tes
+# membandingkan berkas tersimpan byte demi byte (skema `ops.schema.json`,
+# golden drawing, fixture `.ops.json`, `.ftl`); checkout CRLF di Windows
+# membuat tes itu gagal palsu (contoh: `schema_file_is_up_to_date`).
+* text=auto eol=lf
+
+# Skrip PowerShell/batch tetap CRLF agar nyaman diedit di Windows.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
 # Diff .ducad lewat oplog-nya (P8.1). Aktifkan sekali per clone:
 #   git config diff.ducad.textconv "ducad-cli oplog"
 *.ducad diff=ducad

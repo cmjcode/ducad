@@ -28,6 +28,7 @@ use crate::ops::{
 use crate::plane::PlaneFrame;
 
 mod direct;
+pub mod replay_cache;
 mod sheet;
 
 /// Isi field `design` di file `.ducad`: sumber kebenaran part parametrik.
@@ -691,6 +692,20 @@ impl SessionCore<'_> {
         dry_run: bool,
         inspect: impl FnOnce(&ModelDoc) -> T,
     ) -> (BatchReport, Option<T>) {
+        self.run_observed(ops, dry_run, inspect, None)
+    }
+
+    /// [`SessionCore::run_with`] plus `on_op(i, core, outcomes)` setelah tiap
+    /// op ke-`i` berhasil (sebelum commit; `outcomes` = outcome op `0..=i`).
+    /// Dipakai cache checkpoint replay.
+    #[allow(clippy::type_complexity)]
+    fn run_observed<T>(
+        &mut self,
+        ops: Vec<Op>,
+        dry_run: bool,
+        inspect: impl FnOnce(&ModelDoc) -> T,
+        mut on_op: Option<&mut dyn FnMut(usize, &SessionCore<'_>, &[OpOutcome])>,
+    ) -> (BatchReport, Option<T>) {
         let saved = self.meta.clone();
         self.model_undo.begin("batch");
         let mut new_sketches: Vec<SketchId> = Vec::new();
@@ -739,6 +754,9 @@ impl SessionCore<'_> {
                 Ok(outcome) => {
                     used.insert(op.id().to_string());
                     outcomes.push(outcome);
+                    if let Some(f) = on_op.as_mut() {
+                        f(i, self, &outcomes);
+                    }
                 }
                 Err(mut e) => {
                     e.op_index = Some(i);
@@ -2943,10 +2961,23 @@ impl Session {
 
     /// Seperti [`Session::rebuild`]; `preloaded[i]` (bila ada) dipakai
     /// sebagai geometri `base_bodies[i]` alih-alih membaca STEP-nya lagi.
+    /// Memakai cache checkpoint replay ([`replay_cache`]) kecuali dimatikan.
     fn rebuild_with(
         design: DesignDoc,
-        mut preloaded: Vec<Option<KernelShape>>,
+        preloaded: Vec<Option<KernelShape>>,
     ) -> OpResult<(Self, BatchReport)> {
+        if replay_cache::enabled() {
+            Self::rebuild_cached(design, preloaded)
+        } else {
+            Self::rebuild_uncached(design, preloaded)
+        }
+    }
+
+    /// Sesi berisi `base_bodies` saja; `meta.design` = `design` tanpa oplog.
+    fn from_base_bodies(
+        design: DesignDoc,
+        mut preloaded: Vec<Option<KernelShape>>,
+    ) -> OpResult<Self> {
         let mut s = Self::new();
         preloaded.resize_with(design.base_bodies.len(), || None);
         for (nb, pre) in design.base_bodies.iter().zip(preloaded) {
@@ -2965,25 +2996,132 @@ impl Session {
             }
             s.model.geometry.insert(id, BodyGeometry::from_shape(shape));
         }
-        let ops = design.oplog.clone();
         s.meta.design = DesignDoc {
             oplog: Vec::new(),
             ..design
         };
-        let report = s.run(ops, false);
-        if let Some(e) = report.error.clone() {
-            return Err(e);
-        }
-        // Penimpaan material konfigurasi aktif (setelah semua op).
-        if let Some(cfg) = s.meta.design.active().cloned() {
+        Ok(s)
+    }
+
+    /// Penimpaan material konfigurasi aktif (setelah semua op).
+    fn apply_configuration_materials(&mut self) {
+        if let Some(cfg) = self.meta.design.active().cloned() {
             for (body, source) in &cfg.material_overrides {
-                if let Some(id) = find_body(&s.model, body) {
-                    if let Some(b) = s.model.doc.bodies.get_mut(id) {
+                if let Some(id) = find_body(&self.model, body) {
+                    if let Some(b) = self.model.doc.bodies.get_mut(id) {
                         b.mechanical = Some(source.clone());
                     }
                 }
             }
         }
+    }
+
+    /// Seperti [`Session::rebuild_with`] tanpa cache (pembanding di tes).
+    #[doc(hidden)]
+    pub fn replay_uncached(design: DesignDoc) -> OpResult<Self> {
+        let (s, _) = Self::rebuild_uncached(design, Vec::new())?;
+        Ok(s)
+    }
+
+    /// Bangun dari checkpoint terdalam [`replay_cache`] yang cocok, lalu
+    /// jalankan sisa op; simpan checkpoint baru di sepanjang jalan.
+    fn rebuild_cached(
+        design: DesignDoc,
+        preloaded: Vec<Option<KernelShape>>,
+    ) -> OpResult<(Self, BatchReport)> {
+        use std::time::Instant;
+        let ops = design.oplog.clone();
+        let keys = replay_cache::chain_keys(&design, &ops);
+        let hit = replay_cache::lookup(&keys);
+        let start = hit.as_ref().map_or(0, |cp| cp.ops_done);
+        let mut s = match hit {
+            Some(cp) => {
+                let mut s = Self::new();
+                s.model = cp.model;
+                s.sketches = cp.sketches;
+                s.meta = SessionMeta {
+                    design: DesignDoc {
+                        oplog: ops[..start].to_vec(),
+                        ..design.clone()
+                    },
+                    sketch_backups: Vec::new(),
+                    ..cp.meta
+                };
+                s.meta.design.fingerprint = fingerprint(&s.model);
+                (s, cp.outcomes)
+            }
+            None => (Self::from_base_bodies(design.clone(), preloaded)?, Vec::new()),
+        };
+        let (session, prefix_outcomes) = (&mut s.0, std::mem::take(&mut s.1));
+        let rest = ops[start..].to_vec();
+        let n_rest = rest.len();
+        let mut since = Instant::now();
+        let mut observe = |i: usize, core: &SessionCore<'_>, outcomes: &[OpOutcome]| {
+            let done = start + i + 1;
+            let last = i + 1 == n_rest;
+            if !(last || since.elapsed() >= replay_cache::SNAPSHOT_AFTER) {
+                return;
+            }
+            let key = keys[done - 1];
+            if !replay_cache::contains(key) {
+                let mut all = prefix_outcomes.clone();
+                all.extend(outcomes.iter().cloned().map(|mut o| {
+                    o.op_index += start;
+                    o
+                }));
+                replay_cache::store(
+                    key,
+                    replay_cache::Checkpoint {
+                        ops_done: done,
+                        model: core.model.snapshot(),
+                        sketches: core.sketches.clone_without_undo(),
+                        meta: core.meta.clone(),
+                        outcomes: all,
+                    },
+                );
+            }
+            since = Instant::now();
+        };
+        let mut report = if rest.is_empty() {
+            BatchReport {
+                committed: true,
+                outcomes: Vec::new(),
+                error: None,
+                summary: session.summary(),
+                checks: (!session.meta.design.checks.is_empty()).then(|| {
+                    crate::check::run_checks_on(&session.model, &session.meta, &session.meta.design.checks)
+                }),
+            }
+        } else {
+            session.core().run_observed(rest, false, |_| (), Some(&mut observe)).0
+        };
+        for o in &mut report.outcomes {
+            o.op_index += start;
+        }
+        if let Some(e) = report.error.as_mut() {
+            e.op_index = e.op_index.map(|i| i + start);
+            return Err(e.clone());
+        }
+        let mut outcomes = prefix_outcomes;
+        outcomes.append(&mut report.outcomes);
+        report.outcomes = outcomes;
+        let mut s = s.0;
+        s.apply_configuration_materials();
+        Ok((s, report))
+    }
+
+    /// Bangun sesi dari `base_bodies` + seluruh oplog tanpa cache.
+    fn rebuild_uncached(
+        design: DesignDoc,
+        preloaded: Vec<Option<KernelShape>>,
+    ) -> OpResult<(Self, BatchReport)> {
+        let ops = design.oplog.clone();
+        let mut s = Self::from_base_bodies(design, preloaded)?;
+        let report = s.run(ops, false);
+        if let Some(e) = report.error.clone() {
+            return Err(e);
+        }
+        s.apply_configuration_materials();
         Ok((s, report))
     }
 

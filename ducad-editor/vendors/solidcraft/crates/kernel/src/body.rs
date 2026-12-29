@@ -1468,6 +1468,13 @@ impl Body {
     /// What is wrong with the body as a solid: shells that aren't closed and consistently
     /// oriented, faces that don't mesh, a volume that isn't positive. Empty when it is sound.
     pub fn validity(&self) -> Vec<String> {
+        self.validity_with_volume(|| crate::measure(self).map(|m| m.volume).map_err(|e| e.to_string()))
+    }
+
+    /// [`Body::validity`] with the volume supplied by the caller (DUCAD: a measure it has
+    /// already cached for the same body), so the fine tessellation behind `measure` is not
+    /// repeated. `volume` is only called for B-rep bodies.
+    pub fn validity_with_volume(&self, volume: impl FnOnce() -> std::result::Result<f64, String>) -> Vec<String> {
         if let Some(m) = &self.mesh {
             return if crate::meshbody::is_closed(m) { Vec::new() } else { vec!["the mesh is not closed".into()] };
         }
@@ -1482,9 +1489,9 @@ impl Body {
         if missing > 0 {
             out.push(format!("{missing} face(s) don't mesh"));
         }
-        match crate::measure(self) {
-            Ok(m) if m.volume.is_finite() && m.volume > 0.0 => {}
-            Ok(m) => out.push(format!("volume {}", m.volume)),
+        match volume() {
+            Ok(v) if v.is_finite() && v > 0.0 => {}
+            Ok(v) => out.push(format!("volume {v}")),
             Err(e) => out.push(format!("no measure: {e}")),
         }
         out

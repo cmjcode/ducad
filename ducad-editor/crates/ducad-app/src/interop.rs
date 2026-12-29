@@ -129,7 +129,6 @@ impl DuCADApp {
             path,
         });
         self.file_status = Some(ducad_i18n::t!("file-importing", name = name.as_str()));
-        self.pending_imports += 1;
     }
 
     pub fn import_mesh_file(&mut self) {

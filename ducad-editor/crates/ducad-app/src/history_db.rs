@@ -1,5 +1,11 @@
-//! Manajemen Penyimpanan SQLite untuk Riwayat Aktivitas Pengguna (Maksimal 100 data).
+//! Manajemen Penyimpanan SQLite untuk Riwayat Aktivitas Pengguna.
 //! Menyimpan log aktivitas beserta snapshot dokumen (JSON) untuk fitur time-travel restore.
+//!
+//! Riwayat dikunci per dokumen (`doc_key`): berkas yang disimpan memakai
+//! `file:<path kanonik>`, dokumen yang belum disimpan memakai
+//! `untitled:<sesi>:<n>`. Riwayat berkas bertahan setelah aplikasi ditutup dan
+//! dibuka lagi (cabang ikut bertahan); riwayat dokumen tanpa nama dari sesi
+//! lama dibuang saat start karena tidak ada berkas yang bisa merujuknya.
 
 use std::path::PathBuf;
 use chrono::Local;
@@ -8,6 +14,10 @@ use ducad_ui::{ActivityItemInfo, ActivityKindUi};
 
 pub struct HistoryDb {
     conn: Option<Connection>,
+    /// Kunci dokumen aktif; semua baca/tulis dibatasi ke kunci ini.
+    doc_key: String,
+    /// Penghitung dokumen tanpa nama di sesi ini (`untitled:<sesi>:<n>`).
+    untitled_counter: u32,
     #[allow(dead_code)]
     db_path: PathBuf,
     /// Cabang aktif tempat entri baru dicatat (default `"main"`).
@@ -19,6 +29,21 @@ pub struct HistoryDb {
 /// Nama cabang utama.
 pub const MAIN_BRANCH: &str = "main";
 
+/// Entri terbaru yang disimpan per dokumen (titik cabang tidak ikut dihitung).
+pub const MAX_PER_DOCUMENT: i64 = 100;
+
+/// Batas keras seluruh basis data, agar snapshot dari banyak berkas tidak
+/// membuat `ducad_history.db` tumbuh tanpa batas.
+pub const MAX_TOTAL: i64 = 2000;
+
+const UNTITLED_PREFIX: &str = "untitled:";
+
+/// Kunci riwayat untuk berkas di `path` (kanonik bila berkasnya ada).
+pub fn file_key(path: &std::path::Path) -> String {
+    let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    format!("file:{}", p.display())
+}
+
 /// Migrasi skema (idempoten): kolom yang sudah ada membuat `ALTER` gagal dan
 /// kegagalan itu memang diabaikan — pola yang sama dengan kolom `snapshot`.
 fn migrate(c: &Connection) {
@@ -28,6 +53,20 @@ fn migrate(c: &Connection) {
         "ALTER TABLE activity_log ADD COLUMN branch TEXT NOT NULL DEFAULT 'main'",
         [],
     );
+    // Baris versi lama (sebelum riwayat per dokumen) tidak tahu dokumennya:
+    // kunci kosong, tidak pernah tampil, dan terpangkas oleh `MAX_TOTAL`.
+    let _ = c.execute(
+        "ALTER TABLE activity_log ADD COLUMN doc_key TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    let _ = c.execute(
+        "CREATE INDEX IF NOT EXISTS activity_log_doc ON activity_log (doc_key, id)",
+        [],
+    );
+}
+
+fn untitled_key(n: u32) -> String {
+    format!("{UNTITLED_PREFIX}{}:{n}", crate::recovery::session_key())
 }
 
 impl Default for HistoryDb {
@@ -68,12 +107,80 @@ impl HistoryDb {
             }
         };
 
+        Self::with_conn(conn, path)
+    }
+
+    fn with_conn(conn: Option<Connection>, db_path: PathBuf) -> Self {
         Self {
             conn,
-            db_path: path,
+            doc_key: untitled_key(1),
+            untitled_counter: 1,
+            db_path,
             branch: MAIN_BRANCH.to_string(),
             pending_parent: None,
         }
+    }
+
+    /// Kunci dokumen aktif.
+    pub fn doc_key(&self) -> &str {
+        &self.doc_key
+    }
+
+    /// Pindah ke riwayat dokumen `key` (berkas yang baru dibuka). Cabang aktif
+    /// kembali ke cabang entri terakhir dokumen itu, atau `main`.
+    pub fn set_document(&mut self, key: String) {
+        self.doc_key = key;
+        self.pending_parent = None;
+        self.branch = self
+            .conn
+            .as_ref()
+            .and_then(|c| {
+                c.query_row(
+                    "SELECT branch FROM activity_log WHERE doc_key = ?1 ORDER BY id DESC LIMIT 1",
+                    params![self.doc_key],
+                    |r| r.get::<_, String>(0),
+                )
+                .ok()
+            })
+            .unwrap_or_else(|| MAIN_BRANCH.to_string());
+    }
+
+    /// Dokumen baru tanpa nama: riwayat kosong dengan kunci sesi yang baru.
+    pub fn new_untitled(&mut self) {
+        self.untitled_counter += 1;
+        self.set_document(untitled_key(self.untitled_counter));
+    }
+
+    /// Dokumen aktif disimpan ke `key`. Dokumen tanpa nama membawa riwayatnya
+    /// ke berkas itu; "Simpan Sebagai" dari berkas lain tidak memindahkan
+    /// riwayat berkas asal (berkas baru mulai dengan riwayat sendiri).
+    pub fn adopt_document(&mut self, key: String) {
+        if key == self.doc_key {
+            return;
+        }
+        if self.doc_key.starts_with(UNTITLED_PREFIX) {
+            if let Some(c) = &self.conn {
+                // Riwayat lama berkas tujuan (ditimpa) digantikan riwayat ini.
+                let _ = c.execute("DELETE FROM activity_log WHERE doc_key = ?1", params![key]);
+                let _ = c.execute(
+                    "UPDATE activity_log SET doc_key = ?1 WHERE doc_key = ?2",
+                    params![key, self.doc_key],
+                );
+            }
+            self.doc_key = key;
+        } else {
+            self.set_document(key);
+        }
+    }
+
+    /// Buang riwayat dokumen tanpa nama dari sesi lain (dipanggil saat start).
+    pub fn purge_stale_untitled(&mut self) {
+        let Some(c) = &self.conn else { return };
+        let mine = format!("{UNTITLED_PREFIX}{}:%", crate::recovery::session_key());
+        let _ = c.execute(
+            "DELETE FROM activity_log WHERE doc_key LIKE ?1 AND doc_key NOT LIKE ?2",
+            params![format!("{UNTITLED_PREFIX}%"), mine],
+        );
     }
 
     /// Cabang aktif.
@@ -90,8 +197,8 @@ impl HistoryDb {
             .as_ref()
             .and_then(|c| {
                 c.query_row(
-                    "SELECT COUNT(DISTINCT branch) FROM activity_log WHERE branch != ?1",
-                    params![MAIN_BRANCH],
+                    "SELECT COUNT(DISTINCT branch) FROM activity_log WHERE branch != ?1 AND doc_key = ?2",
+                    params![MAIN_BRANCH, self.doc_key],
                     |r| r.get(0),
                 )
                 .ok()
@@ -103,8 +210,8 @@ impl HistoryDb {
                 .as_ref()
                 .and_then(|c| {
                     c.query_row(
-                        "SELECT COUNT(*) FROM activity_log WHERE branch = ?1",
-                        params![name],
+                        "SELECT COUNT(*) FROM activity_log WHERE branch = ?1 AND doc_key = ?2",
+                        params![name, self.doc_key],
                         |r| r.get::<_, i64>(0),
                     )
                     .ok()
@@ -126,7 +233,8 @@ impl HistoryDb {
         crate::platform::data_dir().join("ducad_history.db")
     }
 
-    /// Catat aktivitas baru ke SQLite bersama snapshot dokumen JSON, dan batasi maksimal 100 entri terbaru.
+    /// Catat aktivitas baru ke SQLite bersama snapshot dokumen JSON, dan batasi
+    /// riwayat dokumen ini ke [`MAX_PER_DOCUMENT`] entri terbaru.
     pub fn log_activity(
         &mut self,
         kind: ActivityKindUi,
@@ -136,8 +244,9 @@ impl HistoryDb {
     ) {
         let Some(conn) = &mut self.conn else { return };
 
+        // Tanggal ikut dicatat: riwayat kini bertahan lintas hari.
         let now = Local::now();
-        let timestamp = now.format("%H:%M:%S").to_string();
+        let timestamp = now.format("%Y-%m-%d %H:%M:%S").to_string();
         let kind_str = match kind {
             ActivityKindUi::Sketch2D => "2D",
             ActivityKindUi::Solid3D => "3D",
@@ -145,9 +254,9 @@ impl HistoryDb {
 
         let parent = self.pending_parent.take();
         let res = conn.execute(
-            "INSERT INTO activity_log (timestamp, kind, action, details, snapshot, parent_id, branch) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![timestamp, kind_str, action, details, snapshot, parent, self.branch],
+            "INSERT INTO activity_log (timestamp, kind, action, details, snapshot, parent_id, branch, doc_key) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![timestamp, kind_str, action, details, snapshot, parent, self.branch, self.doc_key],
         );
 
         if let Err(e) = res {
@@ -155,20 +264,28 @@ impl HistoryDb {
             return;
         }
 
-        // Pangkas data agar hanya tersisa 100 entri terbaru — kecuali titik
-        // cabang (entri yang dirujuk `parent_id` entri lain) dan entri
-        // pembuka cabang (yang menyimpan `parent_id`): tanpa yang kedua,
+        // Pangkas riwayat dokumen ini ke `MAX_PER_DOCUMENT` entri terbaru —
+        // kecuali titik cabang (entri yang dirujuk `parent_id` entri lain) dan
+        // entri pembuka cabang (yang menyimpan `parent_id`): tanpa yang kedua,
         // rujukan hilang lebih dulu dan titik cabang ikut terpangkas.
         let prune_res = conn.execute(
             "DELETE FROM activity_log \
-             WHERE id NOT IN (SELECT id FROM activity_log ORDER BY id DESC LIMIT 100) \
+             WHERE doc_key = ?1 \
+               AND id NOT IN (SELECT id FROM activity_log WHERE doc_key = ?1 ORDER BY id DESC LIMIT ?2) \
                AND parent_id IS NULL \
                AND id NOT IN (SELECT parent_id FROM activity_log WHERE parent_id IS NOT NULL)",
-            [],
+            params![self.doc_key, MAX_PER_DOCUMENT],
         );
         if let Err(e) = prune_res {
             log::warn!("Gagal memangkas riwayat aktivitas lama: {}", e);
         }
+        // Batas keras lintas dokumen: yang tertua dibuang lebih dulu, apa pun
+        // dokumennya (termasuk titik cabang berkas yang lama tidak dibuka).
+        let _ = conn.execute(
+            "DELETE FROM activity_log \
+             WHERE id NOT IN (SELECT id FROM activity_log ORDER BY id DESC LIMIT ?1)",
+            params![MAX_TOTAL],
+        );
     }
 
     /// Ambil snapshot JSON berdasarkan `id` entri log.
@@ -181,12 +298,13 @@ impl HistoryDb {
         snap
     }
 
-    /// Muat seluruh riwayat aktivitas terbaru dari database SQLite (hingga 100 entri, urut terbaru di atas).
+    /// Muat riwayat aktivitas dokumen aktif (terbaru di atas).
     pub fn load_activities(&self) -> Vec<ActivityItemInfo> {
         let Some(conn) = &self.conn else { return Vec::new() };
 
         let mut stmt = match conn.prepare(
-            "SELECT id, timestamp, kind, action, details, branch FROM activity_log ORDER BY id DESC LIMIT 100",
+            "SELECT id, timestamp, kind, action, details, branch FROM activity_log \
+             WHERE doc_key = ?1 ORDER BY id DESC LIMIT ?2",
         ) {
             Ok(s) => s,
             Err(e) => {
@@ -195,7 +313,7 @@ impl HistoryDb {
             }
         };
 
-        let rows = match stmt.query_map([], |row| {
+        let rows = match stmt.query_map(params![self.doc_key, MAX_PER_DOCUMENT], |row| {
             let id: i64 = row.get(0)?;
             let timestamp: String = row.get(1)?;
             let kind_str: String = row.get(2)?;
@@ -228,10 +346,10 @@ impl HistoryDb {
         rows.filter_map(Result::ok).collect()
     }
 
-    /// Hapus semua riwayat aktivitas dari database SQLite.
+    /// Hapus riwayat aktivitas dokumen aktif (dokumen lain tidak tersentuh).
     pub fn clear(&mut self) {
         if let Some(conn) = &mut self.conn {
-            let _ = conn.execute("DELETE FROM activity_log", []);
+            let _ = conn.execute("DELETE FROM activity_log WHERE doc_key = ?1", params![self.doc_key]);
         }
         self.branch = MAIN_BRANCH.to_string();
         self.pending_parent = None;
@@ -252,12 +370,7 @@ impl HistoryDb {
         ";
         conn.execute(init_sql, []).unwrap();
         migrate(&conn);
-        Self {
-            conn: Some(conn),
-            db_path: PathBuf::from(":memory:"),
-            branch: MAIN_BRANCH.to_string(),
-            pending_parent: None,
-        }
+        Self::with_conn(Some(conn), PathBuf::from(":memory:"))
     }
 }
 
@@ -352,16 +465,89 @@ mod tests {
         .unwrap();
         migrate(&conn);
         migrate(&conn);
-        let db = HistoryDb {
-            conn: Some(conn),
-            db_path: PathBuf::from(":memory:"),
-            branch: MAIN_BRANCH.to_string(),
-            pending_parent: None,
-        };
+        let mut db = HistoryDb::with_conn(Some(conn), PathBuf::from(":memory:"));
+        // Baris lama tanpa kunci dokumen tidak tampil di dokumen mana pun…
+        assert!(db.load_activities().is_empty());
+        // …tetapi kolom barunya terbaca.
+        db.set_document(String::new());
         let items = db.load_activities();
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].action, "Lama");
         assert_eq!(items[0].branch, "main");
+    }
+
+    /// Riwayat per dokumen: berkas lain tidak tercampur, riwayat dokumen
+    /// tanpa nama pindah ke berkas saat disimpan, dan bertahan setelah
+    /// "aplikasi dibuka lagi" (koneksi yang sama dibuka ulang).
+    #[test]
+    fn history_is_per_document_and_follows_save() {
+        let dir = std::env::temp_dir().join(format!("ducad-hist-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let db_path = dir.join("h.db");
+        let _ = std::fs::remove_file(&db_path);
+        let open = || {
+            let c = Connection::open(&db_path).unwrap();
+            c.execute(
+                "CREATE TABLE IF NOT EXISTS activity_log (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+                 timestamp TEXT NOT NULL, kind TEXT NOT NULL, action TEXT NOT NULL, \
+                 details TEXT NOT NULL, snapshot TEXT)",
+                [],
+            )
+            .unwrap();
+            migrate(&c);
+            HistoryDb::with_conn(Some(c), db_path.clone())
+        };
+
+        let mut db = open();
+        db.log_activity(ActivityKindUi::Solid3D, "Draf", "", Some("{}"));
+        db.adopt_document("file:/tmp/a.ducad".into());
+        assert_eq!(db.load_activities().len(), 1, "riwayat draf ikut ke berkas");
+        db.log_activity(ActivityKindUi::Solid3D, "A2", "", None);
+
+        db.set_document("file:/tmp/b.ducad".into());
+        assert!(db.load_activities().is_empty(), "berkas lain tidak tercampur");
+        db.log_activity(ActivityKindUi::Solid3D, "B1", "", None);
+        let b_first = db.load_activities()[0].id;
+        db.start_branch_from(b_first);
+        db.log_activity(ActivityKindUi::Solid3D, "B2", "", None);
+        db.clear();
+        assert!(db.load_activities().is_empty());
+        drop(db);
+
+        // "Buka aplikasi lagi" lalu buka berkas a.
+        let mut db = open();
+        db.purge_stale_untitled();
+        db.set_document("file:/tmp/a.ducad".into());
+        let names: Vec<String> = db.load_activities().into_iter().map(|i| i.action).collect();
+        assert_eq!(names, ["A2", "Draf"], "riwayat berkas bertahan setelah restart");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stale_untitled_history_is_purged_but_current_session_kept() {
+        let mut db = HistoryDb::in_memory();
+        db.set_document("untitled:sesi-lama:1".into());
+        db.log_activity(ActivityKindUi::Solid3D, "Lama", "", None);
+        db.new_untitled();
+        db.log_activity(ActivityKindUi::Solid3D, "Kini", "", None);
+        db.purge_stale_untitled();
+        assert_eq!(db.load_activities().len(), 1);
+        db.set_document("untitled:sesi-lama:1".into());
+        assert!(db.load_activities().is_empty());
+    }
+
+    #[test]
+    fn branch_resumes_after_reopening_document() {
+        let mut db = HistoryDb::in_memory();
+        db.set_document("file:/x.ducad".into());
+        db.log_activity(ActivityKindUi::Solid3D, "A", "", Some("{}"));
+        let a = db.load_activities()[0].id;
+        db.start_branch_from(a);
+        db.log_activity(ActivityKindUi::Solid3D, "B", "", None);
+        db.set_document("file:/y.ducad".into());
+        assert_eq!(db.current_branch(), MAIN_BRANCH);
+        db.set_document("file:/x.ducad".into());
+        assert_eq!(db.current_branch(), "cabang-1");
     }
 
     #[test]

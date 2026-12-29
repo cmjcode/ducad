@@ -707,7 +707,7 @@ impl DuCADApp {
         self.design = None;
         // Dokumen baru tidak mewarisi checks/brief/rilis dokumen sebelumnya.
         self.adopt_loaded_design();
-        self.history_db.clear();
+        self.history_db.new_untitled();
         self.activity_cache.clear();
         self.parametric_dag.clear();
         self.file_status = Some("Dokumen baru".to_string());

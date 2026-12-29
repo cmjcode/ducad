@@ -11,6 +11,14 @@ targets = [
     "x86_64-unknown-linux-gnu",
     "x86_64-pc-windows-msvc",
 ]
+# `mnemonic` (crate milik cmjcode sendiri, hanya lewat fitur opsional `memory`
+# untuk build iPad) belum mencantumkan `license` di Cargo.toml-nya, sehingga
+# `cargo deny --all-features` menolaknya sebagai `unlicensed`. Dikecualikan
+# SEMENTARA agar pemeriksaan lain tetap memblokir. Yang harus dilakukan: beri
+# `license = "..."` (dan berkas LICENSE) di repo mnemonic, lalu hapus baris ini.
+# Selama belum ada, JANGAN distribusikan build dengan fitur `memory`: biner
+# AGPL yang menautkan kode tanpa lisensi tidak boleh disebarkan.
+exclude = ["mnemonic"]
 
 [advisories]
 version = 2
@@ -33,6 +41,10 @@ ignore = [
     # Terkunci ke `rusqlite 0.40` karena konflik `links = sqlite3` dengan pustaka `mnemonic` (`d86c5616`).
     # DUCAD hanya membuka berkas SQLite internal milik sendiri di `~/.ducad/` (bukan berkas + `-wal` dari luar).
     { id = "RUSTSEC-2026-0459", reason = "Terkunci ke rusqlite 0.40 oleh links=sqlite3 di mnemonic; DUCAD tidak pernah membuka berkas DB/-wal dari pihak luar." },
+    # `chrono` dipakai untuk stempel waktu lokal (riwayat, log, laporan crash, sesi cloud) dan
+    # oleh `truck-stepio` yang di-vendor (tanggal header STEP). Tanpa celah keamanan; pengganti
+    # (`jiff`/`time`) butuh perubahan di kernel vendor, dijadwalkan bersama pembaruan SolidCraft.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained tanpa CVE; dipakai juga oleh truck-stepio vendor; migrasi ke jiff/time dijadwalkan." },
 ]
 
 [licenses]

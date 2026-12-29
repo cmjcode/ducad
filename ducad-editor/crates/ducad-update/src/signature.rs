@@ -26,12 +26,13 @@ pub const PUBKEY_ENV: &str = "DUCAD_UPDATE_PUBKEY";
 
 /// Kunci publik rilis resmi DUCAD (Minisign `RW...` atau Ed25519 32-byte).
 ///
-/// Diisi `Some("RW...")` begitu pasangan kunci penandatanganan rilis produksi
-/// dibuat dan `DUCAD_UPDATE_MINISIGN_SECKEY` dipasang di GitHub Actions Secrets
-/// (lihat `docs/PACKAGING.md`). Selama bernilai `None` dan `DUCAD_UPDATE_PUBKEY`
-/// tidak diset, updater mempertahankan kompatibilitas mundur dengan rilis lama
-/// yang hanya menyediakan `.sha256`.
-pub const DEFAULT_UPDATE_PUBKEY: Option<&str> = None;
+/// Ditanam SAAT BUILD dari variabel lingkungan `DUCAD_UPDATE_PUBKEY_BUILTIN`
+/// (di CI: repository variable `DUCAD_UPDATE_PUBKEY`, lihat
+/// `.github/workflows/release.yml` dan `scripts/update-signing-setup.sh`),
+/// sehingga mengaktifkan atau merotasi kunci tidak butuh perubahan kode.
+/// Build tanpa variabel itu (build lokal/dev) bernilai `None`: updater lalu
+/// hanya memeriksa `.sha256` seperti rilis lama dan mencatat peringatan.
+pub const DEFAULT_UPDATE_PUBKEY: Option<&str> = option_env!("DUCAD_UPDATE_PUBKEY_BUILTIN");
 
 /// Kunci publik aktif dari [`PUBKEY_ENV`] atau [`DEFAULT_UPDATE_PUBKEY`].
 pub fn configured_pubkey() -> Option<String> {

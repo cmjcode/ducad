@@ -143,7 +143,13 @@ jobs:
           workspaces: ducad-editor
           key: release-${{ matrix.platform }}
 
+      # Kunci publik Minisign untuk verifikasi pembaruan ditanam saat build
+      # (`ducad-update::DEFAULT_UPDATE_PUBKEY`). Isi repository variable
+      # `DUCAD_UPDATE_PUBKEY` dengan `scripts/update-signing-setup.sh`; kosong =
+      # updater hanya mengecek SHA-256 (dengan peringatan di log).
       - name: Build
+        env:
+          DUCAD_UPDATE_PUBKEY_BUILTIN: ${{ vars.DUCAD_UPDATE_PUBKEY }}
         run: cargo build --release -p ducad-app -p ducad-cli -p ducad-mcp
 
       - name: Uji asap
@@ -278,13 +284,28 @@ jobs:
           for s in *.sha256; do sha256sum -c "$s"; done
           ls -l
 
+      # Dulu langkah ini memakai `if: env.DUCAD_UPDATE_MINISIGN_SECKEY != ''`,
+      # padahal `env` di `if` sebuah langkah tidak melihat blok `env:` langkah
+      # itu sendiri — langkahnya selalu dilewati dan rilis tidak pernah
+      # ditandatangani. Pengecekan kini di dalam skrip.
       - name: Tandatangani manifest SHA-256 (Minisign)
-        if: env.DUCAD_UPDATE_MINISIGN_SECKEY != ''
         working-directory: dist
         env:
           DUCAD_UPDATE_MINISIGN_SECKEY: ${{ secrets.DUCAD_UPDATE_MINISIGN_SECKEY }}
           DUCAD_UPDATE_MINISIGN_PASS: ${{ secrets.DUCAD_UPDATE_MINISIGN_PASS }}
+          PUBKEY: ${{ vars.DUCAD_UPDATE_PUBKEY }}
         run: |
+          if [ -z "$DUCAD_UPDATE_MINISIGN_SECKEY" ]; then
+            if [ -n "$PUBKEY" ]; then
+              # Build rilis ini menanam kunci publik (DUCAD_UPDATE_PUBKEY_BUILTIN),
+              # jadi aplikasinya MENOLAK pembaruan tanpa tanda tangan. Jangan
+              # terbitkan rilis yang tidak bisa diperbarui.
+              echo "::error::vars.DUCAD_UPDATE_PUBKEY terisi tetapi secrets.DUCAD_UPDATE_MINISIGN_SECKEY kosong"
+              exit 1
+            fi
+            echo "::warning::Rilis tanpa tanda tangan Minisign (kunci belum disiapkan, lihat scripts/update-signing-setup.sh)"
+            exit 0
+          fi
           sudo apt-get update && sudo apt-get install -y --no-install-recommends minisign
           SECKEY_FILE="$(mktemp)"
           trap 'rm -f "$SECKEY_FILE"' EXIT

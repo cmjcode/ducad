@@ -77,6 +77,7 @@ pub mod sketch_dims;
 pub mod sketch_points;
 pub mod sketch_project;
 pub mod sketch_status_ui;
+pub mod status_messages;
 pub mod sketch_modes;
 pub mod sketch_modes_fase1;
 pub mod text_edit;

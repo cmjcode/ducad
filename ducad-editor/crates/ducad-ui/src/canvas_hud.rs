@@ -14,8 +14,26 @@ use egui::{
 };
 use egui_icons::icons::{
     ICON_3D_ROTATION, ICON_CHECK, ICON_CLOSE, ICON_DRIVE_FILE_RENAME_OUTLINE, ICON_FOUNDATION,
-    ICON_LIGHTBULB_ON, ICON_LOCK, ICON_STRAIGHTEN, ICON_TEXTURE,
+    ICON_ERROR, ICON_INFO, ICON_LIGHTBULB_ON, ICON_LOCK, ICON_STRAIGHTEN, ICON_TEXTURE,
+    ICON_WARNING,
 };
+use crate::theme::ACCENT_RED;
+
+/// Tingkat keparahan satu pesan status di kanvas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusLevel {
+    Info,
+    Warning,
+    Error,
+}
+
+/// Satu pesan status aktif untuk [`CanvasHud::show_status_messages`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusMessage {
+    pub id: u64,
+    pub level: StatusLevel,
+    pub text: String,
+}
 
 /// Aksi tombol konfirmasi gizmo yang menunggu nilai presisi (lihat
 /// [`CanvasHud::render_gizmo_confirm_buttons`]).
@@ -1273,6 +1291,88 @@ impl CanvasHud {
                 });
             });
         closed
+    }
+
+    /// Tumpukan pesan status (hasil simpan/impor, galat operasi) di `anchor`,
+    /// terbaru di atas. Mengembalikan id pesan yang ditutup pengguna.
+    pub fn show_status_messages(ui: &mut Ui, anchor: Pos2, items: &[StatusMessage]) -> Option<u64> {
+        if items.is_empty() {
+            return None;
+        }
+        let mut dismissed = None;
+        egui::Area::new(egui::Id::new("ducad-hud-status-messages"))
+            .fixed_pos(anchor)
+            .pivot(Align2::LEFT_TOP)
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+                for item in items {
+                    let (icon, accent) = match item.level {
+                        StatusLevel::Info => (ICON_INFO.codepoint, ACCENT_BLUE),
+                        StatusLevel::Warning => (ICON_WARNING.codepoint, ACCENT_ORANGE),
+                        StatusLevel::Error => (ICON_ERROR.codepoint, ACCENT_RED),
+                    };
+                    pill_frame().stroke(Stroke::new(1.0, accent)).show(ui, |ui| {
+                        ui.set_max_width(440.0);
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(icon).size(13.0).color(accent));
+                            let msg = ui.add(
+                                egui::Label::new(
+                                    RichText::new(&item.text).size(11.5).color(TEXT_PRIMARY),
+                                )
+                                .wrap(),
+                            );
+                            let text = item.text.clone();
+                            msg.widget_info(move || {
+                                egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text.clone())
+                            });
+                            let close = ui
+                                .add(
+                                    egui::Button::new(
+                                        RichText::new(ICON_CLOSE.codepoint).size(11.0).color(TEXT_MUTED),
+                                    )
+                                    .frame(false),
+                                )
+                                .on_hover_text(t!("notif-dismiss"));
+                            if close.clicked() {
+                                dismissed = Some(item.id);
+                            }
+                        });
+                    });
+                }
+            });
+        dismissed
+    }
+
+    /// Pil "sedang bekerja" (mis. impor STEP besar) dengan tombol batal.
+    /// Mengembalikan `true` bila pengguna menekan batal.
+    pub fn show_busy(ui: &mut Ui, anchor: Pos2, text: &str) -> bool {
+        let mut cancel = false;
+        egui::Area::new(egui::Id::new("ducad-hud-busy"))
+            .fixed_pos(anchor)
+            .pivot(Align2::LEFT_TOP)
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                pill_frame().show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new().size(12.0).color(ACCENT_BLUE));
+                        ui.label(RichText::new(text).size(11.5).color(TEXT_PRIMARY));
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new(t!("busy-cancel")).size(11.0).color(TEXT_SECONDARY),
+                                )
+                                .frame(false),
+                            )
+                            .on_hover_text(t!("busy-cancel-tip"))
+                            .clicked()
+                        {
+                            cancel = true;
+                        }
+                    });
+                });
+            });
+        cancel
     }
 
     pub fn show_status_pill(
