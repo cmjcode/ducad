@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 Versions 0.8.1 to 0.8.3 were bumped in-tree but never tagged; their changes are listed here.
 
 ### Fixed
+- macOS release DMGs are always notarized and stapled: `build_macos.sh` checks the Apple credentials before building, stops when notarization fails, and refuses to upload a DMG without a ticket. The 0.10.1 DMG was signed but not notarized, so Gatekeeper blocked it.
+- App icon no longer shows a black background on macOS and Windows; it is a white rounded plate with transparent corners.
 - Status messages (import/export results, failed operations, autosave recovery) are visible again as a small stack under the canvas status pill; they had been set but never shown since the toast stack was removed.
 - Dimension pills on iPad accept a Pencil tap that slips a few pixels (`TapResponse::tapped`, 14 px slop) instead of ignoring it.
 - Activity history is kept per document and survives restarts; it used to be wiped on every launch and when opening a file.

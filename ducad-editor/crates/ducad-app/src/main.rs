@@ -71,7 +71,7 @@ fn main() -> eframe::Result {
 
     let icon = (!ducad_app::platform::is_mobile()).then(load_icon);
     eframe::run_native(
-        "DUCAD",
+        "DuCAD",
         ducad_app::native_options(icon),
         Box::new(|cc| Ok(Box::new(DuCADApp::new(cc)?))),
     )

@@ -39,7 +39,7 @@ if [ -n "${DUCAD_UPDATE_PUBKEY:-}" ]; then
     export DUCAD_UPDATE_PUBKEY_BUILTIN="$DUCAD_UPDATE_PUBKEY"
 fi
 
-APP_NAME="DUCAD"
+APP_NAME="DuCAD"
 
 # Ambil versi dari VERSION file sebagai single source of truth
 if [ -f "$ROOT_DIR/VERSION" ]; then
@@ -102,6 +102,25 @@ check_dependencies() {
     fi
     
     print_success "All dependencies are available!"
+}
+
+# Cek kredensial notarisasi SEBELUM build panjang dimulai.
+check_notary_credentials() {
+    print_status "Memeriksa kredensial notarisasi Apple..."
+    local var out
+    for var in APPLE_IDENTITY APPLE_ID APPLE_TEAM_ID APPLE_PASSWORD; do
+        if [ -z "${!var:-}" ]; then
+            print_error "$var kosong di .env. Rilis macOS wajib dinotarisasi (build lokal saja: --no-upload)."
+            exit 1
+        fi
+    done
+    if ! out=$(xcrun notarytool history --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_PASSWORD" 2>&1); then
+        print_error "Apple menolak kredensial notarisasi:"
+        echo "$out" >&2
+        print_error "Buat App-Specific Password baru di https://account.apple.com lalu isi APPLE_PASSWORD di .env."
+        exit 1
+    fi
+    print_success "Kredensial notarisasi valid."
 }
 
 # Synchronize all related project files with VERSION and BUILD_NUMBER
@@ -286,6 +305,14 @@ upload_github_release() {
         print_warning "Tidak ada berkas rilis (.dmg, .pkg, .tar.gz, .zip, .msi) ditemukan di $EDITOR_DIR/dist. Lewati upload."
         return 0
     fi
+
+    # Jangan pernah mengunggah DMG yang akan ditolak Gatekeeper.
+    for file in "${candidate_files[@]}"; do
+        if [[ "$file" == *.dmg ]] && ! xcrun stapler validate "$file" >/dev/null 2>&1; then
+            print_error "$(basename "$file") belum dinotarisasi/distaple. Upload dibatalkan."
+            return 1
+        fi
+    done
 
     # Pastikan setiap artefak biner memiliki berkas .sha256
     local upload_files=()
@@ -522,6 +549,18 @@ main() {
     print_status "Starting build for platform: $PLATFORM (Version: $VERSION, Build: $BUILD_NUMBER, Working Directory: $EDITOR_DIR)"
     
     check_dependencies
+
+    # DMG yang diunggah wajib ternotarisasi; build lokal (--no-upload) tidak.
+    if [ "$PLATFORM" = "macos" ] || [ "$PLATFORM" = "all" ]; then
+        if [ "$UPLOAD_RELEASE" = true ]; then
+            NOTARIZE=1
+        fi
+        export NOTARIZE="${NOTARIZE:-0}"
+        export APPLE_PASSWORD="${APPLE_PASSWORD:-$PASSWORD}"
+        if [ "$NOTARIZE" = "1" ]; then
+            check_notary_credentials
+        fi
+    fi
     
     # Sync all version references across the project
     sync_project_versions
@@ -551,14 +590,10 @@ main() {
             export APPLE_PASSWORD="${APPLE_PASSWORD:-$PASSWORD}"
             
             echo "✅ Environment variables set for code signing"
-            echo "📝 Note: For notarization, manually set NOTARIZE=1 or run ./notarize.sh"
             echo "ℹ️  DMG akan dibangun dengan entitlements non-sandbox (Developer ID)."
             
             make clean
-            make bundle-macos
-            if [ "${NOTARIZE:-0}" = "1" ] && [ -f "./notarize.sh" ]; then
-                sh notarize.sh
-            fi
+            make bundle-macos   # termasuk notarisasi + staple bila NOTARIZE=1
             print_success "macOS build completed!"
             ;;
         macos-pkg)

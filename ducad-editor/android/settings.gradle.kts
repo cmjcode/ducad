@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "DUCAD"
+rootProject.name = "DuCAD"
 include(":app")

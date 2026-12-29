@@ -158,6 +158,20 @@ bundle-macos: create-dirs
 	@if [ -n "$$APPLE_APP_IDENTITY" ] || [ -n "$$APPLE_IDENTITY" ]; then \
 		codesign --verify --deep --strict --verbose=2 "$(MACOS_DIR)/$(APP_NAME).app" 2>/dev/null || true; \
 	fi
+	@# Notarisasi (NOTARIZE=1): .app distaple SEBELUM masuk DMG supaya aplikasi
+	@# yang disalin ke /Applications membawa tiketnya sendiri. Gagal = berhenti;
+	@# DMG tanpa notarisasi ditolak Gatekeeper ("Apple could not verify ...").
+	@if [ "$$NOTARIZE" = "1" ] && [ -z "$$APPLE_APP_IDENTITY" ]; then \
+		if [ -z "$$APPLE_IDENTITY" ] || [ -z "$$APPLE_ID" ] || [ -z "$$APPLE_PASSWORD" ] || [ -z "$$APPLE_TEAM_ID" ]; then \
+			echo "❌ NOTARIZE=1 requires APPLE_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID"; exit 1; \
+		fi; \
+		echo "📤 Notarize app bundle"; \
+		ZIP="$(MACOS_DIR)/$(APP_NAME)-$(VERSION).zip"; \
+		ditto -c -k --keepParent "$(MACOS_DIR)/$(APP_NAME).app" "$$ZIP" && \
+		xcrun notarytool submit "$$ZIP" --apple-id "$$APPLE_ID" --team-id "$$APPLE_TEAM_ID" --password "$$APPLE_PASSWORD" --wait && \
+		xcrun stapler staple "$(MACOS_DIR)/$(APP_NAME).app" || { rm -f "$$ZIP"; echo "❌ App notarization failed"; exit 1; }; \
+		rm -f "$$ZIP"; \
+	fi
 	@if command -v hdiutil >/dev/null 2>&1; then \
 		echo "💿 Create DMG"; \
 		sync; \
@@ -176,27 +190,13 @@ bundle-macos: create-dirs
 			codesign --force --timestamp --keychain "$$HOME/Library/Keychains/login.keychain-db" --sign "$$APPLE_IDENTITY" "$(MACOS_DIR)/$(APP_NAME)-$(VERSION).dmg"; \
 		fi; \
 	fi
-	@if [ -n "$$NOTARIZE" ] && [ -n "$$APPLE_ID" ] && [ -n "$$APPLE_PASSWORD" ] && [ -n "$$APPLE_TEAM_ID" ]; then \
-		echo "📤 Notarize app bundle"; \
-		ditto -c -k --keepParent "$(MACOS_DIR)/$(APP_NAME).app" "$(MACOS_DIR)/$(APP_NAME)-$(VERSION).zip"; \
-		if xcrun notarytool submit "$(MACOS_DIR)/$(APP_NAME)-$(VERSION).zip" --apple-id "$$APPLE_ID" --team-id "$$APPLE_TEAM_ID" --password "$$APPLE_PASSWORD" --wait; then \
-			echo "✅ App notarized, stapling..."; \
-			xcrun stapler staple "$(MACOS_DIR)/$(APP_NAME).app"; \
-			echo "📤 Notarize DMG"; \
-			if [ -f "$(MACOS_DIR)/$(APP_NAME)-$(VERSION).dmg" ]; then \
-				if xcrun notarytool submit "$(MACOS_DIR)/$(APP_NAME)-$(VERSION).dmg" --apple-id "$$APPLE_ID" --team-id "$$APPLE_TEAM_ID" --password "$$APPLE_PASSWORD" --wait; then \
-					echo "✅ DMG notarized, stapling..."; \
-					xcrun stapler staple "$(MACOS_DIR)/$(APP_NAME)-$(VERSION).dmg"; \
-				else \
-					echo "❌ DMG notarization failed"; \
-				fi; \
-			fi; \
-		else \
-			echo "❌ App notarization failed"; \
-		fi; \
-		rm -f "$(MACOS_DIR)/$(APP_NAME)-$(VERSION).zip"; \
+	@if [ "$$NOTARIZE" = "1" ] && [ -z "$$APPLE_APP_IDENTITY" ]; then \
+		echo "📤 Notarize DMG"; \
+		DMG="$(MACOS_DIR)/$(APP_NAME)-$(VERSION).dmg"; \
+		xcrun notarytool submit "$$DMG" --apple-id "$$APPLE_ID" --team-id "$$APPLE_TEAM_ID" --password "$$APPLE_PASSWORD" --wait && \
+		xcrun stapler staple "$$DMG" || { echo "❌ DMG notarization failed"; exit 1; }; \
 	else \
-		echo "ℹ️  Notarization skipped (set NOTARIZE=1, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID)"; \
+		echo "ℹ️  Notarization skipped (set NOTARIZE=1): this DMG must not be distributed"; \
 	fi
 	@# Checksum dibuat PALING AKHIR (stapling mengubah isi DMG). Updater di
 	@# aplikasi mewajibkan berkas ini bila DUCAD terpasang tidak bertanda

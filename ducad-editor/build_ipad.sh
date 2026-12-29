@@ -79,7 +79,7 @@ print_error() {
 }
 
 # --- 3. Configuration & Metadata ---
-APP_NAME="DUCAD"
+APP_NAME="DuCAD"
 BIN_NAME="ducad"
 PKG_NAME="ducad-app"
 # Ambil versi dari VERSION file sebagai single source of truth

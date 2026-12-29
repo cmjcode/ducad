@@ -64,7 +64,7 @@ print_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
-APP_NAME="DUCAD"
+APP_NAME="DuCAD"
 if [ -f "$ROOT_DIR/VERSION" ]; then
     VERSION=$(tr -d ' \r\n' < "$ROOT_DIR/VERSION")
 elif [ -f "$EDITOR_DIR/VERSION" ]; then

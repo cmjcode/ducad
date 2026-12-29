@@ -25,7 +25,7 @@ name: release
 # setelah paket Windows, Linux, DAN macOS lengkap — oleh pihak yang selesai
 # terakhir (job `publish` di bawah atau `build_macos.sh`) — supaya updater
 # (yang membaca `latest`) tidak pernah melihat rilis tanpa paket untuk OS-nya. Setelah workflow selesai:
-#   cd ducad-editor && make bundle-macos && ./notarize.sh
+#   cd ducad-editor && NOTARIZE=1 make bundle-macos   # perlu variabel APPLE_* di .env
 #   mv dist/macos/DUCAD-X.Y.Z.dmg dist/macos/DUCAD-X.Y.Z-macos-arm64.dmg
 #   (cd dist/macos && shasum -a 256 DUCAD-X.Y.Z-macos-arm64.dmg > DUCAD-X.Y.Z-macos-arm64.dmg.sha256)
 #   gh release upload vX.Y.Z dist/macos/DUCAD-X.Y.Z-macos-arm64.dmg{,.sha256}

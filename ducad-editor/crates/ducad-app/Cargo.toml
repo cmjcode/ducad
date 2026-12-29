@@ -95,7 +95,7 @@ raw-window-handle = "0.6"
 # notarization/installer Windows/AppImage Linux — semua butuh sertifikat/
 # GUI yang tidak tersedia di sandbox agent).
 [package.metadata.bundle]
-name = "DUCAD"
+name = "DuCAD"
 identifier = "id.ducad.studio"
 icon = ["assets/icon.png"]
 version = "0.10.1"
