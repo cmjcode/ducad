@@ -35,9 +35,9 @@
          perlu main.m/AppDelegate Objective-C terpisah — binary Rust ini
          LANGSUNG jadi executable .app-nya. -->
     <key>CFBundleVersion</key>
-    <string>110</string>
+    <string>112</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.11.0</string>
+    <string>0.11.2</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>MinimumOSVersion</key>
