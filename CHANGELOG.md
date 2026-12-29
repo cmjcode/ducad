@@ -6,7 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [Unreleased]
+## [Unreleased] (target 0.9.0)
+
+Versions 0.8.1 to 0.8.3 were bumped in-tree but never tagged; their changes are listed here.
+
+### Fixed
+- Status messages (import/export results, failed operations, autosave recovery) are visible again as a small stack under the canvas status pill; they had been set but never shown since the toast stack was removed.
+- Dimension pills on iPad accept a Pencil tap that slips a few pixels (`TapResponse::tapped`, 14 px slop) instead of ignoring it.
+- Activity history is kept per document and survives restarts; it used to be wiped on every launch and when opening a file.
+- Drawing golden file restored to the structural format the test expects (CI on `main` had been failing on it).
+- Release workflow: the update-signing step never ran (a step's `if` cannot read its own `env`); it now signs when the key is configured and fails loudly when only the public key is set.
+
+### Added
+- STEP/IGES/mesh imports show a busy indicator with elapsed time and a **Cancel** button; each import runs on its own thread, so a cancelled large file no longer blocks later imports.
+- Crash dialog **Report…** button opens a prefilled GitHub issue (version, OS, action, message; never the document contents).
+- `scripts/update-signing-setup.sh` to create the Minisign key pair and, on request, store it as GitHub secrets.
+- macOS joins the blocking CI matrix; `.gitattributes` normalises line endings (fixes Windows `schema_file_is_up_to_date`).
+
+### Performance
+- Replay checkpoint cache in `ducad-engine`: undo, append and edits of downstream parameters resume from the deepest unchanged prefix instead of replaying the whole oplog (`DUCAD_REPLAY_CACHE=0` disables it).
+- Hole op: validity/sheet checks are cached per shape and batched cutters are checked for overlap geometrically instead of by volume measurement.
 
 ### Security
 - Unified repository license metadata to `AGPL-3.0-only` with bundled third-party attribution (`NOTICE` for SolidCraft, truck, matext4cgmath, and TextureCraft) across all archives and Windows MSI installers.

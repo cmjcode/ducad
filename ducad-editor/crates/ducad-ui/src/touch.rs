@@ -311,12 +311,13 @@ mod tests {
                     events,
                     ..Default::default()
                 };
-                let _ = ctx.run(input, |ctx| {
+                let mut out = ctx.run_ui(input, |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
                         let r = ui.interact(rect, egui::Id::new("pill"), egui::Sense::click_and_drag());
                         *any |= r.tapped();
                     });
                 });
+                out.textures_delta.clear();
             };
             let button = |pos, pressed| egui::Event::PointerButton {
                 pos,

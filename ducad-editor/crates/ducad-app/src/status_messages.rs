@@ -60,9 +60,9 @@ impl StatusQueue {
     /// kosong menjadi pesan baru.
     pub fn observe(&mut self, current: [Option<&String>; 3], now: f64) {
         self.entries.retain(|e| e.expires_at > now);
-        for (seen, cur) in self.seen.iter_mut().zip(current) {
-            if seen.as_ref() != cur {
-                *seen = cur.cloned();
+        for (i, cur) in current.into_iter().enumerate() {
+            if self.seen[i].as_ref() != cur {
+                self.seen[i] = cur.cloned();
                 if let Some(text) = cur {
                     self.push(text, now);
                 }
