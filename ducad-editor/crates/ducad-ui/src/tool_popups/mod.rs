@@ -103,7 +103,25 @@ pub fn render_bottom_right_panel_custom<R>(
     let mut close_clicked = false;
     let mut result = None;
 
-    let margin_right = 16.0;
+    let layout = crate::ChromeLayout::of(ctx);
+    let phone = layout.is_phone_sized();
+    if phone {
+        let side = layout.class == crate::LayoutClass::CompactHeight;
+        crate::PhoneOverlay::note(ctx, |o| {
+            o.tool_panel = true;
+            if side {
+                o.window = Some(layout.sheet);
+            }
+        });
+    }
+    let margin_right = if phone { 8.0 } else { 16.0 };
+    // Di ponsel panel tool berbagi layar dengan kanvas yang sedang dipilih.
+    let max_height = match layout.class {
+        crate::LayoutClass::Compact => max_height.min(layout.content.height() * 0.38),
+        crate::LayoutClass::CompactHeight => max_height.min(layout.sheet.height() - 60.0),
+        crate::LayoutClass::Regular => max_height,
+    }
+    .max(120.0);
     let pos = Pos2::new(screen_rect.max.x - margin_right, anchor_bottom_y);
 
     let enabled = crate::tool_panel_enabled(ctx);
@@ -115,7 +133,7 @@ pub fn render_bottom_right_panel_custom<R>(
         .order(egui::Order::Foreground)
         .show(ctx, |ui| {
             glass_frame().show(ui, |ui| {
-                ui.set_width(width);
+                ui.set_width(if phone { layout.sheet.width() - 20.0 } else { width });
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 4.0);
 
                 let cur_h = custom_height.unwrap_or(default_height).clamp(120.0, max_height);
@@ -176,7 +194,9 @@ pub fn render_bottom_right_panel_custom<R>(
 
                 ui.separator();
 
-                egui::ScrollArea::vertical()
+                // Isi yang lebih lebar dari kolom ponsel digulir, bukan
+                // melebarkan panelnya.
+                egui::ScrollArea::new([phone, true])
                     .max_height(cur_h)
                     .auto_shrink([false, false])
                     .show(ui, |ui| {

@@ -4,6 +4,7 @@
 //! aksesibilitas (5.4), daftar ulir (5.5). Hasil ditampilkan di jendela
 //! "Inspeksi" dan sebagai overlay viewport.
 
+use ducad_ui::FitPhone;
 use ducad_core::BodyId;
 use ducad_kernel::{FaceInfo, SurfaceKind};
 use glam::{DVec2, DVec3, Vec3};
@@ -540,6 +541,7 @@ impl DuCADApp {
             .collapsible(true)
             .resizable(true)
             .default_width(340.0)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     if ui

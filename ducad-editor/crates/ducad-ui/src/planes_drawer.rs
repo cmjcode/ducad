@@ -96,10 +96,10 @@ impl PlanesDrawer {
 
         glass_frame().show(ui, |ui| {
             ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                const DRAWER_W: f32 = crate::theme::BOTTOM_RIGHT_PANEL_WIDTH;
-                ui.set_min_width(DRAWER_W);
-                ui.set_max_width(DRAWER_W);
-                ui.set_width(DRAWER_W);
+                let drawer_w = crate::bottom_sheet::panel_width(ui, crate::theme::BOTTOM_RIGHT_PANEL_WIDTH);
+                ui.set_min_width(drawer_w);
+                ui.set_max_width(drawer_w);
+                ui.set_width(drawer_w);
                 ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
                 let query = self.search_query.trim().to_lowercase();
@@ -235,7 +235,7 @@ impl PlanesDrawer {
                                     .font(egui::FontId::proportional(10.5))
                                     .text_color(TEXT_PRIMARY)
                                     .frame(Frame::NONE)
-                                    .desired_width(DRAWER_W - 60.0),
+                                    .desired_width(drawer_w - 60.0),
                             );
 
                             if !self.search_query.is_empty() {

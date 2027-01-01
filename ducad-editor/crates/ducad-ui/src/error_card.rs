@@ -38,7 +38,7 @@ impl ErrorCard {
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 glass_frame().show(ui, |ui| {
-                    ui.set_max_width(420.0);
+                    ui.set_max_width((ui.ctx().content_rect().width() - 48.0).min(420.0));
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(ICON_WARNING.codepoint).color(Color32::from_rgb(255, 159, 10)));
                         ui.label(RichText::new(&state.title).strong().color(TEXT_PRIMARY));

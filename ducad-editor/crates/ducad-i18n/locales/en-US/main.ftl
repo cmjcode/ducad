@@ -2945,3 +2945,14 @@ photo-paused-hot = Photo render paused: the device is too hot
 palette-perf-hud = Performance HUD
 perf-hud = { $frames } frames/s · CPU { $mean } ms (worst { $worst }) · peak memory { $memory } MB · { $power }
 cmd-share-stl = Share STL…
+
+# Menu ponsel (WP8)
+panel-items = Objects & bodies
+panel-style = Style & layers
+panel-cmf = Material & colour
+panel-lighting = Studio lighting
+panel-account = DUCAD account
+topbar-more = More
+next-hint-save-touch = This model has never been saved: open the menu, then Save.
+chat-hint-touch = E.g. "make an L bracket 60×40×5 with 2 M5 holes"
+touch-offset-cursor = Cursor above finger

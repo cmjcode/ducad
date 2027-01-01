@@ -59,6 +59,7 @@ pub mod oplog_gui;
 pub mod oplog_undo;
 pub mod overlay;
 pub mod perf_hud;
+pub mod phone_layout;
 pub mod photo_mode;
 pub mod plastic_tools;
 pub mod key_commands;
@@ -68,6 +69,8 @@ pub mod recovery;
 pub mod save_flow;
 #[cfg(test)]
 mod layout_tests;
+#[cfg(test)]
+mod phone_tests;
 #[cfg(test)]
 mod perf_probe;
 #[cfg(test)]
@@ -113,7 +116,7 @@ pub fn native_options(icon: Option<eframe::egui::IconData>) -> eframe::NativeOpt
         // relevan dan hanya memicu satu resize tambahan saat start.
         viewport = viewport.with_maximized(true);
     } else {
-        viewport = viewport.with_inner_size([1640.0, 900.0]);
+        viewport = viewport.with_inner_size(platform::window_size());
     }
     if let Some(icon) = icon {
         viewport = viewport.with_icon(icon);

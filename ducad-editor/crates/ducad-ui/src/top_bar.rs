@@ -18,6 +18,8 @@ use ducad_i18n::{current_language, t, Language};
 use egui::containers::menu::MenuConfig;
 use egui::{vec2, Align2, Color32, CornerRadius, Frame, Margin, RichText, Sense, Stroke, Ui, Vec2};
 use egui_icons::icons::{
+    ICON_ADS_CLICK, ICON_ARCHITECTURE, ICON_CHECK_CIRCLE, ICON_FOLDER, ICON_LIGHTBULB_ON, ICON_MORE_HORIZ, ICON_REDO,
+    ICON_TIMELINE, ICON_TUNE, ICON_UNDO,
     ICON_AUTO_AWESOME, ICON_BLUR_ON, ICON_CATEGORY, ICON_CLOUD, ICON_CUBE_OUTLINE, ICON_DOWNLOAD, ICON_EDIT, ICON_FILE_OPEN, ICON_HELP,
     ICON_LANGUAGE, ICON_LAYERS_OFF, ICON_MENU, ICON_NOTE_ADD, ICON_OPACITY, ICON_PALETTE, ICON_PERSON,
     ICON_PICTURE_AS_PDF, ICON_SAVE, ICON_SEARCH, ICON_SETTINGS, ICON_SHARE, ICON_STRAIGHTEN, ICON_SYNC,
@@ -88,6 +90,10 @@ pub fn format_zoom_percent(percent: f32) -> String {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TopBarEvent {
     HomeClicked,
+    Undo,
+    Redo,
+    /// Buka/tutup laci dari menu "⋯" (ponsel, tanpa rail kanan).
+    TogglePanel(TopBarPanel),
     /// Kontrol % zoom viewport.
     Zoom(TopBarZoom),
     File(TopBarFileOp),
@@ -118,6 +124,7 @@ pub enum TopBarEvent {
     ToggleAccountDrawer,
     SetTouchDesignMode(TouchDesignMode),
     CycleTouchDesignMode,
+    ToggleOffsetCursor,
     /// Buka/tutup panel Checks (P7.5).
     ToggleChecksPanel,
     /// Buka dialog "Tanya AI…".
@@ -205,6 +212,12 @@ pub struct TopBarState {
     /// Semua perintah command palette, per grup — dirender sebagai submenu
     /// burger menu supaya tiap perintah punya jalur klik di GUI.
     pub command_groups: Vec<TopBarCommandGroup>,
+    /// Perangkat bisa memakai Apple Pencil; iPhone tidak.
+    pub pencil: bool,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    /// Laci yang sedang terbuka, untuk tanda centang di menu "⋯".
+    pub open_panels: Vec<TopBarPanel>,
     /// Updater desktop aktif — menu "Periksa Pembaruan" hanya tampil bila
     /// true (di iPad/tablet pembaruan lewat App Store).
     pub updates_enabled: bool,
@@ -277,7 +290,7 @@ impl TopBar {
                         egui::UiStackInfo::new(egui::UiKind::Menu)
                             .with_tag_value(MenuConfig::MENU_CONFIG_TAG, MenuConfig::new()),
                     )
-                    .show(|ui| crate::theme::glass_menu(ui, |ui| {
+                    .show(|ui| crate::theme::glass_menu(ui, |ui| phone_scroll(ui, |ui| {
                         if ui
                             .button(format!("{} {}", ICON_NOTE_ADD.codepoint, t!("menu-new")))
                             .clicked()
@@ -411,7 +424,7 @@ impl TopBar {
                                 settings_menu_items(ui, state, icon_sz, &mut event)
                             }),
                         );
-                    }));
+                    })));
                 // Target tutorial "Share" kini menunjuk burger menu, tempat
                 // submenu Ekspor berada.
                 crate::onboarding::Onboarding::publish_target(
@@ -420,6 +433,11 @@ impl TopBar {
                     menu_btn.rect,
                 );
                 menu_btn.on_hover_text(t!("menu-file"));
+
+                if crate::ChromeLayout::of(ui.ctx()).is_phone_sized() {
+                    phone_items(ui, state, icon_sz, &mut event);
+                    return;
+                }
 
                 ui.add_space(2.0);
 
@@ -430,10 +448,10 @@ impl TopBar {
                     Color32::from_rgb(255, 180, 50)
                 };
 
-                let display_doc_name = if is_tight && state.document_name.len() > 14 {
-                    format!("{}...", &state.document_name[..11])
-                } else if is_compact && state.document_name.len() > 20 {
-                    format!("{}...", &state.document_name[..17])
+                let display_doc_name = if is_tight && state.document_name.chars().count() > 14 {
+                    format!("{}...", state.document_name.chars().take(11).collect::<String>())
+                } else if is_compact && state.document_name.chars().count() > 20 {
+                    format!("{}...", state.document_name.chars().take(17).collect::<String>())
                 } else {
                     state.document_name.clone()
                 };
@@ -951,6 +969,163 @@ impl TopBar {
     }
 }
 
+/// Laci yang di desktop dibuka dari rail kanan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TopBarPanel {
+    Items,
+    Style,
+    FeatureTree,
+    Planes,
+    Assembly,
+    Cmf,
+    Lighting,
+    Draft,
+}
+
+impl TopBarPanel {
+    pub const ALL: [Self; 8] = [
+        Self::Items,
+        Self::Style,
+        Self::FeatureTree,
+        Self::Planes,
+        Self::Assembly,
+        Self::Cmf,
+        Self::Lighting,
+        Self::Draft,
+    ];
+
+    fn icon(self) -> &'static str {
+        match self {
+            Self::Items => ICON_FOLDER.codepoint,
+            Self::Style => ICON_TUNE.codepoint,
+            Self::FeatureTree => ICON_TIMELINE.codepoint,
+            Self::Planes => ICON_LAYERS_OFF.codepoint,
+            Self::Assembly => ICON_CATEGORY.codepoint,
+            Self::Cmf => ICON_PALETTE.codepoint,
+            Self::Lighting => ICON_LIGHTBULB_ON.codepoint,
+            Self::Draft => ICON_ARCHITECTURE.codepoint,
+        }
+    }
+
+    fn title(self) -> String {
+        match self {
+            Self::Items => t!("panel-items"),
+            Self::Style => t!("panel-style"),
+            Self::FeatureTree => t!("feature-tree-title"),
+            Self::Planes => t!("planes-drawer-title"),
+            Self::Assembly => t!("topbar-assembly-tooltip"),
+            Self::Cmf => t!("panel-cmf"),
+            Self::Lighting => t!("panel-lighting"),
+            Self::Draft => t!("tool-draft-analysis"),
+        }
+    }
+}
+
+/// Di ponsel menu panjang digulir di dalam layar; selain itu tidak diubah.
+fn phone_scroll<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let layout = crate::ChromeLayout::of(ui.ctx());
+    if !layout.is_phone_sized() {
+        return add(ui);
+    }
+    egui::ScrollArea::vertical().max_height(layout.sheet.height() - 24.0).show(ui, add).inner
+}
+
+/// Isi header ponsel: nama berkas, urung/ulang, mode, dan menu "⋯" berisi
+/// semua yang di layar lebar punya tombol sendiri.
+fn phone_items(ui: &mut Ui, state: &mut TopBarState, icon_sz: f32, event: &mut Option<TopBarEvent>) {
+    use crate::onboarding::{Onboarding, OnboardingTarget as Target};
+    let publish = Onboarding::publish_target;
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let icon_btn = |ui: &mut Ui, icon: &str, active, title: String| {
+            header_icon_btn(ui, icon, icon_sz, active, &title, None, None, None, None)
+        };
+        let more = icon_btn(ui, ICON_MORE_HORIZ.codepoint, false, t!("topbar-more"));
+        state.account_button_rect = more.rect;
+        for target in [Target::ItemsButton, Target::PaletteButton, Target::ChatButton, Target::HelpButton] {
+            publish(ui.ctx(), target, more.rect);
+        }
+        egui::Popup::menu(&more).gap(MENU_GAP_BELOW_BAR).show(|ui| {
+            crate::theme::glass_menu(ui, |ui| phone_scroll(ui, |ui| phone_menu(ui, state, event)))
+        });
+
+        let (icon, title, toggle) = if state.is_sketching {
+            (ICON_EDIT.codepoint, t!("topbar-sketch-mode"), TopBarEvent::ExitSketching)
+        } else {
+            (ICON_CUBE_OUTLINE.codepoint, t!("topbar-solid-mode"), TopBarEvent::EnterSketching)
+        };
+        let mode = icon_btn(ui, icon, true, title);
+        publish(ui.ctx(), Target::ModeButton, mode.rect);
+        if mode.clicked() {
+            *event = Some(toggle);
+        }
+        for (enabled, icon, title, ev) in [
+            (state.can_redo, ICON_REDO.codepoint, t!("drawer-redo"), TopBarEvent::Redo),
+            (state.can_undo, ICON_UNDO.codepoint, t!("drawer-undo"), TopBarEvent::Undo),
+        ] {
+            let btn = ui.add_enabled_ui(enabled, |ui| icon_btn(ui, icon, false, title)).inner;
+            if btn.clicked() {
+                *event = Some(ev);
+            }
+        }
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            let color = if state.status_saved { ACCENT_BLUE } else { Color32::from_rgb(255, 180, 50) };
+            let cloud = RichText::new(ICON_CLOUD.codepoint).size(icon_sz).color(color);
+            ui.add(egui::Label::new(cloud).selectable(false));
+            let name = RichText::new(&state.document_name).strong().size(12.0).color(TEXT_PRIMARY);
+            ui.add(egui::Label::new(name).truncate().selectable(false));
+        });
+    });
+}
+
+fn phone_menu(ui: &mut Ui, state: &TopBarState, event: &mut Option<TopBarEvent>) {
+    use crate::onboarding::{Onboarding, OnboardingTarget as Target};
+    ui.set_min_width(240.0);
+    let mut item = |ui: &mut Ui, icon: &str, title: String, on: bool, ev: TopBarEvent| {
+        let resp = ui.selectable_label(on, format!("{icon} {title}"));
+        if resp.clicked() {
+            *event = Some(ev);
+            ui.close();
+        }
+        resp.rect
+    };
+    let search =
+        item(ui, ICON_SEARCH.codepoint, t!("menu-command-palette"), false, TopBarEvent::OpenSearch);
+    Onboarding::publish_target(ui.ctx(), Target::PaletteButton, search);
+    let chat = item(ui, ICON_AUTO_AWESOME.codepoint, t!("chat-title"), state.chat_open, TopBarEvent::ToggleChat);
+    Onboarding::publish_target(ui.ctx(), Target::ChatButton, chat);
+    ui.separator();
+    for panel in TopBarPanel::ALL {
+        if panel == TopBarPanel::Style && !state.is_sketching {
+            continue;
+        }
+        let on = state.open_panels.contains(&panel);
+        let rect = item(ui, panel.icon(), panel.title(), on, TopBarEvent::TogglePanel(panel));
+        if panel == TopBarPanel::Items {
+            Onboarding::publish_target(ui.ctx(), Target::ItemsButton, rect);
+        }
+    }
+    ui.separator();
+    item(ui, ICON_STRAIGHTEN.codepoint, t!("hud-show-dimensions"), state.is_measure_active, TopBarEvent::ToggleMeasurements);
+    item(ui, ICON_TEXTURE.codepoint, t!("tool-zebra-stripes"), state.zebra_view_active, TopBarEvent::ToggleZebraView);
+    item(ui, ICON_PICTURE_AS_PDF.codepoint, t!("topbar-drawing-sheet"), false, TopBarEvent::OpenDrawingSheet);
+    if let Some((pass, not_pass)) = state.checks_summary {
+        let title = format!("{} ({pass}/{})", t!("checks-title"), pass + not_pass);
+        item(ui, ICON_CHECK_CIRCLE.codepoint, title, state.checks_panel_open, TopBarEvent::ToggleChecksPanel);
+    }
+    ui.separator();
+    item(ui, ICON_PERSON.codepoint, t!("panel-account"), state.account_drawer_open, TopBarEvent::ToggleAccountDrawer);
+    if state.pencil {
+        let mode = state.touch_config.mode;
+        let title = t!("touch-mode-tooltip", mode = mode.label());
+        item(ui, mode.material_icon(), title, false, TopBarEvent::CycleTouchDesignMode);
+    }
+    let offset = state.touch_config.offset_cursor;
+    item(ui, ICON_ADS_CLICK.codepoint, t!("touch-offset-cursor"), offset, TopBarEvent::ToggleOffsetCursor);
+    let help = item(ui, ICON_HELP.codepoint, t!("onboard-help-title"), false, TopBarEvent::StartTutorial);
+    Onboarding::publish_target(ui.ctx(), Target::HelpButton, help);
+}
+
 /// Isi submenu "Ekspor" di burger menu (dulu tombol Share/Export terpisah
 /// di header kanan).
 fn export_menu_items(ui: &mut Ui, event: &mut Option<TopBarEvent>) {
@@ -1356,6 +1531,10 @@ mod tests {
             is_measure_active: false,
             command_groups: Vec::new(),
             updates_enabled: true,
+            pencil: true,
+            can_undo: false,
+            can_redo: false,
+            open_panels: Vec::new(),
             zebra_view_active: false,
             studio_lighting_active: false,
             active_plane_name: "Top".to_string(),

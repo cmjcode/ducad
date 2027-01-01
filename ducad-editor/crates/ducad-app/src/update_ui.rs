@@ -7,6 +7,7 @@
 //! menghapusnya), dan `pending_notice` di `update.json` memberi tahu
 //! instans baru bahwa ia hasil pembaruan.
 
+use ducad_ui::FitPhone;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
@@ -258,9 +259,10 @@ impl UpdateCtl {
             .collapsible(false)
             .frame(glass_frame().transparent_flat())
             .default_width(420.0)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 ducad_ui::glass_window(ui, area_id, |ui| {
-                    ui.set_width(420.0);
+                    ui.set_width(ui.available_width().min(420.0));
                     request = self.contents(ui);
                 })
             });

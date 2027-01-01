@@ -596,7 +596,7 @@ impl IndustryPanel {
     pub fn show(&mut self, ui: &mut Ui, data: &IndustryData) -> Option<IndustryEvent> {
         let mut event = None;
         glass_frame().show(ui, |ui| {
-            ui.set_width(PANEL_W);
+            ui.set_width(crate::bottom_sheet::panel_width(ui, PANEL_W));
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(t!("ind-title")).strong().color(TEXT_PRIMARY));

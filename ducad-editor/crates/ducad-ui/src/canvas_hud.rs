@@ -692,6 +692,10 @@ impl CanvasHud {
             .show(ctx, |ui| {
                 ui.set_width(actual_w);
                 ui.set_height(hud_h);
+                if crate::ChromeLayout::of(ctx).is_phone_sized() {
+                    // Di ponsel HUD berdiri sendiri di bawah header.
+                    crate::theme::glass_frame().paint(ui, ui.max_rect().expand2(Vec2::new(8.0, 2.0)));
+                }
 
                 // Spacing standar kompak untuk semua elemen HUD
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
@@ -1293,7 +1297,7 @@ impl CanvasHud {
     /// Satu tindakan berikutnya yang relevan (Step 5 `PLAN_DESIGNER_UX`),
     /// tepat di bawah pil status. Mengembalikan `true` bila pengguna
     /// menutupnya.
-    pub fn show_next_action(ui: &mut Ui, anchor: Pos2, text: &str) -> bool {
+    pub fn show_next_action(ui: &mut Ui, anchor: Pos2, right: f32, text: &str) -> bool {
         let mut closed = false;
         egui::Area::new(egui::Id::unique("ducad-hud-next-action"))
             .enabled(crate::chrome_enabled(ui.ctx()))
@@ -1303,8 +1307,7 @@ impl CanvasHud {
             .show(ui.ctx(), |ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
                 // Sisakan tempat untuk ViewCube di kanan; teks panjang dilipat.
-                let content = crate::layout::ChromeLayout::of(ui.ctx()).content;
-                let max_w = (content.right() - anchor.x - 120.0).clamp(160.0, 900.0);
+                let max_w = (right - anchor.x - 120.0).clamp(160.0, 900.0);
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(ICON_LIGHTBULB_ON.codepoint)
@@ -1360,7 +1363,7 @@ impl CanvasHud {
                         StatusLevel::Error => (ICON_ERROR.codepoint, ACCENT_RED),
                     };
                     pill_frame().stroke(Stroke::new(1.0, accent)).show(ui, |ui| {
-                        ui.set_max_width(440.0);
+                        ui.set_max_width((ui.ctx().content_rect().right() - anchor.x - 140.0).clamp(160.0, 440.0));
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(icon).size(13.0).color(accent));
                             let msg = ui.add(

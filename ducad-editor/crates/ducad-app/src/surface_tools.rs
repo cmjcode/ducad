@@ -4,6 +4,7 @@
 //! normal, fair, untrim, unstitch), body terpilih (thicken, stitch, trim).
 //! Geometri dari `ducad_kernel::surface` (sama dengan op `surface` MCP/CLI).
 
+use ducad_ui::FitPhone;
 use ducad_core::BodyId;
 use ducad_kernel::surface::{self, RuledDir};
 use ducad_kernel::KernelShape;
@@ -486,6 +487,7 @@ impl DuCADApp {
             .collapsible(true)
             .resizable(false)
             .default_width(330.0)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 let mm = |ui: &mut egui::Ui, v: &mut f64| {
                     ui.add(egui::DragValue::new(v).speed(0.1).suffix(" mm"));

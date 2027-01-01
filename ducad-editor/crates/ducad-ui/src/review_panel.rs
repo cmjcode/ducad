@@ -167,7 +167,7 @@ impl ReviewPanel {
             self.loaded = Some(source);
         }
         glass_frame().show(ui, |ui| {
-            ui.set_width(PANEL_W);
+            ui.set_width(crate::bottom_sheet::panel_width(ui, PANEL_W));
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 5.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(ICON_RATE_REVIEW.codepoint).color(ACCENT_BLUE));
@@ -294,7 +294,7 @@ impl ReviewPanel {
             ui.add(
                 TextEdit::singleline(&mut self.new_requirement)
                     .hint_text(t!("review-requirement-hint"))
-                    .desired_width(PANEL_W - 110.0),
+                    .desired_width((PANEL_W - 110.0).min(ui.available_width() - 90.0)),
             );
             let ready = !self.new_requirement.trim().is_empty();
             if ui
@@ -342,7 +342,7 @@ impl ReviewPanel {
                 ui.add(
                     TextEdit::singleline(text)
                         .hint_text(t!("review-redline-resolution-hint"))
-                        .desired_width(PANEL_W - 120.0),
+                        .desired_width((PANEL_W - 120.0).min(ui.available_width() - 90.0)),
                 );
                 let ready = !text.trim().is_empty();
                 if ui

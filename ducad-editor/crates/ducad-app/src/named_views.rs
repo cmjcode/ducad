@@ -2,6 +2,7 @@
 //! (target, yaw, pitch, jarak) dengan nama, terapkan, ganti nama, hapus.
 //! Disimpan di dokumen `.ducad` (blok `datums.views`).
 
+use ducad_ui::FitPhone;
 use ducad_io::native::NativeNamedView;
 
 use crate::app::DuCADApp;
@@ -106,6 +107,7 @@ impl DuCADApp {
             .collapsible(false)
             .resizable(false)
             .default_width(280.0)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 if views.is_empty() {
                     ui.label(egui::RichText::new(ducad_i18n::t!("views-empty")).small());

@@ -140,11 +140,9 @@ impl AccountDrawer {
 
         // Konfirmasi hapus akun wajib dijawab: hanya dua tombolnya yang aktif.
         let confirming = cloud.confirm_account_delete && account.is_some();
-        let area_res = Area::new(egui::Id::unique("ducad_account_popup"))
-            .enabled(crate::chrome_enabled(ctx) || confirming)
-            .order(Order::Foreground)
-            .fixed_pos(popup_pos)
-            .show(ctx, |ui| {
+        let enabled = crate::chrome_enabled(ctx) || confirming;
+        let phone = crate::ChromeLayout::of(ctx).is_phone_sized();
+        let body = |ui: &mut Ui| {
                 Frame::popup(ui.style())
                     .fill(BG_POPUP_DARK)
                     .corner_radius(CornerRadius::same(12))
@@ -157,7 +155,7 @@ impl AccountDrawer {
                     })
                     .inner_margin(Margin::same(16))
                     .show(ui, |ui| {
-                        ui.set_width(290.0);
+                        ui.set_width(crate::bottom_sheet::panel_width(ui, 290.0));
 
                         // Header popup
                         ui.horizontal(|ui| {
@@ -200,7 +198,17 @@ impl AccountDrawer {
                             }
                         }
                     });
-            });
+            };
+        if phone {
+            crate::BottomSheet::show(ctx, "ducad_account_popup", enabled, body);
+            return event;
+        }
+        let area_res = Area::new(egui::Id::unique("ducad_account_popup"))
+            .enabled(enabled)
+            .order(Order::Foreground)
+            .fixed_pos(popup_pos)
+            .show(ctx, body);
+
 
         // Klik di luar area popup untuk menutup
         if !confirming && ctx.input(|i| i.pointer.any_pressed()) {

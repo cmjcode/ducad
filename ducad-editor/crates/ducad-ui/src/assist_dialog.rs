@@ -2,6 +2,7 @@
 //! bekerja, lalu alasan + ringkasan usulan dengan tombol Terapkan/Tolak.
 //! Usulan TIDAK pernah diterapkan tanpa klik pengguna.
 
+use crate::bottom_sheet::FitPhone;
 use crate::theme::{glass_frame, ACCENT_BLUE, TEXT_PRIMARY, TEXT_SECONDARY};
 use ducad_i18n::t;
 use egui::{Color32, RichText};
@@ -55,6 +56,7 @@ impl AssistDialog {
             .default_width(420.0)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .frame(glass_frame().transparent_flat())
+            .fit_phone(ctx)
             .show(ctx, |ui| crate::theme::glass_window(ui, assist_area_id, |ui| {
                 ui.set_max_width(420.0);
                 let badge = if state.backend.is_empty() {

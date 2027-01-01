@@ -119,6 +119,20 @@ pub fn autosave_origin_path() -> PathBuf {
 /// `atas,kiri,bawah,kanan` dalam poin, mis. `59,0,34,0`.
 pub const SAFE_AREA_ENV: &str = "DUCAD_SAFE_AREA";
 
+/// Ukuran jendela awal tiruan di desktop, mis. `393x852` untuk iPhone.
+pub const WINDOW_ENV: &str = "DUCAD_WINDOW";
+
+pub fn window_size() -> [f32; 2] {
+    std::env::var(WINDOW_ENV).ok().and_then(|v| parse_size(&v)).unwrap_or([1640.0, 900.0])
+}
+
+/// `lebar`x`tinggi` → ukuran jendela yang masuk akal.
+pub fn parse_size(text: &str) -> Option<[f32; 2]> {
+    let (w, h) = text.split_once('x')?;
+    let size = [w.trim().parse().ok()?, h.trim().parse().ok()?];
+    size.iter().all(|v: &f32| (200.0..=8000.0).contains(v)).then_some(size)
+}
+
 /// Inset safe area jendela (poin): notch, sudut membulat, indikator home.
 /// Nol di desktop dan Android (di sana winit sudah menyisakan system bar).
 pub fn safe_area() -> egui::epaint::MarginF32 {
@@ -295,6 +309,14 @@ mod tests {
         assert_eq!((m.top, m.left, m.bottom, m.right), (59.0, 1.0, 34.0, 2.0));
         assert!(parse_insets("59,0,34").is_none());
         assert!(parse_insets("a,0,34,0").is_none());
+    }
+
+    #[test]
+    fn window_size_is_parsed_strictly() {
+        assert_eq!(parse_size("393x852"), Some([393.0, 852.0]));
+        for bad in ["393", "393x", "axb", "10x10", "NaNx800"] {
+            assert_eq!(parse_size(bad), None, "{bad}");
+        }
     }
 
     #[test]

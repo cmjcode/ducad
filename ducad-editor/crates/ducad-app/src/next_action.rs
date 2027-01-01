@@ -26,6 +26,7 @@ pub enum NextAction {
 impl NextAction {
     pub fn text(self) -> String {
         match self {
+            NextAction::Save if !crate::platform::key_hints() => ducad_i18n::t!("next-hint-save-touch"),
             NextAction::StartSketch => ducad_i18n::t!("next-hint-start"),
             NextAction::DrawProfile => ducad_i18n::t!("next-hint-draw-profile"),
             NextAction::FixConstraints => ducad_i18n::t!("next-hint-fix-constraints"),

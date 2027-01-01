@@ -273,8 +273,9 @@ impl VerifyPanel {
                 self.show_passed = false;
             }
         }
-        let width = PANEL_W.min(ui.ctx().content_rect().width() - 32.0).max(280.0);
         glass_frame().show(ui, |ui| {
+            let desktop = PANEL_W.min(ui.ctx().content_rect().width() - 32.0).max(280.0);
+            let width = crate::bottom_sheet::panel_width(ui, desktop);
             ui.set_width(width);
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 5.0);
             Self::header(ui, &mut event);

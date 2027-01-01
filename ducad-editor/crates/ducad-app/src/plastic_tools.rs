@@ -2,6 +2,7 @@
 //! face/titik yang diklik. Ukuran bawaan dari aturan `dfm-injection` aktif
 //! (draft, tebal dinding, radius dalam) — sama dengan op `plastic`.
 
+use ducad_ui::FitPhone;
 use ducad_engine::compute::plastic::{self, PlasticDefaults};
 use glam::DVec3;
 
@@ -260,6 +261,7 @@ impl DuCADApp {
             .collapsible(true)
             .resizable(false)
             .default_width(320.0)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 ui.label(
                     egui::RichText::new(ducad_i18n::t!(

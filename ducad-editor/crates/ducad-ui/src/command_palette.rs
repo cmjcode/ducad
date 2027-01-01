@@ -138,11 +138,14 @@ impl CommandPalette {
         let colors = Colors::new(dark);
         let width = PALETTE_WIDTH.min(ctx.content_rect().width() - 32.0).max(260.0);
         let id = egui::Id::unique("ducad-command-palette");
+        // Keyboard memakan separuh layar ponsel: palet mulai dari atas.
+        let phone = crate::ChromeLayout::of(ctx).is_phone_sized();
+        let top = if phone { 8.0 } else { 84.0 };
 
         let mut result = None;
         let modal = egui::Modal::new(id)
             .area(
-                egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, vec2(0.0, 84.0)),
+                egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, vec2(0.0, top)),
             )
             .backdrop_color(Color32::from_black_alpha(if dark { 120 } else { 70 }))
             .frame(egui::Frame {

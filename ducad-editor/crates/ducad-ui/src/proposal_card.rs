@@ -35,8 +35,11 @@ impl ProposalCard {
         right_inset: f32,
     ) -> Option<ProposalCardEvent> {
         let mut event = None;
+        // Di potret ponsel strip alat dan bilah konteks ada di bawahnya.
+        let compact = crate::ChromeLayout::of(ctx).class == crate::LayoutClass::Compact;
+        let bottom = if compact { 130.0 } else { 96.0 };
         egui::Area::new(egui::Id::unique("ducad-proposal-card"))
-            .anchor(Align2::RIGHT_BOTTOM, Vec2::new(-right_inset, -96.0))
+            .anchor(Align2::RIGHT_BOTTOM, Vec2::new(-right_inset, -bottom))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 glass_frame().show(ui, |ui| {

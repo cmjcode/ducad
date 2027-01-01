@@ -197,7 +197,7 @@ impl AssemblyDrawer {
         let mut events = Vec::new();
 
         glass_frame().show(ui, |ui| {
-            let width = BOTTOM_RIGHT_PANEL_WIDTH;
+            let width = crate::bottom_sheet::panel_width(ui, BOTTOM_RIGHT_PANEL_WIDTH);
             let height = self.custom_height.unwrap_or(520.0);
             ui.set_min_width(width);
             ui.set_max_width(width);

@@ -310,6 +310,14 @@ build:
 run:
 	cargo run -p $(PKG_NAME)
 
+# Tata letak iPhone di jendela desktop: ukuran, safe area, dan target sentuh.
+.PHONY: run-phone run-phone-landscape
+run-phone:
+	DUCAD_TOUCH=1 DUCAD_WINDOW=393x852 DUCAD_SAFE_AREA=59,0,34,0 cargo run -p $(PKG_NAME)
+
+run-phone-landscape:
+	DUCAD_TOUCH=1 DUCAD_WINDOW=852x393 DUCAD_SAFE_AREA=0,59,21,59 cargo run -p $(PKG_NAME)
+
 dev:
 	cargo build -p $(PKG_NAME)
 

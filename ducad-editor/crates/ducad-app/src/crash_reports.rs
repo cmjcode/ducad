@@ -11,6 +11,7 @@
 //! salinan dokumen); pengguna membaca dan mengirimnya sendiri di browser.
 //! Menu: palette "Laporan crash".
 
+use ducad_ui::FitPhone;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -209,6 +210,7 @@ impl crate::app::DuCADApp {
             .default_width(520.0)
             // Tengah layar: tanpa posisi, egui menaruhnya di (0,0) di bawah toolbar.
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 ui.label(egui::RichText::new(ducad_i18n::t!("crash-help")).small());
                 if reports.is_empty() {

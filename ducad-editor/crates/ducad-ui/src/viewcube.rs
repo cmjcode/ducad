@@ -42,6 +42,10 @@ impl ViewCube {
         Self::default()
     }
 
+    pub fn set_size(&mut self, size: f32) {
+        self.size = size;
+    }
+
     /// Render ViewCube di area tertentu. Mengembalikan `Some(action)` jika pengguna mengklik permukaan kubus.
     pub fn show(
         &self,
@@ -253,7 +257,7 @@ impl ViewCube {
                 pf.center_2d,
                 egui::Align2::CENTER_CENTER,
                 pf.def.name,
-                FontId::proportional(10.0),
+                FontId::proportional(10.0 * self.size / 54.0),
                 text_color,
             );
         }

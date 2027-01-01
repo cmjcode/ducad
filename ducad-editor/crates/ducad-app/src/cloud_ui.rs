@@ -507,6 +507,10 @@ impl DuCADApp {
         if let Some(touch) = self.prefs.device.touch {
             self.touch_config = touch;
         }
+        if crate::platform::is_phone() {
+            // iPhone tidak mendukung Apple Pencil.
+            self.touch_config.set_mode(ducad_ui::TouchDesignMode::FingerDesign);
+        }
         if let Some(scale) = self.prefs.device.ui_scale.filter(|s| s.is_finite()) {
             self.ui_scale = scale.clamp(0.8, 1.5);
         }

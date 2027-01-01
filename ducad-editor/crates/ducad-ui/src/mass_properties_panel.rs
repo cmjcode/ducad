@@ -208,7 +208,7 @@ impl MassPropertiesPanel {
     pub fn show(&mut self, ui: &mut Ui, data: &MassPanelData) -> Option<MassPanelEvent> {
         let mut event = None;
         glass_frame().show(ui, |ui| {
-            ui.set_width(PANEL_W);
+            ui.set_width(crate::bottom_sheet::panel_width(ui, PANEL_W));
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(t!("mass-title")).strong().color(TEXT_PRIMARY));
@@ -298,7 +298,7 @@ impl MassPropertiesPanel {
             ui.label(RichText::new(t!("mass-material")).color(TEXT_SECONDARY));
             ComboBox::from_id_salt("ducad-mass-material")
                 .selected_text(selected_text)
-                .width(PANEL_W - 110.0)
+                .width((PANEL_W - 110.0).min(ui.available_width() - 90.0))
                 .show_ui(ui, |ui| crate::theme::glass_menu(ui, |ui| {
                     for m in ducad_core::material_library() {
                         if ui

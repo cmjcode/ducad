@@ -327,24 +327,24 @@ impl ItemsDrawer {
 
         let frame_resp = glass_frame().show(ui, |ui| {
             ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                const DRAWER_W: f32 = crate::theme::BOTTOM_RIGHT_PANEL_WIDTH - 4.0;
-                ui.set_min_width(DRAWER_W);
-                ui.set_max_width(DRAWER_W);
-                ui.set_width(DRAWER_W);
+                let drawer_w = crate::bottom_sheet::panel_width(ui, crate::theme::BOTTOM_RIGHT_PANEL_WIDTH - 4.0);
+                ui.set_min_width(drawer_w);
+                ui.set_max_width(drawer_w);
+                ui.set_width(drawer_w);
                 ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
 
                 // =========================================================================
                 // 0. TOP RESIZE HANDLE (Tarik ke atas / bawah untuk mengubah tinggi panel)
                 // =========================================================================
                 let (handle_rect, handle_resp) = ui.allocate_exact_size(
-                    Vec2::new(ui.available_width(), 10.0),
+                    Vec2::new(ui.available_width(), crate::bottom_sheet::resize_handle_height(ui)),
                     egui::Sense::click_and_drag(),
                 );
                 if handle_resp.hovered() || handle_resp.dragged() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
                 }
                 let pill_rect =
-                    egui::Rect::from_center_size(handle_rect.center(), Vec2::new(36.0, 4.0));
+                    egui::Rect::from_center_size(handle_rect.center(), Vec2::new(36.0, handle_rect.height() * 0.4));
                 let pill_color = if handle_resp.dragged() {
                     ACCENT_BLUE
                 } else if handle_resp.hovered() {

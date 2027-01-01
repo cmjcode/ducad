@@ -34,6 +34,17 @@ pub fn touch_may_draw(cfg: &TouchDesignConfig, is_pencil: bool, pencil_near: boo
     }
 }
 
+/// Jarak (poin) titik aktif di atas jari saat menggambar di ponsel.
+const CURSOR_OFFSET: f32 = 40.0;
+
+/// Titik yang ditunjuk jari. Ketukan tepat di bawah jari; begitu jari
+/// digeser, titiknya naik berangsur sampai `offset` di atas jari supaya
+/// posisi snap terlihat.
+pub fn effective_pointer(start: egui::Pos2, pos: egui::Pos2, offset: f32) -> egui::Pos2 {
+    let lift = ((start.distance(pos) - TAP_MOVE_TOLERANCE) / 30.0).clamp(0.0, 1.0);
+    pos - egui::vec2(0.0, offset * lift)
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Contact {
     pencil: bool,
@@ -41,6 +52,16 @@ struct Contact {
     on_canvas: bool,
     start: egui::Pos2,
     pos: egui::Pos2,
+}
+
+impl Contact {
+    fn aim(&self, offset: f32) -> egui::Pos2 {
+        if offset > 0.0 && self.on_canvas && self.may_draw && !self.pencil {
+            effective_pointer(self.start, self.pos, offset)
+        } else {
+            self.pos
+        }
+    }
 }
 
 /// Ketukan beberapa jari sekaligus di kanvas.
@@ -65,6 +86,8 @@ pub struct RouteInput<'a> {
     pub modifiers: egui::Modifiers,
     pub pencil_hovering: bool,
     pub over_canvas: &'a dyn Fn(egui::Pos2) -> bool,
+    /// Geseran titik aktif di atas jari; 0 = mati.
+    pub finger_offset: f32,
 }
 
 #[derive(Default)]
@@ -81,6 +104,8 @@ pub struct TouchRouter {
     tap_center: egui::Pos2,
     /// Ketukan banyak-jari yang selesai di frame ini.
     pub tap: Option<FingerTap>,
+    /// Titik aktif yang sedang digeser dari jari (untuk digambar).
+    pub lifted: Option<egui::Pos2>,
     /// Persegi kanvas frame sebelumnya.
     pub canvas: Option<egui::Rect>,
 }
@@ -205,13 +230,16 @@ impl TouchRouter {
                     if self.rejected.contains(&id) {
                         continue;
                     }
+                    let mut aim = pos;
                     if let Some(c) = self.contacts.get_mut(&id) {
                         c.pos = pos;
                         self.still &= c.start.distance(pos) <= TAP_MOVE_TOLERANCE;
+                        aim = c.aim(cx.finger_offset);
                     }
                     out.push(egui::Event::Touch { device_id, id, phase, pos, force });
                     if self.primary == Some(id) {
-                        out.push(egui::Event::PointerMoved(pos));
+                        self.lifted = (aim != pos).then_some(aim);
+                        out.push(egui::Event::PointerMoved(aim));
                     }
                 }
                 egui::TouchPhase::End | egui::TouchPhase::Cancel => {
@@ -227,8 +255,16 @@ impl TouchRouter {
                     out.push(egui::Event::Touch { device_id, id, phase, pos, force });
                     if self.primary == Some(id) {
                         self.primary = None;
+                        self.lifted = None;
                         if phase == egui::TouchPhase::End {
-                            out.push(button(false));
+                            let aim = contact
+                                .map_or(pos, |c| Contact { pos, ..c }.aim(cx.finger_offset));
+                            out.push(egui::Event::PointerButton {
+                                pos: aim,
+                                button: egui::PointerButton::Primary,
+                                pressed: false,
+                                modifiers,
+                            });
                         } else {
                             routed.cancel = true;
                         }
@@ -274,7 +310,10 @@ impl DuCADApp {
             canvas.is_some_and(|r| r.contains(pos))
                 && ctx.layer_id_at(pos).is_none_or(|l| l.order == egui::Order::Background)
         };
+        let drags_points = self.is_sketching && Self::drag_creates_points(self.tool);
+        let lift = self.layout.is_phone_sized() && self.touch_config.offset_cursor && drags_points;
         let cx = RouteInput {
+            finger_offset: if lift { CURSOR_OFFSET } else { 0.0 },
             cfg: &self.touch_config,
             modifiers: ctx.input(|i| i.modifiers),
             pencil_hovering: self.mobile.pencil_hover.is_some(),
@@ -566,6 +605,32 @@ mod tests {
         assert_eq!(rig.app.sketch().entities.len(), 0, "dua jari = urungkan");
         tap(&mut rig, 3);
         assert_eq!(rig.app.sketch().entities.len(), 1, "tiga jari = ulangi");
+    }
+
+    #[test]
+    fn a_dragged_point_ends_above_the_finger_on_phones_only() {
+        for (w, h, lift) in [(393.0, 852.0, CURSOR_OFFSET), (834.0, 1194.0, 0.0)] {
+            let mut app = DuCADApp::new_for_test();
+            app.set_sketch_plane_by_index(0);
+            app.set_tool(ToolKind::Line);
+            let screen = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(w, h));
+            let mut rig = Rig::with_screen(app, screen);
+            rig.dt = 0.02;
+            let a = pos2(120.0, 520.0);
+            rig.step(touch(1, TouchPhase::Start, a, None, true));
+            for i in 1..=8 {
+                rig.step(touch(1, TouchPhase::Move, a + egui::vec2(15.0 * i as f32, 0.0), None, true));
+            }
+            let finger = pos2(240.0, 520.0);
+            let aim = finger - egui::vec2(0.0, lift);
+            assert_eq!(rig.app.mobile.touches.lifted, (lift > 0.0).then_some(aim));
+            assert_eq!(rig.ctx.input(|i| i.pointer.latest_pos()), Some(aim));
+            rig.step(touch(1, TouchPhase::End, finger, None, true));
+            rig.step(vec![]);
+            assert_eq!(rig.app.sketch().entities.len(), 1, "garis jadi di {w}x{h}");
+            assert!(rig.app.mobile.touches.lifted.is_none());
+        }
+        assert_eq!(effective_pointer(pos2(0.0, 0.0), pos2(5.0, 0.0), 40.0), pos2(5.0, 0.0));
     }
 
     #[test]

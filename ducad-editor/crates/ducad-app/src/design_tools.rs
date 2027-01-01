@@ -6,6 +6,7 @@
 //! `set_params` milik agent. Rename juga menulis ulang `$lama` → `$baru` di
 //! setiap op yang memakainya.
 
+use ducad_ui::FitPhone;
 use ducad_engine::ops::{Op, Params};
 use ducad_engine::DesignDoc;
 use serde_json::Value;
@@ -213,6 +214,7 @@ impl DuCADApp {
             .resizable(true)
             .collapsible(false)
             .default_width(420.0)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 ui.label(egui::RichText::new(ducad_i18n::t!("params-help")).small());
                 let mut remove = None;
@@ -278,6 +280,7 @@ impl DuCADApp {
             .open(&mut open)
             .resizable(true)
             .collapsible(false)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 if rows.is_empty() {
                     ui.label(ducad_i18n::t!("inspect-empty"));

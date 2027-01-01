@@ -753,7 +753,7 @@ impl ChatPanel {
     /// supaya tidak tertutup panel; viewport sendiri tetap selebar layar agar
     /// kanvas terlihat di balik kaca.
     pub fn reserved_width(ctx: &egui::Context, state: &ChatPanelState) -> f32 {
-        if !state.open {
+        if !state.open || crate::ChromeLayout::of(ctx).is_phone_sized() {
             return 0.0;
         }
         let w = ctx
@@ -788,28 +788,39 @@ impl ChatPanel {
         let now = ui.input(|i| i.time);
         let ctx = ui.ctx().clone();
         let screen = ctx.content_rect();
-        let max_w = (screen.width() * 0.6).max(SIDEBAR_MIN_W);
-        let default_w = Self::default_width(&ctx);
         let glass = sidebar_glass();
+        let layout = crate::ChromeLayout::of(&ctx);
+        let phone = layout.is_phone_sized();
+        // Di ponsel chat memakai tempat lembar, bukan sidebar yang menggeser chrome.
+        let place = if phone {
+            layout.sheet
+        } else {
+            screen.shrink2(egui::vec2(CHROME_MARGIN_X, CHROME_MARGIN_Y))
+        };
+        let (min_w, default_w, max_w) = if phone {
+            (place.width(), place.width(), place.width())
+        } else {
+            (SIDEBAR_MIN_W, Self::default_width(&ctx), (screen.width() * 0.6).max(SIDEBAR_MIN_W))
+        };
         // Tinggi isi = tinggi layar dikurangi margin tepi, margin frame, dan
         // garis tepi frame (atas + bawah). Bila isi lebih tinggi dari ini,
         // egui mendorong jendela ke y = 0 dan memotong bagian bawahnya.
-        let content_h = (screen.height()
-            - 2.0 * CHROME_MARGIN_Y
+        let content_h = (place.height()
             - f32::from(glass.inner_margin.top + glass.inner_margin.bottom)
             - 2.0 * glass.stroke.width)
-            .max(200.0);
+            .max(if phone { 80.0 } else { 200.0 });
         egui::Window::new(t!("chat-title"))
             .enabled(crate::chrome_enabled(&ctx))
             .id(Self::area_id())
             .title_bar(false)
             .anchor(
                 egui::Align2::RIGHT_TOP,
-                egui::vec2(-CHROME_MARGIN_X, CHROME_MARGIN_Y),
+                place.right_top() - screen.right_top(),
             )
-            .resizable([true, false])
+            .order(if phone { egui::Order::Foreground } else { egui::Order::Middle })
+            .resizable([!phone, false])
             .default_width(default_w)
-            .min_width(SIDEBAR_MIN_W)
+            .min_width(min_w)
             .max_width(max_w)
             .frame(glass.transparent_flat())
             .show(&ctx, |ui| {
@@ -1058,13 +1069,16 @@ impl ChatPanel {
                                     .auto_shrink([false, false])
                                     .stick_to_bottom(true)
                                     .show(ui, |ui| {
+                                        // Target sentuh 44 poin lebih tinggi dari dua
+                                        // baris; kotaknya ikut tergulir ke bawah.
+                                        ui.spacing_mut().interact_size.y = 0.0;
                                         ui.add(
                                             egui::TextEdit::multiline(&mut state.input)
                                                 .id(composer_id)
                                                 .frame(egui::Frame::NONE)
                                                 .margin(egui::Margin::ZERO)
                                                 .hint_text(
-                                                    RichText::new(t!("chat-hint"))
+                                                    RichText::new(if layout.key_hints { t!("chat-hint") } else { t!("chat-hint-touch") })
                                                         .size(COMPOSER_FONT_PX)
                                                         .color(TEXT_MUTED),
                                                 )

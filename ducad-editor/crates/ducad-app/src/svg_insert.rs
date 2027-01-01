@@ -6,6 +6,7 @@
 //! dengan nama grup `SVG: <berkas>`, pojok kiri-bawahnya di titik asal
 //! bidang sketsa.
 
+use ducad_ui::FitPhone;
 use std::path::Path;
 
 use ducad_io::{import_svg_entities, SvgImportOptions};
@@ -94,6 +95,7 @@ impl DuCADApp {
             .resizable(false)
             .collapsible(false)
             .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 80.0))
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(ducad_i18n::t!("svg-insert-scale"));

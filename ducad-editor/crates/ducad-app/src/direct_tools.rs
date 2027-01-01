@@ -6,6 +6,7 @@
 //! dengan op `offset_face`, `delete_face`, … untuk MCP/CLI), lalu masuk undo
 //! stack model sebagai `ReplaceGeometryCommand` / `AddSolidCommand`.
 
+use ducad_ui::FitPhone;
 use ducad_core::BodyId;
 use ducad_engine::compute::direct;
 use ducad_kernel::{FaceInfo, PathSegment};
@@ -712,6 +713,7 @@ impl DuCADApp {
             .resizable(false)
             .collapsible(false)
             .default_width(320.0)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 egui::ComboBox::from_id_salt("direct-tool")
                     .selected_text(tool.label())

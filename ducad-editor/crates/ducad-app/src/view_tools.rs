@@ -6,6 +6,7 @@
 //! volume bertambah tampil hijau, volume hilang merah, lewat jalur ghost
 //! yang sama dengan proposal agent.
 
+use ducad_ui::FitPhone;
 use std::sync::Arc;
 
 use ducad_engine::diff::{diff_against_snapshot, snapshot_model, BodyDiff, ModelSnapshot};
@@ -148,6 +149,7 @@ impl DuCADApp {
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 ui.label(ducad_i18n::t!("png-view"));
                 ui.horizontal_wrapped(|ui| {
@@ -185,6 +187,7 @@ impl DuCADApp {
             .open(&mut open)
             .resizable(true)
             .collapsible(false)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 ui.label(egui::RichText::new(ducad_i18n::t!("compare-help")).small());
                 ui.horizontal(|ui| {

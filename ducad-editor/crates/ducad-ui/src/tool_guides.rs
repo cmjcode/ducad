@@ -81,6 +81,12 @@ impl ToolGuides {
             return;
         }
 
+        // Kartu 310 poin menutup hampir seluruh kanvas ponsel; langkahnya
+        // tetap terbaca di baris status.
+        if crate::ChromeLayout::of(ui.ctx()).is_phone_sized() {
+            return;
+        }
+
         ui.ctx().request_repaint();
 
         let card_rect = Self::card_rect(ui.ctx(), canvas_rect, Vec2::new(310.0, 148.0));
@@ -236,6 +242,12 @@ impl ToolGuides {
         has_selection: bool,
         time: f64,
     ) {
+        // Kartu 310 poin menutup hampir seluruh kanvas ponsel; langkahnya
+        // tetap terbaca di baris status.
+        if crate::ChromeLayout::of(ui.ctx()).is_phone_sized() {
+            return;
+        }
+
         ui.ctx().request_repaint();
 
         let card_rect = Self::card_rect(ui.ctx(), canvas_rect, Vec2::new(320.0, 152.0));

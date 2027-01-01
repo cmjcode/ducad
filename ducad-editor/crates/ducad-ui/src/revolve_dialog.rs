@@ -5,6 +5,7 @@
 //!    (pilihan preset sumbu, sudut putaran, status deteksi profil).
 //! 2. `AlertModal`: Modal popup peringatan untuk operasi yang gagal atau salah pakai.
 
+use crate::bottom_sheet::FitPhone;
 use ducad_i18n::t;
 use egui::{Align2, Color32, RichText, Vec2, Window};
 use egui_icons::icons::{
@@ -99,6 +100,7 @@ impl RevolveDialog {
             .collapsible(false)
             .frame(glass_frame().transparent_flat())
             .fixed_size(Vec2::new(420.0, 480.0))
+            .fit_phone(ctx)
             .show(ctx, |ui| crate::theme::glass_window(ui, window_area_id, |ui| {
                 ui.add_space(4.0);
 
@@ -390,7 +392,7 @@ impl AlertModal {
         let modal = egui::Modal::new(egui::Id::unique("ducad-alert-modal"))
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| glass_frame().show(ui, |ui| {
-                ui.set_width(400.0);
+                ui.set_width(ui.available_width().min(400.0));
                 ui.add_space(4.0);
 
                 ui.horizontal(|ui| {

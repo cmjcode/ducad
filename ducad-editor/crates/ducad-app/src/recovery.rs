@@ -239,7 +239,7 @@ impl crate::app::DuCADApp {
         // Modal: pengguna harus memutuskan pulihkan/buang/tutup dulu.
         let modal = egui::Modal::new(egui::Id::unique("ducad-recovery-modal"))
             .show(ctx, |ui| {
-                ui.set_max_width(460.0);
+                ui.set_max_width((ui.ctx().content_rect().width() - 48.0).min(460.0));
                 ui.horizontal(|ui| {
                     ui.strong(ducad_i18n::t!("recovery-title"));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

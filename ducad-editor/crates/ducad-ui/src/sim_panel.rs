@@ -212,7 +212,7 @@ impl SimPanel {
     pub fn show(&mut self, ui: &mut Ui, data: &SimPanelData) -> Option<SimPanelEvent> {
         let mut event = None;
         glass_frame().show(ui, |ui| {
-            ui.set_width(PANEL_W);
+            ui.set_width(crate::bottom_sheet::panel_width(ui, PANEL_W));
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(t!("sim-title")).strong().color(TEXT_PRIMARY));
@@ -581,7 +581,7 @@ pub fn turbo_color(t: f32) -> Color32 {
 }
 
 fn legend_bar(ui: &mut Ui, lo: f64, hi: f64, overlay: SimOverlayUi) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(PANEL_W - 16.0, 12.0), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new((PANEL_W - 16.0).min(ui.available_width()), 12.0), egui::Sense::hover());
     let painter = ui.painter_at(rect);
     let bands = 48;
     for i in 0..bands {

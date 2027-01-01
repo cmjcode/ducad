@@ -78,6 +78,10 @@ pub struct MobileState {
     pub press_from_touch: bool,
     /// Keypad ringkas pengganti keyboard sistem (hanya aktif di iPad).
     pub keyboard: ducad_ui::CompactKeyboard,
+    /// Tepi bawah bilah mengambang ponsel frame ini.
+    pub float_bottom: Option<f32>,
+    /// Laci yang sedang memakai lembar (hanya tata letak ponsel).
+    pub sheet: Option<crate::phone_layout::SheetKind>,
     /// Keyboard sistem sedang diminta tampil (bukan keypad ringkas).
     pub system_keyboard: bool,
 }

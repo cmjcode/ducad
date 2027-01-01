@@ -17,7 +17,7 @@ fn frame(ctx: &egui::Context, events: Vec<egui::Event>) -> (Vec<(String, egui::R
     };
     let mut closed = false;
     let mut out = ctx.run_ui(input, |ui| {
-        closed = CanvasHud::show_next_action(ui, ANCHOR, TEXT);
+        closed = CanvasHud::show_next_action(ui, ANCHOR, ui.max_rect().right(), TEXT);
     });
     out.textures_delta.clear();
     let mut texts = Vec::new();

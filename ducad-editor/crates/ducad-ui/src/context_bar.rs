@@ -315,7 +315,9 @@ impl ContextActionBar {
             .with("sketch-context-row-width")
             .with((has_closed_profile, selected_count >= 2, icon_sz as i32));
         let natural_width: f32 = ui.ctx().data(|d| d.get_temp(width_id)).unwrap_or(0.0);
-        let wrap = natural_width > max_width;
+        let phone = crate::ChromeLayout::of(ui.ctx()).is_phone_sized();
+        // Di ponsel satu baris yang digulir (`phone_row`), bukan dibungkus.
+        let wrap = !phone && natural_width > max_width;
 
         pill_frame().show(ui, |ui| {
             if wrap {

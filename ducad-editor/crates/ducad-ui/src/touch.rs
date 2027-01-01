@@ -81,6 +81,11 @@ impl TouchDesignMode {
     }
 }
 
+#[cfg(feature = "serde")]
+fn default_offset_cursor() -> bool {
+    true
+}
+
 /// Konfigurasi lengkap untuk Touch Design & Apple Pencil.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -95,6 +100,9 @@ pub struct TouchDesignConfig {
     pub pencil_snap_distance: f64,
     /// Apakah filter penolakan telapak tangan (Palm Rejection) aktif.
     pub palm_rejection: bool,
+    /// Di ponsel: titik seretan digeser ke atas jari supaya tidak tertutup.
+    #[cfg_attr(feature = "serde", serde(default = "default_offset_cursor"))]
+    pub offset_cursor: bool,
     /// Sensitivitas tekanan Apple Pencil untuk goresan/feedback.
     pub pressure_enabled: bool,
 }
@@ -107,6 +115,7 @@ impl Default for TouchDesignConfig {
             finger_snap_distance: 24.0,
             pencil_snap_distance: 12.0,
             palm_rejection: true,
+            offset_cursor: true,
             pressure_enabled: true,
         }
     }

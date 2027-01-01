@@ -5,6 +5,7 @@
 //! - ganti nama & aktifkan komponen (4.5), komponen dari body (4.6);
 //! - capture/revert posisi (4.7), contact set (4.8), salin occurrence (4.10).
 
+use ducad_ui::FitPhone;
 use std::collections::HashMap;
 
 use ducad_core::assembly::{AssemblyInstanceId, JointKind, MateTarget, MateTargetKind};
@@ -1005,6 +1006,7 @@ impl DuCADApp {
             .collapsible(true)
             .resizable(true)
             .default_width(380.0)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical().max_height(520.0).show(ui, |ui| {
                     // --- Joint ---

@@ -2945,3 +2945,14 @@ photo-paused-hot = Render foto dijeda: perangkat terlalu panas
 palette-perf-hud = HUD Performa
 perf-hud = { $frames } frame/dtk · CPU { $mean } ms (puncak { $worst }) · memori puncak { $memory } MB · { $power }
 cmd-share-stl = Bagikan STL…
+
+# Menu ponsel (WP8)
+panel-items = Objek & body
+panel-style = Gaya & layer
+panel-cmf = Material & warna
+panel-lighting = Pencahayaan studio
+panel-account = Akun DUCAD
+topbar-more = Menu lainnya
+next-hint-save-touch = Model ini belum pernah disimpan: buka menu, lalu Simpan.
+chat-hint-touch = Mis. "buat bracket L 60×40×5 dengan 2 lubang M5"
+touch-offset-cursor = Kursor di atas jari

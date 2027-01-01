@@ -12,7 +12,8 @@ use crate::theme::{MIN_TOUCH_TARGET, TOUCH_TARGET_IPAD};
 pub enum LayoutClass {
     /// Lebar < 600: iPhone potret, iPad Slide Over.
     Compact,
-    /// Lebar cukup tetapi tinggi < 500: iPhone lanskap.
+    /// Tinggi < 500 dan lebih lebar dari tingginya: iPhone lanskap, termasuk
+    /// yang lebarnya tinggal < 600 setelah dikurangi safe area.
     CompactHeight,
     /// iPad dan desktop.
     #[default]
@@ -20,10 +21,10 @@ pub enum LayoutClass {
 }
 
 pub fn layout_class(content: Vec2) -> LayoutClass {
-    if content.x < 600.0 {
-        LayoutClass::Compact
-    } else if content.y < 500.0 {
+    if content.y < 500.0 && content.x > content.y {
         LayoutClass::CompactHeight
+    } else if content.x < 600.0 {
+        LayoutClass::Compact
     } else {
         LayoutClass::Regular
     }
@@ -38,11 +39,15 @@ pub struct ChromeLayout {
     pub touch: f32,
     /// Tampilkan pintasan keyboard di label. Mati bila tidak ada keyboard.
     pub key_hints: bool,
+    /// Keyboard sistem atau keypad sedang memakan sebagian besar layar.
+    pub keyboard: bool,
+    /// Ruang terbesar untuk lembar (`bottom_sheet`): di bawah header.
+    pub sheet: Rect,
 }
 
 impl Default for ChromeLayout {
     fn default() -> Self {
-        Self { class: LayoutClass::Regular, content: Rect::EVERYTHING, touch: MIN_TOUCH_TARGET, key_hints: true }
+        Self { class: LayoutClass::Regular, content: Rect::EVERYTHING, touch: MIN_TOUCH_TARGET, key_hints: true, keyboard: false, sheet: Rect::EVERYTHING }
     }
 }
 
@@ -55,7 +60,21 @@ impl ChromeLayout {
             content,
             touch: if large_targets { TOUCH_TARGET_IPAD } else { MIN_TOUCH_TARGET },
             key_hints: true,
+            keyboard: window.y - content.height() > 100.0,
+            sheet: Rect::NOTHING,
         }
+    }
+
+    /// Ruang lembar di bawah `top`: selebar layar di potret, kolom kanan di
+    /// lanskap.
+    pub fn with_sheet_below(mut self, top: f32) -> Self {
+        let area = self.content.shrink(8.0);
+        let left = match self.class {
+            LayoutClass::Compact => area.left(),
+            _ => area.right() - (area.width() * 0.45).min(320.0),
+        };
+        self.sheet = Rect::from_min_max(egui::pos2(left, top.min(area.bottom())), area.max);
+        self
     }
 
     pub fn publish(self, ctx: &Context) {
@@ -107,6 +126,7 @@ mod tests {
             (440.0, 956.0, Compact),
             (375.0, 1194.0, Compact),
             (667.0, 375.0, CompactHeight),
+            (549.0, 354.0, CompactHeight),
             (852.0, 393.0, CompactHeight),
             (956.0, 440.0, CompactHeight),
             (744.0, 1133.0, Regular),

@@ -3,6 +3,7 @@
 //! perintah palette) membuka popup; isi baru dirender ulang di posisi kiri-atas
 //! yang sama dan mengganti glyph lama dalam SATU langkah undo.
 
+use ducad_ui::FitPhone;
 use ducad_sketch::{translate_entity, Entity, EntityId, ReplaceEntities};
 use glam::DVec2;
 
@@ -116,6 +117,7 @@ impl DuCADApp {
             .resizable(false)
             .collapsible(false)
             .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 80.0))
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 ui.add(egui::TextEdit::multiline(&mut self.text_edit.input).desired_rows(2));
                 ui.horizontal(|ui| {

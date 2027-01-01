@@ -6,6 +6,7 @@
 //! saat dianalisis. Interferensi per frame memakai geometri yang dipindah
 //! sesuai pose tiap frame.
 
+use ducad_ui::FitPhone;
 use std::collections::HashMap;
 
 use ducad_core::assembly::{AssemblyInstanceId, AssemblyTree};
@@ -292,6 +293,7 @@ impl DuCADApp {
             .collapsible(false)
             .resizable(true)
             .default_width(460.0)
+            .fit_phone(ctx)
             .show(ctx, |ui| {
                 if studies.is_empty() {
                     ui.label(egui::RichText::new(ducad_i18n::t!("motion-empty")).small());

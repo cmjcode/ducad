@@ -18,6 +18,7 @@ use eframe::egui_wgpu;
 use glam::{DVec2, Vec3};
 use slotmap::Key;
 
+use crate::phone_layout::PanelHost;
 use crate::save_flow::ReplaceAction;
 use crate::import_worker::ImportWorker;
 use crate::model::ModelDoc;
@@ -1585,7 +1586,10 @@ impl DuCADApp {
         let large_targets =
             crate::platform::touch_first(screen.width()) || self.touch_config.is_finger_design();
         let window = (screen - self.mobile.insets).size();
-        self.layout = ducad_ui::ChromeLayout::new(ctx.content_rect(), window, large_targets);
+        let content = self.space_beside_keypad(ctx.content_rect(), window);
+        let layout = ducad_ui::ChromeLayout::new(content, window, large_targets);
+        let header_h = TopBar::bar_height(self.icon_size, layout.touch) + 12.0;
+        self.layout = layout.with_sheet_below(content.min.y + 10.0 + header_h + 8.0);
         self.layout.key_hints = crate::platform::key_hints();
         self.layout.publish(ctx);
         let visuals = (self.theme, self.layout.touch);
@@ -1597,6 +1601,9 @@ impl DuCADApp {
 
     /// Tepi bawah laci dan panel kanan: tepat di atas pil zoom.
     pub fn drawer_bottom(&self, screen_rect: egui::Rect) -> f32 {
+        if self.layout.is_phone_sized() {
+            return self.mobile.float_bottom.unwrap_or(self.layout.sheet.center().y);
+        }
         screen_rect.max.y - 62.0 - (self.layout.touch - 34.0).max(0.0)
     }
 
@@ -2082,6 +2089,7 @@ impl eframe::App for DuCADApp {
         let ctx = ui.ctx().clone();
         self.poll_mobile(&ctx);
         self.sync_layout(&ctx);
+        self.sync_sheet(&ctx);
         self.show_perf_hud(&ctx, frame);
 
         // Keadaan Liquid Glass untuk frame ini. Kaca menyampel scene 3D, jadi
@@ -2260,7 +2268,24 @@ impl eframe::App for DuCADApp {
             egui::pos2(topbar_x, screen_rect.min.y + 10.0),
             egui::vec2(topbar_w, TopBar::bar_height(self.icon_size, self.layout.touch) + 10.0),
         );
-        CanvasHud::set_header_band(&ctx, header_band);
+        // Ponsel: header tinggal di tempatnya, HUD tool di baris sendiri di
+        // bawahnya; di lanskap di antara strip alat dan lembar samping.
+        let phone = self.phone_bars(&ctx);
+        self.mobile.float_bottom = phone.and_then(|p| p.float_bottom);
+        let portrait = self.layout.class == ducad_ui::LayoutClass::Compact;
+        let rail_w = ducad_ui::rail_button_side(self.icon_size, self.layout.touch) + 20.0;
+        let mut floats = phone.map_or(screen_rect, |p| p.work);
+        if phone.is_some() && !portrait {
+            floats.min.x += rail_w;
+        }
+        let hud_band = match phone {
+            Some(p) => egui::Rect::from_min_size(
+                egui::pos2(floats.min.x + 8.0, p.top + 10.0),
+                egui::vec2(floats.width() - 16.0, self.layout.touch + 4.0),
+            ),
+            None => header_band,
+        };
+        CanvasHud::set_header_band(&ctx, hud_band);
 
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
@@ -2278,7 +2303,17 @@ impl eframe::App for DuCADApp {
         let chrome_on = self.chrome_enabled();
         let camera_on = self.camera_controls_enabled();
 
-        let screen_center_x = screen_rect.center().x;
+        let screen_center_x = floats.center().x;
+        let host = PanelHost { ctx: ctx.clone(), enabled: chrome_on };
+        let hud_active = CanvasHud::active_header_hud_width(&ctx).is_some();
+        let below_header =
+            match phone {
+                Some(_) if hud_active => hud_band.max.y,
+                Some(p) => p.top,
+                None => header_band.max.y,
+            };
+        let covered = phone.is_some_and(|p| p.covered);
+        self.show_offset_cursor(&ctx);
 
         let doc_name = self
             .current_file_path
@@ -2345,6 +2380,10 @@ impl eframe::App for DuCADApp {
             chat_open: self.chat.panel.open,
             bridge_clients: self.bridge.enabled.then(|| self.bridge.client_count()),
             updates_enabled: self.update.enabled(),
+            pencil: !crate::platform::is_phone(),
+            can_undo: self.can_undo(),
+            can_redo: self.can_redo(),
+            open_panels: self.open_topbar_panels(),
             ai_on_device: (!crate::assist_ui::backend_name().is_empty()).then_some(
                 self.ai.privacy == crate::assist_ui::AiPrivacy::OfflineOnly,
             ),
@@ -2354,7 +2393,7 @@ impl eframe::App for DuCADApp {
         // di tablet; top bar disembunyikan selama HUD tampil dan muncul
         // kembali begitu tool/HUD-nya selesai. Di desktop hanya bila HUD tidak
         // muat di celah antara kelompok tombol kiri dan kanan.
-        let hide_topbar = CanvasHud::should_hide_top_bar(
+        let hide_topbar = phone.is_none() && CanvasHud::should_hide_top_bar(
             CanvasHud::active_header_hud_width(&ctx),
             is_ipad,
             TopBar::last_free_center_width(&ctx),
@@ -2379,6 +2418,9 @@ impl eframe::App for DuCADApp {
                             TopBarEvent::HomeClicked => {
                                 self.request_replace(ReplaceAction::New);
                             }
+                            TopBarEvent::Undo => self.undo(),
+                            TopBarEvent::Redo => self.redo(),
+                            TopBarEvent::TogglePanel(panel) => self.toggle_topbar_panel(panel),
                             TopBarEvent::Zoom(zoom) => self.apply_topbar_zoom(zoom),
                             TopBarEvent::SetUnit(u) => {
                                 self.unit = u;
@@ -2494,6 +2536,10 @@ impl eframe::App for DuCADApp {
                                 self.device_prefs_changed();
                                 self.model_status = Some(format!("Mode Sentuh aktif: {}", next.label()));
                             }
+                            TopBarEvent::ToggleOffsetCursor => {
+                                self.touch_config.offset_cursor = !self.touch_config.offset_cursor;
+                                self.device_prefs_changed();
+                            }
                             TopBarEvent::ToggleChecksPanel => {
                                 self.checks.panel_open = !self.checks.panel_open;
                             }
@@ -2521,12 +2567,7 @@ impl eframe::App for DuCADApp {
 
             if self.checks.panel_open {
                 let top = header_band.max.y + 8.0;
-                let panel_event = egui::Area::new(egui::Id::unique("ducad-checks-panel-area"))
-                    .enabled(chrome_on)
-                    .fixed_pos(egui::pos2(screen_rect.max.x - 16.0, top))
-                    .pivot(egui::Align2::RIGHT_TOP)
-                    .order(egui::Order::Foreground)
-                    .show(&ctx, |ui| ducad_ui::ChecksPanel::show(ui, &check_rows))
+                let panel_event = host.show("ducad-checks-panel-area", egui::pos2(screen_rect.max.x - 16.0, top), egui::Align2::RIGHT_TOP, |ui| ducad_ui::ChecksPanel::show(ui, &check_rows))
                     .inner;
                 match panel_event {
                     Some(ducad_ui::ChecksPanelEvent::RowClicked(i)) => self.focus_check(i),
@@ -2540,12 +2581,7 @@ impl eframe::App for DuCADApp {
                 let top = header_band.max.y + 8.0;
                 let data = self.sim_panel_data();
                 let mut panel = std::mem::take(&mut self.sim.panel);
-                let panel_event = egui::Area::new(egui::Id::unique("ducad-sim-panel-area"))
-                    .enabled(chrome_on)
-                    .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
-                    .pivot(egui::Align2::LEFT_TOP)
-                    .order(egui::Order::Foreground)
-                    .show(&ctx, |ui| panel.show(ui, &data))
+                let panel_event = host.show("ducad-sim-panel-area", egui::pos2(screen_rect.min.x + 72.0, top), egui::Align2::LEFT_TOP, |ui| panel.show(ui, &data))
                     .inner;
                 self.sim.panel = panel;
                 if let Some(ev) = panel_event {
@@ -2558,12 +2594,7 @@ impl eframe::App for DuCADApp {
                 let top = header_band.max.y + 8.0;
                 let data = self.industry_panel_data();
                 let mut panel = std::mem::take(&mut self.industry.panel);
-                let panel_event = egui::Area::new(egui::Id::unique("ducad-industry-panel-area"))
-                    .enabled(chrome_on)
-                    .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
-                    .pivot(egui::Align2::LEFT_TOP)
-                    .order(egui::Order::Foreground)
-                    .show(&ctx, |ui| panel.show(ui, &data))
+                let panel_event = host.show("ducad-industry-panel-area", egui::pos2(screen_rect.min.x + 72.0, top), egui::Align2::LEFT_TOP, |ui| panel.show(ui, &data))
                     .inner;
                 self.industry.panel = panel;
                 if let Some(ev) = panel_event {
@@ -2576,12 +2607,7 @@ impl eframe::App for DuCADApp {
                 let top = header_band.max.y + 8.0;
                 let data = self.review_panel_data();
                 let mut panel = std::mem::take(&mut self.review.panel);
-                let panel_event = egui::Area::new(egui::Id::unique("ducad-review-panel-area"))
-                    .enabled(chrome_on)
-                    .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
-                    .pivot(egui::Align2::LEFT_TOP)
-                    .order(egui::Order::Foreground)
-                    .show(&ctx, |ui| panel.show(ui, &data))
+                let panel_event = host.show("ducad-review-panel-area", egui::pos2(screen_rect.min.x + 72.0, top), egui::Align2::LEFT_TOP, |ui| panel.show(ui, &data))
                     .inner;
                 self.review.panel = panel;
                 if let Some(ev) = panel_event {
@@ -2594,12 +2620,7 @@ impl eframe::App for DuCADApp {
                 let top = header_band.max.y + 8.0;
                 let data = self.verify_panel_data();
                 let mut panel = std::mem::take(&mut self.verify.panel);
-                let panel_event = egui::Area::new(egui::Id::unique("ducad-verify-panel-area"))
-                    .enabled(chrome_on)
-                    .fixed_pos(egui::pos2(screen_rect.min.x + 72.0, top))
-                    .pivot(egui::Align2::LEFT_TOP)
-                    .order(egui::Order::Foreground)
-                    .show(&ctx, |ui| panel.show(ui, &data))
+                let panel_event = host.show("ducad-verify-panel-area", egui::pos2(screen_rect.min.x + 72.0, top), egui::Align2::LEFT_TOP, |ui| panel.show(ui, &data))
                     .inner;
                 self.verify.panel = panel;
                 if let Some(ev) = panel_event {
@@ -2617,12 +2638,7 @@ impl eframe::App for DuCADApp {
                 };
                 let data = self.mass_panel_data();
                 let mut panel = std::mem::take(&mut self.mass.panel);
-                let panel_event = egui::Area::new(egui::Id::unique("ducad-mass-panel-area"))
-                    .enabled(chrome_on)
-                    .fixed_pos(egui::pos2(right, top))
-                    .pivot(egui::Align2::RIGHT_TOP)
-                    .order(egui::Order::Foreground)
-                    .show(&ctx, |ui| panel.show(ui, &data))
+                let panel_event = host.show("ducad-mass-panel-area", egui::pos2(right, top), egui::Align2::RIGHT_TOP, |ui| panel.show(ui, &data))
                     .inner;
                 self.mass.panel = panel;
                 if let Some(ev) = panel_event {
@@ -2640,12 +2656,25 @@ impl eframe::App for DuCADApp {
             // yang pendek, tombol paling bawah (Datum, Loft) dulu menumpuk kartu.
             let rail_bounds = self.rail_bounds(&ctx, screen_rect, header_band);
             self.left_toolbar.max_length = rail_bounds.height() - 16.0;
+            let (rail_pos, rail_pivot, rail_size) = match phone.and_then(|p| p.strip_bottom) {
+                Some(bottom) => {
+                    self.left_toolbar.max_length = screen_rect.width() - 24.0;
+                    let pos = egui::pos2(screen_rect.center().x, bottom);
+                    (pos, egui::Align2::CENTER_BOTTOM, egui::vec2(screen_rect.width() - 16.0, 60.0))
+                }
+                None => (
+                    egui::pos2(screen_rect.min.x + 12.0, rail_bounds.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    egui::vec2(60.0, 460.0),
+                ),
+            };
+            if !portrait || phone.is_some_and(|p| p.strip_bottom.is_some()) {
             let left_toolbar_resp = egui::Area::new(egui::Id::unique("ducad-left-toolbar-area"))
                 .enabled(chrome_on)
-                .fixed_pos(egui::pos2(screen_rect.min.x + 12.0, rail_bounds.center().y))
-                .pivot(egui::Align2::LEFT_CENTER)
+                .fixed_pos(rail_pos)
+                .pivot(rail_pivot)
                 .constrain_to(rail_bounds)
-                .default_size(egui::vec2(60.0, 460.0))
+                .default_size(rail_size)
                 .sizing_pass(left_toolbar_force_resize)
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
@@ -2690,6 +2719,7 @@ impl eframe::App for DuCADApp {
                 left_toolbar_resp.response.rect,
             );
             left_rail = Some(left_toolbar_resp.response.rect);
+            }
         }
 
         let entities_2d: Vec<Entity2dItemInfo> = self
@@ -2827,6 +2857,12 @@ impl eframe::App for DuCADApp {
         } else {
             screen_avail_h
         };
+        // Laci di dalam lembar mengisi lembarnya, bukan layar.
+        let max_drawer_h = if phone.is_some() {
+            (ducad_ui::BottomSheet::content_height(&ctx) - 16.0).max(300.0)
+        } else {
+            max_drawer_h
+        };
 
         // Semua drawer kanan bawah dijangkar di sebelah kiri rail ikon vertikal
         // (`drawer_right_x`), bukan di tepi layar, supaya tidak menutupi rail.
@@ -2839,12 +2875,7 @@ impl eframe::App for DuCADApp {
         if self.items_drawer_open {
             let folder_pos = egui::pos2(drawer_right_x, folder_bottom_y);
 
-            let area_resp = egui::Area::new(egui::Id::unique("ducad-items-drawer-area"))
-                .enabled(chrome_on)
-                .fixed_pos(folder_pos)
-                .pivot(egui::Align2::RIGHT_BOTTOM)
-                .order(egui::Order::Foreground)
-                .show(&ctx, |ui| {
+            let area_resp = host.show("ducad-items-drawer-area", folder_pos, egui::Align2::RIGHT_BOTTOM, |ui| {
                     let diff = if self.is_sketching {
                         if self.selected.is_empty() {
                             ducad_ui::StyleDiff::from_styles(std::slice::from_ref(&self.vector_state.last_style))
@@ -2892,7 +2923,11 @@ impl eframe::App for DuCADApp {
                         None
                     };
 
-                    let items_drawer_max_h = (folder_bottom_y - (screen_rect.min.y + 56.0)).max(300.0);
+                    let items_drawer_max_h = if phone.is_some() {
+                        max_drawer_h
+                    } else {
+                        (folder_bottom_y - (screen_rect.min.y + 56.0)).max(300.0)
+                    };
                     if let Some(ev) = self.items_drawer.show(ui, &entities_2d, &bodies, items_drawer_max_h, folder_bottom_y, vector_ctx) {
                         match ev {
                             ItemsDrawerEvent::ToggleBodyVisibility(raw_id) => {
@@ -3170,7 +3205,7 @@ impl eframe::App for DuCADApp {
                     }
                 });
 
-            folder_top_y = Some(area_resp.response.rect.min.y);
+            folder_top_y = Some(area_resp.rect.min.y);
         }
 
         // Popup Akun DUCAD / Cloud Sync
@@ -3252,12 +3287,7 @@ impl eframe::App for DuCADApp {
                 .collect();
             let datum_items = self.datum_drawer_items();
 
-            let planes_area_resp = egui::Area::new(egui::Id::unique("ducad-planes-drawer-area"))
-                .enabled(chrome_on)
-                .fixed_pos(planes_pos)
-                .pivot(egui::Align2::RIGHT_BOTTOM)
-                .order(egui::Order::Foreground)
-                .show(&ctx, |ui| {
+            let planes_area_resp = host.show("ducad-planes-drawer-area", planes_pos, egui::Align2::RIGHT_BOTTOM, |ui| {
                     if let Some(ev) = self.planes_drawer.show(
                         ui,
                         &all_planes_info,
@@ -3303,7 +3333,7 @@ impl eframe::App for DuCADApp {
                     }
                 });
 
-            planes_top_y = Some(planes_area_resp.response.rect.min.y);
+            planes_top_y = Some(planes_area_resp.rect.min.y);
         }
 
         // 3. Unified Feature Tree & History Drawer (Pojok Kanan Bawah)
@@ -3318,12 +3348,7 @@ impl eframe::App for DuCADApp {
             };
             let feat_pos = egui::pos2(drawer_right_x, feat_bottom_y);
 
-            let feat_area_resp = egui::Area::new(egui::Id::unique("ducad-feature-tree-drawer-area"))
-                .enabled(chrome_on)
-                .fixed_pos(feat_pos)
-                .pivot(egui::Align2::RIGHT_BOTTOM)
-                .order(egui::Order::Foreground)
-                .show(&ctx, |ui| {
+            let feat_area_resp = host.show("ducad-feature-tree-drawer-area", feat_pos, egui::Align2::RIGHT_BOTTOM, |ui| {
                     let needs_regen = self.parametric_dag.needs_regeneration();
                     let (dependents, parents) = self
                         .feature_tree_drawer
@@ -3445,7 +3470,7 @@ impl eframe::App for DuCADApp {
                     }
                 });
 
-            feat_tree_top_y = Some(feat_area_resp.response.rect.min.y);
+            feat_tree_top_y = Some(feat_area_resp.rect.min.y);
         }
 
         // 3.5. Assembly Tree & Mate Constraints Drawer (Pojok Kanan Bawah)
@@ -3463,12 +3488,7 @@ impl eframe::App for DuCADApp {
             };
             let assem_pos = egui::pos2(drawer_right_x, assem_bottom_y);
 
-            let assem_area_resp = egui::Area::new(egui::Id::unique("ducad-assembly-drawer-area"))
-                .enabled(chrome_on)
-                .fixed_pos(assem_pos)
-                .pivot(egui::Align2::RIGHT_BOTTOM)
-                .order(egui::Order::Foreground)
-                .show(&ctx, |ui| {
+            let assem_area_resp = host.show("ducad-assembly-drawer-area", assem_pos, egui::Align2::RIGHT_BOTTOM, |ui| {
                     let evs = self.assembly_drawer.show(
                         ui,
                         &self.assembly_tree,
@@ -3690,7 +3710,7 @@ impl eframe::App for DuCADApp {
                     }
                 });
 
-            assem_top_y = Some(assem_area_resp.response.rect.min.y);
+            assem_top_y = Some(assem_area_resp.rect.min.y);
         }
 
         // 4. Draft Analysis Inspector Window (Tersusun rapi di atas Folder/Planes/FeatureTree/Assembly drawer)
@@ -3715,12 +3735,7 @@ impl eframe::App for DuCADApp {
                 blend: self.draft_config.blend,
             };
 
-            let draft_area_resp = egui::Area::new(egui::Id::unique("ducad-draft-heatmap-area"))
-                .enabled(chrome_on)
-                .fixed_pos(draft_pos)
-                .pivot(egui::Align2::RIGHT_BOTTOM)
-                .order(egui::Order::Foreground)
-                .show(&ctx, |ui| {
+            let draft_area_resp = host.show("ducad-draft-heatmap-area", draft_pos, egui::Align2::RIGHT_BOTTOM, |ui| {
                     if let Some(ev) = DraftAnalysisPopup::show(ui, &mut draft_state) {
                         match ev {
                             ToolPopupEvent::UpdateDraftInspection {
@@ -3740,7 +3755,7 @@ impl eframe::App for DuCADApp {
                     }
                 });
 
-            draft_top_y = Some(draft_area_resp.response.rect.min.y);
+            draft_top_y = Some(draft_area_resp.rect.min.y);
         }
 
         // 5. Preset Material Industri & CMF Drawer (Pojok Kanan Bawah)
@@ -3773,12 +3788,7 @@ impl eframe::App for DuCADApp {
                 (ducad_core::Material::default(), None, 0)
             };
 
-            let cmf_area_resp = egui::Area::new(egui::Id::unique("ducad-cmf-drawer-area"))
-                .enabled(chrome_on)
-                .fixed_pos(cmf_pos)
-                .pivot(egui::Align2::RIGHT_BOTTOM)
-                .order(egui::Order::Foreground)
-                .show(&ctx, |ui| {
+            let cmf_area_resp = host.show("ducad-cmf-drawer-area", cmf_pos, egui::Align2::RIGHT_BOTTOM, |ui| {
                     if let Some(ev) = self.cmf_drawer.show(
                         ui,
                         &cur_mat,
@@ -3812,7 +3822,7 @@ impl eframe::App for DuCADApp {
                     }
                 });
 
-            cmf_top_y = Some(cmf_area_resp.response.rect.min.y);
+            cmf_top_y = Some(cmf_area_resp.rect.min.y);
         }
 
         // 6. Studio Lighting & SSAO Drawer (Pojok Kanan Bawah)
@@ -3842,12 +3852,7 @@ impl eframe::App for DuCADApp {
                 ducad_render::StudioPreset::DramaticDark => ducad_ui::StudioLightingPresetUi::DramaticDark,
             };
 
-            let lighting_area_resp = egui::Area::new(egui::Id::unique("ducad-lighting-drawer-area"))
-                .enabled(chrome_on)
-                .fixed_pos(lighting_pos)
-                .pivot(egui::Align2::RIGHT_BOTTOM)
-                .order(egui::Order::Foreground)
-                .show(&ctx, |ui| {
+            let lighting_area_resp = host.show("ducad-lighting-drawer-area", lighting_pos, egui::Align2::RIGHT_BOTTOM, |ui| {
                     if let Some(ev) = self.lighting_drawer.show(
                         ui,
                         preset_ui,
@@ -3925,7 +3930,7 @@ impl eframe::App for DuCADApp {
                     }
                 });
 
-            lighting_top_y = Some(lighting_area_resp.response.rect.min.y);
+            lighting_top_y = Some(lighting_area_resp.rect.min.y);
         }
 
         // Posisi anchor bottom untuk Tool Popups (Helix, Text, Hole Wizard, dll) yang tersusun rapi di atas drawer aktif
@@ -3954,6 +3959,7 @@ impl eframe::App for DuCADApp {
             let rail_pos = egui::pos2(screen_rect.max.x - RIGHT_RAIL_MARGIN, right_bounds.center().y);
             let icon_sz = self.icon_size.clamp(12.0, 18.0);
             let btn_side = ducad_ui::rail_button_side(icon_sz, self.layout.touch);
+            if phone.is_none() {
             egui::Area::new(egui::Id::unique("ducad-right-rail"))
                 .enabled(chrome_on)
                 .fixed_pos(rail_pos)
@@ -4137,9 +4143,11 @@ impl eframe::App for DuCADApp {
                     });
                 });
 
+            }
+
             // 3. Pil zoom di pojok kanan bawah (dipindah dari header): satu kapsul kaca
             //    berisi −, persentase, + . Drawer menumpuk di atasnya (`folder_bottom_y`).
-            {
+            if phone.is_none() {
                 let pill_pos = egui::pos2(screen_rect.max.x - 16.0, screen_rect.max.y - 16.0);
                 let pill_h = (icon_sz + 18.0).max(34.0).max(self.layout.touch);
                 egui::Area::new(egui::Id::unique("ducad-bottom-right-zoom-pill"))
@@ -4237,10 +4245,17 @@ impl eframe::App for DuCADApp {
             let viewcube_margin_top = 16.0;
             let viewcube_y = (topbar_bottom_y + viewcube_margin_top + 42.0).max(screen_rect.min.y + 102.0);
             let viewcube_x = screen_rect.max.x - topbar_margin_right - 42.0;
-            let viewcube_pos = egui::pos2(viewcube_x, viewcube_y);
+            let (viewcube_pos, viewcube_half) = if phone.is_some() {
+                (egui::pos2(floats.max.x - 40.0, below_header + 42.0), 32.0)
+            } else {
+                (egui::pos2(viewcube_x, viewcube_y), 42.0)
+            };
+            if !covered {
+            self.viewcube.set_size(if phone.is_some() { 40.0 } else { 54.0 });
             let viewcube_resp = egui::Area::new(egui::Id::unique("ducad-viewcube-area"))
                 .enabled(camera_on)
-                .fixed_pos(viewcube_pos - egui::vec2(42.0, 42.0))
+                .fixed_pos(viewcube_pos - egui::Vec2::splat(viewcube_half))
+                .constrain(false)
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
                     if let Some(action) = self.viewcube.show(
@@ -4267,7 +4282,9 @@ impl eframe::App for DuCADApp {
                 ducad_ui::OnboardingTarget::ViewCube,
                 viewcube_resp.response.rect,
             );
-            // Paritas 3.13: tampilan kamera bernama.
+            }
+            // Paritas 3.13: tampilan kamera bernama (di ponsel lewat palet).
+            if phone.is_none() {
             egui::Area::new(egui::Id::unique("ducad-named-views-btn"))
                 .enabled(chrome_on)
                 .fixed_pos(viewcube_pos + egui::vec2(-14.0, 48.0))
@@ -4281,6 +4298,7 @@ impl eframe::App for DuCADApp {
                         self.named_views.open = !self.named_views.open;
                     }
                 });
+            }
         }
 
 
@@ -4561,17 +4579,21 @@ impl eframe::App for DuCADApp {
         self.show_sketch_hud(&ctx, screen_rect);
 
         // Tepi atas bar paling bawah; bar node constraint ditumpuk di atasnya.
-        let mut bottom_stack_top = screen_rect.max.y - 18.0;
+        let float_bottom = phone.map(|p| p.float_bottom);
+        let tool_panel = ducad_ui::PhoneOverlay::last(&ctx).tool_panel;
+        let bottom_bars =
+            !self.drawing_sheet_state.is_open && !tool_panel && float_bottom != Some(None);
+        let mut bottom_stack_top = float_bottom.flatten().unwrap_or(screen_rect.max.y - 18.0);
         // Bar yang selebar layar naik ke atas pil zoom, bukan menutupinya.
         let area_rect = |id| ctx.memory(|m| m.area_rect(egui::Id::unique(id)));
-        if let (Some(bar), Some(pill)) =
-            (area_rect("ducad-context-action-bar-area"), area_rect("ducad-bottom-right-zoom-pill"))
-        {
+        let bar_and_pill =
+            (area_rect("ducad-context-action-bar-area"), area_rect("ducad-bottom-right-zoom-pill"));
+        if let (Some(bar), Some(pill), None) = (bar_and_pill.0, bar_and_pill.1, phone) {
             if screen_center_x + bar.width() * 0.5 > pill.min.x - 8.0 {
                 bottom_stack_top = pill.min.y - 8.0;
             }
         }
-        let context_bar_max_width = screen_rect.width() - 24.0;
+        let context_bar_max_width = floats.width() - 24.0;
 
         // Shapr3D-Style Floating Contextual Action Bar
         let has_sketch_sel = !self.selected.is_empty();
@@ -4580,13 +4602,13 @@ impl eframe::App for DuCADApp {
             || !self.selected_faces.is_empty();
         let has_body_sel = !self.selected_bodies.is_empty() && !has_face_sel;
 
-        if !self.drawing_sheet_state.is_open && (has_sketch_sel || has_face_sel || has_body_sel) {
+        if bottom_bars && (has_sketch_sel || has_face_sel || has_body_sel) {
             let context_bar = egui::Area::new(egui::Id::unique("ducad-context-action-bar-area"))
                 .enabled(chrome_on)
                 .fixed_pos(egui::pos2(screen_center_x, bottom_stack_top))
                 .pivot(egui::Align2::CENTER_BOTTOM)
                 .order(egui::Order::Foreground)
-                .show(&ctx, |ui| {
+                .show(&ctx, |ui| ducad_ui::phone_row(ui, context_bar_max_width, |ui| {
                     if has_sketch_sel {
                         let has_closed = self.selected_closed_region_centroid().is_some()
                             || crate::model::build_profile_from_selection(self.sketch(), &self.selected).is_ok()
@@ -4867,7 +4889,7 @@ impl eframe::App for DuCADApp {
                             }
                         }
                     }
-                });
+                }));
             ducad_ui::Onboarding::publish_target(
                 &ctx,
                 ducad_ui::OnboardingTarget::ContextBar,
@@ -4879,7 +4901,7 @@ impl eframe::App for DuCADApp {
         // Baris constraint untuk seleksi node path (M2.6): di bawah-tengah,
         // di atas context bar bila ada; hanya aksi yang berlaku untuk jumlah
         // node terpilih yang digambar.
-        if !self.drawing_sheet_state.is_open
+        if bottom_bars
             && self.tool == ToolKind::NodeEdit
             && !self.vector_state.node_selection.is_empty()
         {
@@ -4899,7 +4921,9 @@ impl eframe::App for DuCADApp {
             }
             bottom_stack_top = picked.response.rect.min.y - 8.0;
         }
-        self.show_touch_keys(&ctx, screen_center_x, bottom_stack_top, context_bar_max_width);
+        if bottom_bars || phone.is_none() {
+            self.show_touch_keys(&ctx, screen_center_x, bottom_stack_top, context_bar_max_width);
+        }
 
         // =========================================================================
         // RENAME POPUP (top-center HUD, muncul saat tombol Nama diklik)
@@ -4914,7 +4938,7 @@ impl eframe::App for DuCADApp {
             let rename_target_clone = self.rename_target.clone();
 
             let popup_x = screen_center_x;
-            let popup_y = screen_rect.min.y + 60.0;
+            let popup_y = if phone.is_some() { below_header + 8.0 } else { screen_rect.min.y + 60.0 };
 
             egui::Area::new(egui::Id::unique("ducad-rename-popup-area"))
                 .fixed_pos(egui::pos2(popup_x, popup_y))
@@ -4979,17 +5003,21 @@ impl eframe::App for DuCADApp {
             let mut status_anchor = topbar_rect
                 .map(|r| egui::pos2(r.min.x + 12.0, r.max.y + 8.0))
                 .unwrap_or_else(|| egui::pos2(header_band.min.x + 12.0, header_band.max.y + 8.0));
+            if phone.is_some() {
+                status_anchor = egui::pos2(floats.min.x + 12.0, below_header + 8.0);
+            }
             // Di layar pendek rail kiri mulai tepat di bawah header.
             if let Some(rail) = left_rail.filter(|r| r.min.y < status_anchor.y + 76.0) {
                 status_anchor.x = status_anchor.x.max(rail.max.x + 12.0);
             }
-            if let Some(ev) = CanvasHud::show_status_pill(
+            let status = (!covered).then(|| CanvasHud::show_status_pill(
                 ui,
                 status_anchor,
                 &sel_summary,
                 m_summary.as_deref(),
                 show_normal_to_sketch,
-            ) {
+            ));
+            if let Some(ev) = status.flatten() {
                 match ev {
                     CanvasHudEvent::OrientNormalToSketch => {
                         self.camera.orient_to_plane(&self.active_plane);
@@ -5003,12 +5031,16 @@ impl eframe::App for DuCADApp {
             // Satu tindakan berikutnya, di bawah pil status (Step 5).
             let row = if show_normal_to_sketch { self.layout.touch.max(28.0) } else { 28.0 };
             let mut messages_anchor = status_anchor + egui::vec2(0.0, row);
-            if let Some(next) = self.next_action() {
+            if let Some(next) = self.next_action().filter(|_| !covered) {
                 let hint_anchor = messages_anchor;
-                if CanvasHud::show_next_action(ui, hint_anchor, &next.text()) {
+                if CanvasHud::show_next_action(ui, hint_anchor, floats.max.x, &next.text()) {
                     self.next_action_hidden = true;
                 }
                 messages_anchor.y += if self.layout.large_targets() { 36.0 } else { 26.0 };
+            }
+            if covered {
+                // Di atas kotak tulis chat.
+                messages_anchor.y = screen_rect.max.y - 140.0;
             }
             self.show_status_messages(ui, messages_anchor);
         }
@@ -5468,6 +5500,9 @@ impl DuCADApp {
     /// Jarak tepi kanan layar ke tepi kanan popup/drawer: margin rail + lebar rail
     /// (tombol + inner margin bingkai 4 px per sisi) + celah 8 px.
     pub(crate) fn drawer_right_inset(&self) -> f32 {
+        if self.layout.is_phone_sized() {
+            return 8.0;
+        }
         RIGHT_RAIL_MARGIN + ducad_ui::rail_button_side(self.icon_size, self.layout.touch) + 8.0 + 8.0
     }
 }

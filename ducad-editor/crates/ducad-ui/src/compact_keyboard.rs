@@ -310,7 +310,10 @@ impl CompactKeyboard {
         }
 
         let size = panel_size(prefs.layout);
-        let rect = place(field, size, ctx.content_rect());
+        let rect = match crate::ChromeLayout::of(ctx).class {
+            crate::LayoutClass::Regular => place(field, size, ctx.content_rect()),
+            class => dock(class, size, ctx.content_rect()),
+        };
         self.keys = layout_keys(prefs.layout, rect);
         self.rect = Some(rect);
         self.paint(ctx, rect);
@@ -428,6 +431,17 @@ fn place(field: Rect, size: Vec2, screen: Rect) -> Rect {
         return Rect::from_min_size(Pos2::new(left, y), size);
     }
     Rect::from_min_size(area.max - size, size)
+}
+
+/// Di ponsel keypad menempel di tepi: bawah di potret, kanan di lanskap.
+/// Ukuran tombolnya tetap; ruang chrome-lah yang menyusut.
+fn dock(class: crate::LayoutClass, size: Vec2, screen: Rect) -> Rect {
+    let area = screen.shrink(SCREEN_MARGIN);
+    let x = match class {
+        crate::LayoutClass::Compact => area.center().x - size.x * 0.5,
+        _ => area.max.x - size.x,
+    };
+    Rect::from_min_size(Pos2::new(x, area.max.y - size.y), size)
 }
 
 type RowItem = (f32, KeyAction, KeyLabel, bool);

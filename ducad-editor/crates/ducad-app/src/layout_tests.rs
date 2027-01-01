@@ -67,7 +67,7 @@ fn chrome_stays_inside_the_safe_area() {
 }
 
 /// Semua widget klik di area chrome pada frame terakhir.
-fn small_targets(rig: &Rig, id: &str) -> Vec<egui::Rect> {
+pub(crate) fn small_targets(rig: &Rig, id: &str) -> Vec<egui::Rect> {
     let area = rig.area(id);
     rig.ctx.viewport(|vp| {
         vp.prev_pass

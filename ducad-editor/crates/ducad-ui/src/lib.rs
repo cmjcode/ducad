@@ -28,6 +28,7 @@ pub mod sim_panel;
 pub mod cmf_drawer;
 pub mod command_palette;
 pub mod constraint_strip;
+pub mod bottom_sheet;
 pub mod compact_keyboard;
 pub mod context_bar;
 pub mod datum_hud;
@@ -120,7 +121,7 @@ pub use items_drawer::{
     VectorDrawerContext,
 };
 pub use left_toolbar::{
-    rail_button_side, rail_scroll, rail_square_btn, rail_square_btn_enabled, LeftToolbar, ToolbarEvent,
+    phone_row, rail_button_side, rail_scroll, rail_square_btn, rail_square_btn_enabled, LeftToolbar, ToolbarEvent,
     ToolbarTool,
 };
 pub use lighting_drawer::{
@@ -164,9 +165,10 @@ pub use tool_popups::body_tools_popup::{
     PrimitiveKind, PrimitivePopupState, RotateAxisChoice, RotateBodyPopupState,
 };
 pub use top_bar::{
-    TopBar, TopBarCommand, TopBarCommandGroup, TopBarEvent, TopBarFileOp, TopBarState,
+    TopBar, TopBarCommand, TopBarCommandGroup, TopBarEvent, TopBarFileOp, TopBarPanel, TopBarState,
     TopBarZoom, ZOOM_PRESETS, ZOOM_STEP, format_zoom_percent,
 };
+pub use bottom_sheet::{panel_width, settle, BottomSheet, Detent, FitPhone, PhoneOverlay};
 pub use layout::{layout_class, touch_target, ChromeLayout, LayoutClass};
 pub use touch_keys::{
     alt_clicked, angle_held, extend_held, key_hint_text, release_hidden, show_touch_keys,

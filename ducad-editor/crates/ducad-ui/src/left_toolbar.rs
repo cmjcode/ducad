@@ -148,7 +148,7 @@ impl LeftToolbar {
                     None,
                     None,
                 );
-                publish_tool_rect(ui, ToolbarTool::Select, sel_btn.rect);
+                publish_tool(ui, ToolbarTool::Select, &sel_btn, current_tool);
                 if sel_btn.clicked() {
                     event = Some(ToolbarEvent::SelectTool(ToolbarTool::Select));
                 }
@@ -261,7 +261,7 @@ impl LeftToolbar {
                     let btn = square_btn(
                         ui, icon, icon_sz, is_active, title, *shortcut, *subtitle, None, None,
                     );
-                    publish_tool_rect(ui, *tool, btn.rect);
+                    publish_tool(ui, *tool, &btn, current_tool);
                     if btn.clicked() {
                         event = Some(ToolbarEvent::SelectTool(*tool));
                     }
@@ -411,7 +411,7 @@ impl LeftToolbar {
                     let is_active = current_tool == *tool;
                     let btn =
                         square_btn(ui, icon, icon_sz, is_active, title, *shortcut, *subtitle, None, None);
-                    publish_tool_rect(ui, *tool, btn.rect);
+                    publish_tool(ui, *tool, &btn, current_tool);
                     if btn.clicked() {
                         event = Some(ToolbarEvent::SelectTool(*tool));
                     }
@@ -485,7 +485,7 @@ impl LeftToolbar {
                     let is_active = current_tool == *tool;
                     let btn =
                         square_btn(ui, icon, icon_sz, is_active, title, *shortcut, *subtitle, None, None);
-                    publish_tool_rect(ui, *tool, btn.rect);
+                    publish_tool(ui, *tool, &btn, current_tool);
                     if btn.clicked() {
                         event = Some(ToolbarEvent::SelectTool(*tool));
                     }
@@ -528,12 +528,27 @@ pub fn rail_scroll<R>(
     }
 }
 
-/// Umumkan letak tombol tool supaya tutorial selamat datang bisa menyorotnya.
-fn publish_tool_rect(ui: &Ui, tool: ToolbarTool, rect: egui::Rect) {
+/// Di ponsel: satu baris selebar paling banyak `max_width` yang bisa digulir.
+pub fn phone_row<R>(ui: &mut Ui, max_width: f32, body: impl FnOnce(&mut Ui) -> R) -> R {
+    if crate::ChromeLayout::of(ui.ctx()).is_phone_sized() {
+        rail_scroll(ui, true, max_width, body)
+    } else {
+        body(ui)
+    }
+}
+
+/// Umumkan letak tombol tool supaya tutorial selamat datang bisa menyorotnya,
+/// dan gulir rail sampai tool yang baru aktif tampak.
+fn publish_tool(ui: &Ui, tool: ToolbarTool, btn: &egui::Response, current: ToolbarTool) {
+    let last = egui::Id::unique("ducad-toolbar-last-active");
+    if tool == current && ui.data(|d| d.get_temp(last)) != Some(tool) {
+        ui.data_mut(|d| d.insert_temp(last, tool));
+        btn.scroll_to_me(Some(egui::Align::Center));
+    }
     crate::onboarding::Onboarding::publish_target(
         ui.ctx(),
         crate::onboarding::OnboardingTarget::Tool(tool),
-        rect,
+        btn.rect,
     );
 }
 
