@@ -26,12 +26,38 @@ use ducad_photoreal::{
 };
 
 use crate::app::DuCADApp;
+use crate::platform::PowerHint;
 
-/// Sisi terpanjang gambar (piksel). Tablet lebih kecil: memori GPU terbatas
-/// dan tiap pekerjaan harus tetap pendek supaya sentuhan terasa langsung.
-const MAX_SIDE: u32 = if crate::platform::IS_MOBILE { 1024 } else { 1600 };
-/// Sampel per piksel sebelum render berhenti sendiri (hemat baterai).
-const TARGET_SAMPLES: u32 = if crate::platform::IS_MOBILE { 192 } else { 384 };
+/// Batas kualitas: sisi terpanjang gambar (piksel), dan sampel per piksel
+/// sebelum render berhenti sendiri (hemat baterai).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Limits {
+    max_side: u32,
+    samples: u32,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self::new(crate::platform::is_mobile(), crate::platform::is_phone(), PowerHint::Normal)
+    }
+}
+
+impl Limits {
+    /// Tablet dan ponsel lebih kecil: memori GPU terbatas dan tiap pekerjaan
+    /// harus tetap pendek supaya sentuhan terasa langsung.
+    fn new(mobile: bool, phone: bool, power: PowerHint) -> Self {
+        let full = match (mobile, phone) {
+            (_, true) => Self { max_side: 768, samples: 96 },
+            (true, false) => Self { max_side: 1024, samples: 192 },
+            (false, false) => Self { max_side: 1600, samples: 384 },
+        };
+        match power {
+            PowerHint::Normal => full,
+            _ => Self { max_side: full.max_side.min(768), samples: full.samples / 2 },
+        }
+    }
+}
+
 /// Lebar gambar lingkungan studio.
 const ENV_WIDTH: u32 = if crate::platform::IS_MOBILE { 512 } else { 1024 };
 /// Skala resolusi selama kamera bergerak. Satu sampel pada resolusi penuh
@@ -86,6 +112,7 @@ pub struct PhotoMode {
     /// Tekstur keluaran GPU yang terdaftar di egui, beserta ukurannya.
     texture: Option<(egui::TextureId, [u32; 2])>,
     samples: u32,
+    limits: Limits,
     /// Kegagalan membangun scene (ditampilkan di viewport).
     error: Option<String>,
 }
@@ -101,7 +128,7 @@ impl PhotoMode {
     }
 
     pub fn target_samples(&self) -> u32 {
-        TARGET_SAMPLES
+        self.limits.samples
     }
 
     /// `Some(true)` = GPU, `Some(false)` = CPU, `None` = belum mulai.
@@ -159,7 +186,7 @@ impl PhotoMode {
         if let (Some(gpu), Some(rs)) = (&self.gpu, &self.render_state) {
             return gpu.read_back(&rs.device, &rs.queue);
         }
-        self.cpu.as_ref().map(|c| c.image(&options([1, 1])))
+        self.cpu.as_ref().map(|c| c.image(&options([1, 1], self.limits.samples)))
     }
 
     fn start_build(&mut self, key: u64, bodies: Vec<BodyInput>, ctx: &egui::Context) {
@@ -254,8 +281,8 @@ impl PhotoMode {
         if restart {
             gpu.restart();
         }
-        if advance && gpu.samples() < TARGET_SAMPLES {
-            if let Err(e) = gpu.step(&rs.device, &rs.queue, scene, camera, &options(size), 1) {
+        if advance && gpu.samples() < self.limits.samples {
+            if let Err(e) = gpu.step(&rs.device, &rs.queue, scene, camera, &options(size, self.limits.samples), 1) {
                 log::warn!("Mode Render: langkah GPU gagal ({e}); beralih ke CPU");
                 self.gpu_error = Some(e.to_string());
                 self.free_texture();
@@ -293,13 +320,13 @@ impl PhotoMode {
         // Jalur CPU jauh lebih lambat: setengah resolusi menjaga pratinjau
         // tetap muncul dalam hitungan detik.
         let size = [(size[0] / 2).max(16), (size[1] / 2).max(16)];
-        let opts = options(size);
+        let opts = options(size, self.limits.samples);
         let cpu = self.cpu.get_or_insert_with(|| CpuPhoto::new(size[0], size[1]));
         if restart || cpu.size() != size {
             cpu.restart(size[0], size[1]);
             self.cpu_shown = 0;
         }
-        if advance && cpu.samples() < TARGET_SAMPLES {
+        if advance && cpu.samples() < self.limits.samples {
             cpu.step(scene, camera, &opts, CPU_BUDGET);
         }
         self.samples = cpu.samples();
@@ -329,23 +356,23 @@ impl PhotoMode {
     }
 }
 
-fn options(size: [u32; 2]) -> PhotoOptions {
+fn options(size: [u32; 2], samples: u32) -> PhotoOptions {
     PhotoOptions {
         width: size[0],
         height: size[1],
-        samples: TARGET_SAMPLES,
+        samples,
         ..PhotoOptions::default()
     }
 }
 
-/// Ukuran render untuk viewport `rect` (piksel fisik, dibatasi `MAX_SIDE`,
+/// Ukuran render untuk viewport `rect` (piksel fisik, dibatasi `max_side`,
 /// lalu dikali `scale` untuk pratinjau).
-fn render_size(rect: egui::Rect, pixels_per_point: f32, scale: f32) -> [u32; 2] {
+fn render_size(rect: egui::Rect, pixels_per_point: f32, scale: f32, max_side: u32) -> [u32; 2] {
     let (w, h) = (
         (rect.width() * pixels_per_point).max(16.0),
         (rect.height() * pixels_per_point).max(16.0),
     );
-    let scale = (MAX_SIDE as f32 / w.max(h)).min(1.0) * scale.clamp(0.05, 1.0);
+    let scale = (max_side as f32 / w.max(h)).min(1.0) * scale.clamp(0.05, 1.0);
     // Kelipatan 8: ukuran workgroup compute shader, dan mencegah akumulasi
     // diulang karena viewport bergeser satu piksel.
     let snap = |v: f32| (((v * scale) as u32) / 8 * 8).max(16);
@@ -396,7 +423,7 @@ impl DuCADApp {
 
     /// Jalankan satu bingkai Mode Render dan gambar hasilnya di `rect`.
     pub(crate) fn photo_frame(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
-        if !self.photo.active {
+        if !self.photo.active || crate::platform::in_background() {
             return;
         }
         let (key, bodies) = self.photo_inputs();
@@ -411,6 +438,11 @@ impl DuCADApp {
         let pixels_per_point = ctx.pixels_per_point();
 
         let mut photo = std::mem::take(&mut self.photo);
+        let power = crate::platform::power_hint();
+        photo.limits =
+            Limits::new(crate::platform::is_mobile(), crate::platform::is_phone(), power);
+        // Terlalu panas: akumulasi berhenti, gambar terakhir tetap tampil.
+        let paused = power == PowerHint::Critical;
         photo.poll_build();
         if bodies.is_empty() {
             photo.scene = None;
@@ -435,6 +467,7 @@ impl DuCADApp {
                 rect,
                 pixels_per_point,
                 if settling { PREVIEW_SCALE } else { 1.0 },
+                photo.limits.max_side,
             );
             let view = ViewKey {
                 camera,
@@ -452,7 +485,7 @@ impl DuCADApp {
             // tetap responsif; pratinjau kasar saat kamera bergerak cukup
             // murah untuk terus berjalan.
             let busy = ctx.input(|i| i.pointer.any_down() || i.pointer.is_moving());
-            let advance = restart || settling || !busy;
+            let advance = !paused && (restart || settling || !busy);
             if !photo.step_gpu(&scene, &camera, size, restart, advance) {
                 photo.step_cpu(&ctx, &scene, &camera, size, restart, advance);
             }
@@ -464,7 +497,7 @@ impl DuCADApp {
                     egui::Color32::WHITE,
                 );
             }
-            if photo.samples >= TARGET_SAMPLES {
+            if photo.samples >= photo.limits.samples {
                 if let Some(start) = photo.timing.take() {
                     log::info!(
                         "Mode Render: {} sampel pada {}x{} dalam {:.1} dtk ({})",
@@ -476,7 +509,7 @@ impl DuCADApp {
                     );
                 }
             }
-            if settling || photo.samples < TARGET_SAMPLES {
+            if !paused && (settling || photo.samples < photo.limits.samples) {
                 // Selama `settling`, bingkai berikutnya yang beralih ke
                 // resolusi penuh; setelah itu sampai target tercapai.
                 ctx.request_repaint();
@@ -487,13 +520,14 @@ impl DuCADApp {
 
         let status = match (&photo.error, photo.scene.is_some()) {
             (Some(e), _) => e.clone(),
+            _ if paused => ducad_i18n::t!("photo-paused-hot"),
             (None, false) => ducad_i18n::t!("photo-preparing"),
             (None, true) => {
                 let backend = if photo.gpu.is_some() { "GPU" } else { "CPU" };
                 ducad_i18n::t!(
                     "photo-status",
                     samples = photo.samples,
-                    target = TARGET_SAMPLES,
+                    target = photo.limits.samples,
                     backend = backend
                 )
             }
@@ -554,10 +588,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn heat_halves_the_photo_work() {
+        let full = Limits::new(true, false, PowerHint::Normal);
+        assert_eq!(full, Limits { max_side: 1024, samples: 192 });
+        let hot = Limits::new(true, false, PowerHint::Constrained);
+        assert_eq!(hot, Limits { max_side: 768, samples: 96 });
+        assert_eq!(Limits::new(true, true, PowerHint::Normal).max_side, 768);
+    }
+
+    #[test]
     fn ukuran_render_dibatasi_dan_menjaga_aspek() {
         let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(2000.0, 1000.0));
-        let [w, h] = render_size(rect, 2.0, 1.0);
-        assert!(w <= MAX_SIDE && h <= MAX_SIDE);
+        let [w, h] = render_size(rect, 2.0, 1.0, 1600);
+        assert!(w <= 1600 && h <= 1600);
         assert_eq!(w % 8, 0);
         assert_eq!(h % 8, 0);
         let aspect = w as f32 / h as f32;
@@ -567,15 +610,15 @@ mod tests {
     #[test]
     fn viewport_kecil_tidak_menghasilkan_ukuran_nol() {
         let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(3.0, 1.0));
-        let [w, h] = render_size(rect, 1.0, 1.0);
+        let [w, h] = render_size(rect, 1.0, 1.0, 1600);
         assert!(w >= 16 && h >= 16);
     }
 
     #[test]
     fn pratinjau_lebih_kecil_dengan_aspek_sama() {
         let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1200.0, 800.0));
-        let full = render_size(rect, 1.0, 1.0);
-        let preview = render_size(rect, 1.0, PREVIEW_SCALE);
+        let full = render_size(rect, 1.0, 1.0, 1600);
+        let preview = render_size(rect, 1.0, PREVIEW_SCALE, 1600);
         assert!(preview[0] < full[0] && preview[1] < full[1]);
         let (a, b) = (
             full[0] as f32 / full[1] as f32,

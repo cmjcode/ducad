@@ -31,6 +31,7 @@ cari nama fungsi bila barisnya tidak cocok.
 | WP2 | selesai | Uji perangkat B6.1, B6.3, B6.5, B6.13, B6.22–B6.24. 2.3 dikerjakan berbeda: winit iOS sudah melaporkan `force` untuk setiap sentuhan Pencil (termasuk 0), jadi `force.is_some()` cukup dan pengamat `UIGestureRecognizer` tidak diperlukan. Gerbangnya `input/touch_router.rs`, dijalankan di `raw_input_hook` |
 | WP4 | selesai | Uji perangkat B6.2, B6.4, B6.8, B6.25–B6.28. Keyboard sistem mengecilkan area isi sehingga semua panel bergeser bersama. Skala antarmuka dan mode sentuh disimpan per perangkat, tidak disinkronkan. Ukuran minimum jendela 360 × 500 (bukan 768 × 600) supaya Slide Over tetap bisa; tata letak sempitnya dikerjakan di WP8 |
 | WP3 | selesai | Uji perangkat B6.29–B6.31. Dikerjakan sebagai satu strip tombol kontekstual (`touch_keys_ui.rs`), bukan tombol di tiap HUD. Temuan baru: winit iOS tidak meneruskan pintasan keyboard fisik, jadi petunjuk pintasan disembunyikan di tablet sampai `UIKeyCommand` ada (WP6) |
+| WP5 | selesai, kecuali angka perangkat | Angka CPU ada di `docs/PERF_BASELINE.md`: frame diam 1,39 → 0,29 ms pada 144 body. Cache 5.1 tidak dikerjakan karena terukur tidak berguna. Masih terbuka: angka di iPad (B6.32), uji latar belakang (B6.33), dan F4 (present mode dan power preference, menunggu angka perangkat) |
 
 Type-check iOS dijalankan dengan `cargo clippy --target aarch64-apple-ios -p
 ducad-app -- -D warnings`. Penautan, signing, dan perilaku di perangkat belum

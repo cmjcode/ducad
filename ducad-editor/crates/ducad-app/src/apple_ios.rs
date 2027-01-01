@@ -38,11 +38,13 @@ use objc2::{
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{
-    NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSSet, NSString,
-    NSURL, NSValue,
+    NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSProcessInfo,
+    NSProcessInfoPowerStateDidChangeNotification, NSProcessInfoThermalStateDidChangeNotification,
+    NSSet, NSString, NSURL, NSValue,
 };
 use objc2_ui_kit::{
-    UIActivityViewController, UIApplication, UIApplicationDidReceiveMemoryWarningNotification,
+    UIActivityViewController, UIApplication, UIApplicationDidEnterBackgroundNotification,
+    UIApplicationDidReceiveMemoryWarningNotification, UIApplicationWillEnterForegroundNotification,
     UICoordinateSpace, UIDocumentPickerDelegate, UIDocumentPickerViewController,
     UIGestureRecognizerState, UIHoverGestureRecognizer, UIKeyboardFrameEndUserInfoKey,
     UIKeyboardWillChangeFrameNotification, UIOpenURLContext, UIPencilInteraction,
@@ -173,6 +175,56 @@ pub fn install_memory_warning_observer() {
         )
     };
     OBSERVERS.with(|o| o.borrow_mut().push(token));
+}
+
+// ---------------------------------------------------------------------------
+// Suhu, daya, dan latar belakang
+// ---------------------------------------------------------------------------
+
+/// Amati `name` seumur hidup aplikasi; `f` berjalan di thread utama.
+fn observe(name: &objc2_foundation::NSNotificationName, f: impl Fn() + 'static) {
+    let block = block2::RcBlock::new(move |_: NonNull<NSNotification>| {
+        f();
+        request_repaint();
+    });
+    let queue = objc2_foundation::NSOperationQueue::mainQueue();
+    // SAFETY: block dijadwalkan di antrean utama, thread yang sama dengan
+    // pembuatnya, dan hidup selama observer disimpan di `OBSERVERS`.
+    let token = unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(name),
+            None,
+            Some(&queue),
+            &block,
+        )
+    };
+    OBSERVERS.with(|o| o.borrow_mut().push(token));
+}
+
+fn read_power_state() {
+    let info = NSProcessInfo::processInfo();
+    let thermal = u8::try_from(info.thermalState().0).unwrap_or(0);
+    crate::platform::set_power_state(thermal, info.isLowPowerModeEnabled());
+}
+
+pub fn install_power_observers() {
+    if MainThreadMarker::new().is_none() {
+        return;
+    }
+    read_power_state();
+    // SAFETY: konstanta nama notifikasi Foundation dan UIKit yang valid.
+    let (thermal, power, background, foreground) = unsafe {
+        (
+            NSProcessInfoThermalStateDidChangeNotification,
+            NSProcessInfoPowerStateDidChangeNotification,
+            UIApplicationDidEnterBackgroundNotification,
+            UIApplicationWillEnterForegroundNotification,
+        )
+    };
+    observe(thermal, read_power_state);
+    observe(power, read_power_state);
+    observe(background, || crate::platform::set_in_background(true));
+    observe(foreground, || crate::platform::set_in_background(false));
 }
 
 // ---------------------------------------------------------------------------

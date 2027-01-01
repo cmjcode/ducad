@@ -161,6 +161,7 @@ impl DuCADApp {
             crate::apple_ios::attach_window_to_scene(cc);
             crate::apple_ios::install_memory_warning_observer();
             crate::apple_ios::install_keyboard_observer();
+            crate::apple_ios::install_power_observers();
             let (tx, rx) = std::sync::mpsc::channel();
             if crate::apple_ios::install_pencil_bridge(cc, cc.egui_ctx.clone(), tx) {
                 self.mobile.pencil_rx = Some(rx);
@@ -270,9 +271,13 @@ impl DuCADApp {
     pub fn trim_memory(&mut self, ctx: &egui::Context) {
         self.ink_render = Default::default();
         self.round_preview_cache = None;
-        self.liquid_glass = false;
+        let had_glass = std::mem::take(&mut self.liquid_glass);
         ctx.forget_all_images();
-        self.file_status = Some(ducad_i18n::t!("mobile-memory-trimmed"));
+        self.file_status = Some(if had_glass {
+            ducad_i18n::t!("mobile-memory-trimmed")
+        } else {
+            ducad_i18n::t!("mobile-memory-trimmed-only")
+        });
         log::warn!("peringatan memori OS: cache dibebaskan");
     }
 

@@ -292,6 +292,8 @@ pub enum PaletteAction {
     SetTouchDesignMode(ducad_ui::TouchDesignMode),
     TogglePalmRejection,
     TogglePencilPressure,
+    /// HUD performa untuk pengembang.
+    TogglePerfHud,
     /// Buka dialog asisten AI lokal (P11.4).
     OpenAssist,
     OpenChat,
@@ -663,6 +665,7 @@ impl PaletteAction {
             | PaletteAction::SetTouchDesignMode(_)
             | PaletteAction::TogglePalmRejection
             | PaletteAction::TogglePencilPressure
+            | PaletteAction::TogglePerfHud
             | PaletteAction::StartTutorial
             | PaletteAction::CheckForUpdates => PaletteGroup::View,
             PaletteAction::Parity(cmd) => cmd.group(),

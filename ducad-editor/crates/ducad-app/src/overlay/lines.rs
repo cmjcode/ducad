@@ -18,6 +18,10 @@ pub type CombinedBodyMesh = (
     Vec<u32>,
 );
 
+/// Warna dan material (kekasaran, logam, clearcoat, —) body yang dipilih utuh.
+const SELECTED_COLOR: [f32; 4] = [0.0, 0.75, 1.0, 1.0];
+const SELECTED_MATERIAL: [f32; 4] = [0.35, 0.0, 0.50, 0.0];
+
 impl DuCADApp {
     pub fn build_overlay_lines(
         &self,
@@ -1517,14 +1521,14 @@ impl DuCADApp {
 
     #[allow(clippy::type_complexity)]
     /// Apakah body ini butuh warna PER-VERTEX (highlight face, preview
-    /// extrude/fillet, seleksi, target potong)? Kalau ya ia lewat jalur
+    /// extrude/fillet, target potong)? Seleksi satu body utuh tidak: warnanya
+    /// seragam, jadi cukup warna instance. Kalau ya ia lewat jalur
     /// mesh gabungan; kalau tidak — kasus umum — ia lewat jalur instanced.
     /// Predikat ini dipakai KEDUA jalur supaya tiap body digambar tepat
     /// satu kali.
     pub fn body_needs_per_vertex_colors(&self, id: ducad_core::BodyId) -> bool {
         let active_face_is = |b: ducad_core::BodyId| self.active_face.as_ref().is_some_and(|(a, _, _)| *a == b);
         (self.gizmo_is_cutting && self.gizmo_target_body == Some(id))
-            || self.selected_bodies.contains(&id)
             || active_face_is(id)
             || self.staged_mate_targets.iter().any(|(b, _, _)| *b == id)
             || self
@@ -1533,11 +1537,36 @@ impl DuCADApp {
                 .is_some_and(|(_, _, o, _, _)| *o == id)
     }
 
+    /// Body disorot utuh (bukan salah satu sisinya).
+    fn is_whole_body_selected(&self, id: ducad_core::BodyId) -> bool {
+        self.selected_bodies.contains(&id)
+            && self.active_face.is_none()
+            && self.staged_mate_targets.is_empty()
+            && self.selected_faces.is_empty()
+    }
+
+    /// Transform sementara selama body terpilih diseret gizmo.
+    fn body_drag_transform(&self) -> glam::Mat4 {
+        if self.body_move_dragging && self.body_move_delta.length_squared() > 1e-6 {
+            return glam::Mat4::from_translation(self.body_move_delta);
+        }
+        if self.body_rotate_dragging && self.body_rotate_angle_deg.abs() > 0.01 {
+            if let Some((_, center)) = self.selected_single_body_center() {
+                let angle = (self.body_rotate_angle_deg as f32).to_radians();
+                return glam::Mat4::from_translation(center)
+                    * glam::Mat4::from_axis_angle(self.body_rotate_axis, angle)
+                    * glam::Mat4::from_translation(-center);
+            }
+        }
+        glam::Mat4::IDENTITY
+    }
+
     /// Body polos untuk jalur instanced: satu `BodyInstance` per body,
-    /// dengan transform = pergeseran explode. Mesh yang identik berbagi
+    /// dengan transform = pergeseran explode dan seretan gizmo. Mesh yang identik berbagi
     /// `mesh_key` sehingga digambar sebagai instance dari satu buffer.
     pub fn build_instanced_bodies(&self) -> Vec<ducad_render::BodyInstance> {
         let mut out = Vec::new();
+        let drag = self.body_drag_transform();
         for (id, geo) in self.model.geometry.iter() {
             let Some(body) = self.model.doc.bodies.get(id) else {
                 continue;
@@ -1546,12 +1575,21 @@ impl DuCADApp {
                 continue;
             }
             let mat = &body.material;
+            let explode = glam::Mat4::from_translation(self.explode_display_offset(id));
+            let selected = self.is_whole_body_selected(id);
+            let model = if selected { drag * explode } else { explode };
+            let (color, material) = if selected && !self.cmf_drawer_open {
+                (SELECTED_COLOR, SELECTED_MATERIAL)
+            } else {
+                (mat.base_color, [mat.roughness, mat.metallic, mat.clearcoat, 0.0])
+            };
             out.push(ducad_render::BodyInstance {
                 mesh_key: geo.mesh_fingerprint,
                 mesh: std::sync::Arc::new(crate::model::BodyMeshRef(geo.mesh.clone())),
-                model: glam::Mat4::from_translation(self.explode_display_offset(id)),
-                color: mat.base_color,
-                material: [mat.roughness, mat.metallic, mat.clearcoat, 0.0],
+                bounds: geo.mesh_bounds,
+                model,
+                color,
+                material,
             });
         }
         out
@@ -1564,7 +1602,6 @@ impl DuCADApp {
         let mut materials = Vec::new();
         let mut indices = Vec::new();
 
-        const SELECTED_CYAN: [f32; 4] = [0.0, 0.75, 1.0, 1.0];
         // Tarikan depth (fraksi jarak ke mata) untuk mesh preview/ghost yang
         // bidangnya berimpit dengan permukaan body — lihat `MeshIn.material_params.w`
         // di shader. Tanpa ini preview extrude potong dari sketsa di face
@@ -1637,36 +1674,15 @@ impl DuCADApp {
                     p[2] += explode.z;
                 }
             }
-            let is_selected_body = self.selected_bodies.contains(&id)
-                && self.active_face.is_none()
-                && self.staged_mate_targets.is_empty()
-                && self.selected_faces.is_empty();
+            let is_selected_body = self.is_whole_body_selected(id);
 
-            if is_selected_body {
-                if self.body_move_dragging && self.body_move_delta.length_squared() > 1e-6 {
-                    for p in &mut transformed_positions {
-                        p[0] += self.body_move_delta.x;
-                        p[1] += self.body_move_delta.y;
-                        p[2] += self.body_move_delta.z;
-                    }
-                } else if self.body_rotate_dragging && self.body_rotate_angle_deg.abs() > 0.01 {
-                    if let Some((_, center)) = self.selected_single_body_center() {
-                        let rad = (self.body_rotate_angle_deg as f32).to_radians();
-                        let rot_mat = glam::Mat4::from_axis_angle(self.body_rotate_axis, rad);
-                        for p in &mut transformed_positions {
-                            let p_rel = Vec3::from_slice(p) - center;
-                            let p_rot = center + rot_mat.transform_vector3(p_rel);
-                            p[0] = p_rot.x;
-                            p[1] = p_rot.y;
-                            p[2] = p_rot.z;
-                        }
-                        for n in &mut transformed_normals {
-                            let n_rot = rot_mat.transform_vector3(Vec3::from_slice(n));
-                            n[0] = n_rot.x;
-                            n[1] = n_rot.y;
-                            n[2] = n_rot.z;
-                        }
-                    }
+            let drag = if is_selected_body { self.body_drag_transform() } else { glam::Mat4::IDENTITY };
+            if drag != glam::Mat4::IDENTITY {
+                for p in &mut transformed_positions {
+                    *p = drag.transform_point3(Vec3::from_array(*p)).to_array();
+                }
+                for n in &mut transformed_normals {
+                    *n = drag.transform_vector3(Vec3::from_array(*n)).to_array();
                 }
             }
 
@@ -1686,7 +1702,7 @@ impl DuCADApp {
                 ];
                 (cut_tint, mat_params)
             } else if is_selected_body && !self.cmf_drawer_open {
-                (SELECTED_CYAN, [0.35, 0.0, 0.50, 0.0])
+                (SELECTED_COLOR, SELECTED_MATERIAL)
             } else {
                 (base_color, mat_params)
             };
@@ -2219,10 +2235,7 @@ impl DuCADApp {
             }
 
             let is_cutting_target = self.gizmo_is_cutting && self.gizmo_target_body == Some(id);
-            let is_selected_body = self.selected_bodies.contains(&id)
-                && self.active_face.is_none()
-                && self.staged_mate_targets.is_empty()
-                && self.selected_faces.is_empty();
+            let is_selected_body = self.is_whole_body_selected(id);
 
             let edge_color = if is_cutting_target {
                 CUT_EDGE_COLOR
@@ -2232,17 +2245,8 @@ impl DuCADApp {
                 DEFAULT_EDGE_COLOR
             };
 
-            let is_dragging_move = is_selected_body && self.body_move_dragging && self.body_move_delta.length_squared() > 1e-6;
-            let is_dragging_rotate = is_selected_body && self.body_rotate_dragging && self.body_rotate_angle_deg.abs() > 0.01;
-            let rotate_transform = if is_dragging_rotate {
-                self.selected_single_body_center().map(|(_, center)| {
-                    let rad = (self.body_rotate_angle_deg as f32).to_radians();
-                    let rot_mat = glam::Mat4::from_axis_angle(self.body_rotate_axis, rad);
-                    (center, rot_mat)
-                })
-            } else {
-                None
-            };
+            let drag = if is_selected_body { self.body_drag_transform() } else { glam::Mat4::IDENTITY };
+            let dragging = drag != glam::Mat4::IDENTITY;
 
             let face_cut_active = self.extruding_face_from_gizmo && self.face_gizmo_distance < 0.0;
             let cut_edges = self
@@ -2290,12 +2294,9 @@ impl DuCADApp {
                 let mut p1 = Vec3::from_array(p1_raw);
                 let mut p2 = Vec3::from_array(p2_raw);
 
-                if is_dragging_move {
-                    p1 += self.body_move_delta;
-                    p2 += self.body_move_delta;
-                } else if let Some((center, rot_mat)) = rotate_transform {
-                    p1 = center + rot_mat.transform_vector3(p1 - center);
-                    p2 = center + rot_mat.transform_vector3(p2 - center);
+                if dragging {
+                    p1 = drag.transform_point3(p1);
+                    p2 = drag.transform_point3(p2);
                 }
 
                 lines.push(LineVertex {
@@ -2328,8 +2329,8 @@ mod instancing_partition_tests {
     #[test]
     fn every_visible_body_is_drawn_by_exactly_one_path() {
         // Invarian inti jalur ganda. Dua kali = z-fighting; nol kali = body
-        // hilang dari viewport. Diuji dengan satu body terpilih (per-vertex)
-        // dan dua polos (instanced).
+        // hilang dari viewport. Diuji dengan satu body target potong
+        // (per-vertex), satu terpilih utuh, dan satu polos (instanced).
         let mut app = DuCADApp::new_for_test();
         let a = app.model.doc.add_body("A");
         app.model.geometry.insert(a, cyl(5.0, 10.0));
@@ -2337,7 +2338,9 @@ mod instancing_partition_tests {
         app.model.geometry.insert(b, cyl(5.0, 10.0));
         let c = app.model.doc.add_body("C");
         app.model.geometry.insert(c, cyl(3.0, 4.0));
-        app.selected_bodies.insert(a);
+        app.gizmo_is_cutting = true;
+        app.gizmo_target_body = Some(a);
+        app.selected_bodies.insert(b);
 
         let instanced = app.build_instanced_bodies();
         let (pos, _, _, _, idx) = app.build_combined_body_mesh();
@@ -2350,6 +2353,34 @@ mod instancing_partition_tests {
         let mesh_a = &app.model.geometry.get(a).unwrap().mesh;
         assert_eq!(pos.len(), mesh_a.positions.len());
         assert_eq!(idx.len(), mesh_a.indices.len());
+    }
+
+    #[test]
+    fn a_selected_body_is_highlighted_and_dragged_without_copying_its_mesh() {
+        let mut app = DuCADApp::new_for_test();
+        let a = app.model.doc.add_body("A");
+        app.model.geometry.insert(a, cyl(5.0, 10.0));
+        let plain = app.build_instanced_bodies()[0].color;
+        app.selected_bodies.insert(a);
+        app.body_move_dragging = true;
+        app.body_move_delta = glam::Vec3::new(0.0, 0.0, 7.0);
+
+        assert!(app.build_combined_body_mesh().0.is_empty());
+        let inst = app.build_instanced_bodies();
+        assert_ne!(inst[0].color, plain);
+        assert_eq!(inst[0].model.w_axis.z, 7.0);
+        let top = inst[0].world_bounds_corners().iter().fold(f32::MIN, |m, c| m.max(c[2]));
+        assert!((top - 17.0).abs() < 1e-3, "{top}");
+
+        app.body_move_dragging = false;
+        app.body_rotate_dragging = true;
+        app.body_rotate_axis = glam::Vec3::X;
+        app.body_rotate_angle_deg = 180.0;
+        // Diputar mengelilingi pusatnya sendiri: kotak batas tidak berpindah.
+        let inst = app.build_instanced_bodies();
+        let low = inst[0].world_bounds_corners().iter().fold(f32::MAX, |m, c| m.min(c[2]));
+        assert!(low.abs() < 1e-3, "{low}");
+        assert!(inst[0].model.transform_vector3(glam::Vec3::Z).z < -0.99);
     }
 
     #[test]

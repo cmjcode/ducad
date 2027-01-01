@@ -257,6 +257,7 @@ pub struct DuCADApp {
     /// Tema dan target sentuh yang terakhir diterapkan ke gaya egui.
     applied_visuals: Option<(ThemeMode, f32)>,
     /// Skala antarmuka pilihan pengguna (1.0 = 100%).
+    pub perf_hud: crate::perf_hud::PerfHud,
     pub ui_scale: f32,
     applied_ui_scale: f32,
     pub palette: CommandPalette,
@@ -736,6 +737,7 @@ impl DuCADApp {
             icon_size: ducad_ui::ICON_SIZE_DEFAULT,
             layout: ducad_ui::ChromeLayout::default(),
             applied_visuals: None,
+            perf_hud: Default::default(),
             ui_scale: 1.0,
             applied_ui_scale: 1.0,
             palette: CommandPalette::default(),
@@ -1117,6 +1119,7 @@ impl DuCADApp {
             icon_size: ducad_ui::ICON_SIZE_DEFAULT,
             layout: ducad_ui::ChromeLayout::default(),
             applied_visuals: None,
+            perf_hud: Default::default(),
             ui_scale: 1.0,
             applied_ui_scale: 1.0,
             palette: CommandPalette::default(),
@@ -2033,6 +2036,9 @@ pub fn calculate_grid_extent_for_params(
     extent.clamp(500.0, 50_000.0) as f32
 }
 
+/// Jeda antar-frame selama hanya menunggu pekerjaan latar atau browser.
+const WAIT_POLL: std::time::Duration = std::time::Duration::from_millis(100);
+
 impl eframe::App for DuCADApp {
     /// Soket jembatan agent dihapus saat aplikasi ditutup; yang tersisa
     /// karena proses berhenti mendadak dibuang saat jembatan dinyalakan
@@ -2072,10 +2078,11 @@ impl eframe::App for DuCADApp {
         false
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_mobile(&ctx);
         self.sync_layout(&ctx);
+        self.show_perf_hud(&ctx, frame);
 
         // Keadaan Liquid Glass untuk frame ini. Kaca menyampel scene 3D, jadi
         // dimatikan saat lembar gambar 2D menutupi viewport (panel di atasnya
@@ -2111,7 +2118,7 @@ impl eframe::App for DuCADApp {
         self.poll_import_worker();
         self.poll_shell_job(&ctx);
         if self.import_worker.pending() > 0 {
-            ctx.request_repaint();
+            ctx.request_repaint_after(WAIT_POLL);
         }
 
         // Foto profil akun: unggahan yang selesai membawa akun baru (token
@@ -2126,7 +2133,7 @@ impl eframe::App for DuCADApp {
 
         // Poll OAuth callback receiver jika sedang dalam proses otentikasi browser
         if let Some(ref rx) = self.auth_rx {
-            ctx.request_repaint();
+            ctx.request_repaint_after(WAIT_POLL);
             if let Ok(res) = rx.try_recv() {
                 match res {
                     Ok(token_resp) => {

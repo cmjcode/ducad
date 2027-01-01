@@ -417,6 +417,7 @@ impl DuCADApp {
                 "Pressure".to_string(),
                 PaletteAction::TogglePencilPressure,
             ),
+            (ducad_i18n::t!("palette-perf-hud"), "FPS".to_string(), PaletteAction::TogglePerfHud),
             (
                 ducad_i18n::t!("hud-close-objects"),
                 String::new(),
@@ -606,6 +607,7 @@ impl DuCADApp {
                 self.touch_config.pressure_enabled = !self.touch_config.pressure_enabled;
                 self.device_prefs_changed();
             }
+            PaletteAction::TogglePerfHud => self.perf_hud.visible = !self.perf_hud.visible,
             PaletteAction::OpenAssist => self.open_assist_dialog(),
             PaletteAction::OpenChat => self.open_chat(),
             PaletteAction::ToggleAgentBridge => self.toggle_agent_bridge(ctx),

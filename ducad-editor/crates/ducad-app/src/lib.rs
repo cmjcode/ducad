@@ -58,6 +58,7 @@ pub mod oplog_direct;
 pub mod oplog_gui;
 pub mod oplog_undo;
 pub mod overlay;
+pub mod perf_hud;
 pub mod photo_mode;
 pub mod plastic_tools;
 pub mod platform;
@@ -66,6 +67,8 @@ pub mod recovery;
 pub mod save_flow;
 #[cfg(test)]
 mod layout_tests;
+#[cfg(test)]
+mod perf_probe;
 #[cfg(test)]
 mod test_rig;
 pub mod review_ui;

@@ -200,11 +200,60 @@ pub fn take_file_copied() -> bool {
     FILE_COPIED.swap(false, Ordering::SeqCst)
 }
 
+/// Seberapa longgar perangkat untuk kerja berat.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PowerHint {
+    #[default]
+    Normal,
+    /// Panas, mode hemat daya, atau memori menipis: kurangi kualitas.
+    Constrained,
+    /// Sangat panas: hentikan kerja yang tidak diminta langsung.
+    Critical,
+}
+
+/// 0 = nominal, 1 = fair, 2 = serious, 3 = critical (`NSProcessInfoThermalState`).
+static THERMAL: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static LOW_POWER: AtomicBool = AtomicBool::new(false);
+static LOW_MEMORY: AtomicBool = AtomicBool::new(false);
+static IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
+
+pub fn set_power_state(thermal: u8, low_power: bool) {
+    THERMAL.store(thermal, Ordering::Relaxed);
+    LOW_POWER.store(low_power, Ordering::Relaxed);
+}
+
+pub fn power_hint() -> PowerHint {
+    power_hint_for(
+        THERMAL.load(Ordering::Relaxed),
+        LOW_POWER.load(Ordering::Relaxed),
+        LOW_MEMORY.load(Ordering::Relaxed),
+    )
+}
+
+fn power_hint_for(thermal: u8, low_power: bool, low_memory: bool) -> PowerHint {
+    match thermal {
+        3.. => PowerHint::Critical,
+        2 => PowerHint::Constrained,
+        _ if low_power || low_memory => PowerHint::Constrained,
+        _ => PowerHint::Normal,
+    }
+}
+
+/// Aplikasi di latar: iOS mematikan proses yang mengirim kerja GPU dari sana.
+pub fn in_background() -> bool {
+    IN_BACKGROUND.load(Ordering::Relaxed)
+}
+
+pub fn set_in_background(background: bool) {
+    IN_BACKGROUND.store(background, Ordering::Relaxed);
+}
+
 static MEMORY_WARNING: AtomicBool = AtomicBool::new(false);
 
 /// Dipanggil observer OS (iOS `UIApplicationDidReceiveMemoryWarning`) dari
 /// thread mana pun; aplikasi membacanya di awal frame berikutnya.
 pub fn signal_memory_warning() {
+    LOW_MEMORY.store(true, Ordering::Relaxed);
     MEMORY_WARNING.store(true, Ordering::SeqCst);
 }
 
@@ -216,6 +265,21 @@ pub fn take_memory_warning() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heat_and_low_power_reduce_the_budget() {
+        use PowerHint::*;
+        for (thermal, low_power, low_memory, want) in [
+            (0, false, false, Normal),
+            (1, false, false, Normal),
+            (1, true, false, Constrained),
+            (0, false, true, Constrained),
+            (2, false, false, Constrained),
+            (3, true, false, Critical),
+        ] {
+            assert_eq!(power_hint_for(thermal, low_power, low_memory), want);
+        }
+    }
 
     #[test]
     fn touch_first_follows_width_on_desktop() {

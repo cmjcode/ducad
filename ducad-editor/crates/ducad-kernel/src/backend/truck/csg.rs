@@ -295,6 +295,17 @@ pub fn union(a: &KernelShape, b: &KernelShape) -> Result<KernelShape> {
         .ok_or_else(|| anyhow!("gagal menggabungkan (union) dua shape: hasil kosong"))
 }
 
+/// Thread untuk `union_all`. Di tablet dua inti disisakan untuk antarmuka dan
+/// sistem; memakai semuanya membuat layar tersendat dan perangkat panas.
+fn union_threads() -> usize {
+    let all = std::thread::available_parallelism().map(usize::from).unwrap_or(1);
+    if cfg!(any(target_os = "ios", target_os = "android")) {
+        all.saturating_sub(2).max(2)
+    } else {
+        all
+    }
+}
+
 /// Backend `crate::csg::union_all`: tanpa boolean bila semua bbox terpisah,
 /// selain itu reduksi pohon berpasangan — tiap tingkat paralel lewat
 /// `map_with_local_pools` (satu pool rayon per thread pekerja, panic → `Err`).
@@ -311,7 +322,7 @@ pub(crate) fn union_many(shapes: Vec<KernelShape>) -> Result<KernelShape> {
     if let Some(b) = kernel("union_all", || solidcraft_kernel::union_apart(&bodies))? {
         return Ok(KernelShape::from_body(b));
     }
-    let threads = std::thread::available_parallelism().map(usize::from).unwrap_or(1);
+    let threads = union_threads();
     while level.len() > 1 {
         let odd = (level.len() % 2 == 1).then(|| level.pop()).flatten();
         let pairs: Vec<(KernelShape, KernelShape)> = {

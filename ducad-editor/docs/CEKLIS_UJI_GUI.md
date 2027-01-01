@@ -1256,6 +1256,9 @@ Application Support/DUCAD) agar tutorial tampil seperti pertama kali.
 | B6.29 | Tanpa keyboard: gambar jalur Pen terbuka → strip Selesai / Mundur satu titik / Batal / Kunci sudut tampil dan bekerja; Node Edit → Hapus node | ☐ |
 | B6.30 | Pilih satu body → strip Pilih banyak, Sudut bebas, dan panah 1 mm; nyalakan Pilih banyak lalu ketuk body lain → keduanya terpilih; batalkan seleksi → Pilih banyak mati | ☐ |
 | B6.31 | Tekan-lama pil diameter → ganti R/Ø; tekan-lama tombol rail → nama tool tampil | ☐ |
+| B6.32 | Palet ▸ HUD Performa; isi tabel perangkat di `docs/PERF_BASELINE.md`. Saat diam frame/dtk mendekati 0 | ☐ |
+| B6.33 | Render Foto berjalan → tekan Home, tunggu 30 dtk, buka lagi → aplikasi tidak tertutup, render berlanjut | ☐ |
+| B6.34 | Mode Hemat Daya menyala → target sampel Render Foto turun dari 192 ke 96 | ☐ |
 
 ### B7. Android tablet (kalau ada perangkatnya)
 

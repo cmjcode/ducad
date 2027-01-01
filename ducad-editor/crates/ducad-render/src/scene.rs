@@ -210,6 +210,8 @@ pub trait MeshSource: Send + Sync {
 pub struct BodyInstance {
     pub mesh_key: u64,
     pub mesh: std::sync::Arc<dyn MeshSource>,
+    /// Kotak batas `mesh` sebelum `model` (sudut minimum dan maksimum).
+    pub bounds: [[f32; 3]; 2],
     pub model: Mat4,
     pub color: [f32; 4],
     pub material: [f32; 4],
@@ -218,29 +220,11 @@ pub struct BodyInstance {
 impl BodyInstance {
     /// Delapan sudut bounding box mesh setelah ditransformasi `model` —
     /// untuk bbox bayangan lantai, yang dulu hanya melihat jalur merged.
-    pub fn world_bounds_corners(&self) -> Vec<[f32; 3]> {
-        let pts = self.mesh.positions();
-        if pts.is_empty() {
-            return Vec::new();
-        }
-        let mut lo = pts[0];
-        let mut hi = pts[0];
-        for p in &pts[1..] {
-            for k in 0..3 {
-                lo[k] = lo[k].min(p[k]);
-                hi[k] = hi[k].max(p[k]);
-            }
-        }
-        let mut out = Vec::with_capacity(8);
-        for &x in &[lo[0], hi[0]] {
-            for &y in &[lo[1], hi[1]] {
-                for &z in &[lo[2], hi[2]] {
-                    let w = self.model.transform_point3(Vec3::new(x, y, z));
-                    out.push([w.x, w.y, w.z]);
-                }
-            }
-        }
-        out
+    pub fn world_bounds_corners(&self) -> [[f32; 3]; 8] {
+        std::array::from_fn(|i| {
+            let corner = |axis: usize| self.bounds[(i >> axis) & 1][axis];
+            self.model.transform_point3(Vec3::new(corner(0), corner(1), corner(2))).to_array()
+        })
     }
 }
 
@@ -1563,6 +1547,7 @@ mod instancing_tests {
         let inst = BodyInstance {
             mesh_key: 1,
             mesh: std::sync::Arc::new(Tri),
+            bounds: [[0.0, 0.0, 0.0], [10.0, 5.0, 2.0]],
             model: Mat4::from_translation(Vec3::new(100.0, 0.0, 50.0)),
             color: [1.0; 4],
             material: [0.5, 0.0, 0.0, 0.0],

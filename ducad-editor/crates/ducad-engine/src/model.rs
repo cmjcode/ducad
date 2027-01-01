@@ -34,6 +34,8 @@ pub struct BodyGeometry {
     /// Sidik jari ISI mesh, dihitung sekali. Kunci cache buffer GPU: dua
     /// body dengan mesh identik berbagi satu buffer dan jadi instance.
     pub mesh_fingerprint: u64,
+    /// Kotak batas mesh (sudut minimum dan maksimum), dihitung sekali.
+    pub mesh_bounds: [[f32; 3]; 2],
     pub edge_dims: Vec<ducad_kernel::EdgeDimension>,
     pub edge_lines: Vec<([f32; 3], [f32; 3])>,
     pub vertices: Vec<[f32; 3]>,
@@ -59,10 +61,12 @@ impl BodyGeometry {
             .map(|(x, y, z)| [x as f32, y as f32, z as f32])
             .collect();
         let mesh_fingerprint = mesh_fingerprint(&mesh);
+        let mesh_bounds = mesh_bounds(&mesh);
         Self {
             shape,
             mesh: std::sync::Arc::new(mesh),
             mesh_fingerprint,
+            mesh_bounds,
             edge_dims,
             edge_lines,
             vertices,
@@ -77,10 +81,12 @@ impl BodyGeometry {
             .map(|(x, y, z)| [x as f32, y as f32, z as f32])
             .collect();
         let mesh_fingerprint = mesh_fingerprint(&mesh);
+        let mesh_bounds = mesh_bounds(&mesh);
         Self {
             shape,
             mesh: std::sync::Arc::new(mesh),
             mesh_fingerprint,
+            mesh_bounds,
             edge_dims: Vec::new(),
             edge_lines,
             vertices,
@@ -97,11 +103,25 @@ impl BodyGeometry {
             shape: ducad_kernel::clone_shape(&self.shape).unwrap_or_else(|_| KernelShape::empty()),
             mesh: self.mesh.clone(),
             mesh_fingerprint: self.mesh_fingerprint,
+            mesh_bounds: self.mesh_bounds,
             edge_dims: self.edge_dims.clone(),
             edge_lines: self.edge_lines.clone(),
             vertices: self.vertices.clone(),
         }
     }
+}
+
+fn mesh_bounds(mesh: &KernelMesh) -> [[f32; 3]; 2] {
+    let Some(&first) = mesh.positions.first() else {
+        return [[0.0; 3]; 2];
+    };
+    mesh.positions.iter().fold([first, first], |[mut lo, mut hi], p| {
+        for k in 0..3 {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+        [lo, hi]
+    })
 }
 
 /// FNV-1a atas bit posisi, normal, dan indeks. Stabil lintas jalan program
