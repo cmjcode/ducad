@@ -485,6 +485,9 @@ impl ParityCmd {
             ParityCmd::DatumDrawer => ducad_i18n::t!("cmd-datum-drawer"),
             ParityCmd::Direct(t) => t.label(),
             ParityCmd::ExportThreeMf => ducad_i18n::t!("cmd-export-3mf"),
+            ParityCmd::OpenInSlicer if crate::platform::is_mobile() => {
+                ducad_i18n::t!("cmd-share-stl")
+            }
             ParityCmd::OpenInSlicer => ducad_i18n::t!("cmd-open-in-slicer"),
             ParityCmd::ImportMesh => ducad_i18n::t!("cmd-import-mesh"),
             ParityCmd::ExportIges => ducad_i18n::t!("cmd-export-iges"),

@@ -32,6 +32,7 @@ cari nama fungsi bila barisnya tidak cocok.
 | WP4 | selesai | Uji perangkat B6.2, B6.4, B6.8, B6.25–B6.28. Keyboard sistem mengecilkan area isi sehingga semua panel bergeser bersama. Skala antarmuka dan mode sentuh disimpan per perangkat, tidak disinkronkan. Ukuran minimum jendela 360 × 500 (bukan 768 × 600) supaya Slide Over tetap bisa; tata letak sempitnya dikerjakan di WP8 |
 | WP3 | selesai | Uji perangkat B6.29–B6.31. Dikerjakan sebagai satu strip tombol kontekstual (`touch_keys_ui.rs`), bukan tombol di tiap HUD. Temuan baru: winit iOS tidak meneruskan pintasan keyboard fisik, jadi petunjuk pintasan disembunyikan di tablet sampai `UIKeyCommand` ada (WP6) |
 | WP5 | selesai, kecuali angka perangkat | Angka CPU ada di `docs/PERF_BASELINE.md`: frame diam 1,39 → 0,29 ms pada 144 body. Cache 5.1 tidak dikerjakan karena terukur tidak berguna. Masih terbuka: angka di iPad (B6.32), uji latar belakang (B6.33), dan F4 (present mode dan power preference, menunggu angka perangkat) |
+| WP6 | selesai | Uji perangkat B6.35–B6.37. Pintasan didaftarkan ke view controller winit (`key_commands.rs`); belum dipastikan UIKit memanggilnya saat tidak ada kotak teks yang fokus, karena view winit melepas first responder. Bila tidak, panggil `becomeFirstResponder` pada controller |
 
 Type-check iOS dijalankan dengan `cargo clippy --target aarch64-apple-ios -p
 ducad-app -- -D warnings`. Penautan, signing, dan perilaku di perangkat belum

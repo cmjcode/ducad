@@ -2944,3 +2944,4 @@ mobile-memory-trimmed-only = Device memory is low: caches released
 photo-paused-hot = Photo render paused: the device is too hot
 palette-perf-hud = Performance HUD
 perf-hud = { $frames } frames/s · CPU { $mean } ms (worst { $worst }) · peak memory { $memory } MB · { $power }
+cmd-share-stl = Share STL…

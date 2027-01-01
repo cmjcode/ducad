@@ -2944,3 +2944,4 @@ mobile-memory-trimmed-only = Memori perangkat menipis: cache dibebaskan
 photo-paused-hot = Render foto dijeda: perangkat terlalu panas
 palette-perf-hud = HUD Performa
 perf-hud = { $frames } frame/dtk · CPU { $mean } ms (puncak { $worst }) · memori puncak { $memory } MB · { $power }
+cmd-share-stl = Bagikan STL…

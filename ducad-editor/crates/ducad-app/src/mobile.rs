@@ -45,6 +45,8 @@ pub enum PencilEvent {
 /// Keadaan tablet yang hidup di `DuCADApp`.
 #[derive(Default)]
 pub struct MobileState {
+    /// Pintasan keyboard fisik yang menunggu disuntikkan ke egui.
+    pub keys: crate::key_commands::KeyInjector,
     /// Konteks egui aktif, untuk handler yang berjalan saat picker selesai.
     pub ctx: egui::Context,
     /// Picker berkas yang sedang terbuka (iPad).
@@ -162,6 +164,8 @@ impl DuCADApp {
             crate::apple_ios::install_memory_warning_observer();
             crate::apple_ios::install_keyboard_observer();
             crate::apple_ios::install_power_observers();
+            crate::apple_ios::install_key_commands(cc);
+            crate::apple_ios::install_drop_target(cc);
             let (tx, rx) = std::sync::mpsc::channel();
             if crate::apple_ios::install_pencil_bridge(cc, cc.egui_ctx.clone(), tx) {
                 self.mobile.pencil_rx = Some(rx);

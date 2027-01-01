@@ -1259,6 +1259,9 @@ Application Support/DUCAD) agar tutorial tampil seperti pertama kali.
 | B6.32 | Palet ▸ HUD Performa; isi tabel perangkat di `docs/PERF_BASELINE.md`. Saat diam frame/dtk mendekati 0 | ☐ |
 | B6.33 | Render Foto berjalan → tekan Home, tunggu 30 dtk, buka lagi → aplikasi tidak tertutup, render berlanjut | ☐ |
 | B6.34 | Mode Hemat Daya menyala → target sampel Render Foto turun dari 192 ke 96 | ☐ |
+| B6.35 | Sambungkan keyboard, jangan fokus ke kotak teks: ⌘S, ⌘Z, ⌘K, L, R, Esc bekerja; tahan ⌘ → daftar pintasan berjudul tampil. Lalu ketik "lrc" di kolom nama → teksnya masuk, tool tidak berganti | ☐ |
+| B6.36 | Seret `.ducad` lalu `.step` dari Files (Split View) ke kanvas → terbuka/terimpor; berkas asli tidak berubah | ☐ |
+| B6.37 | Palet: tidak ada Agent Bridge; "Bagikan STL…" membuka share sheet berisi slicer yang terpasang | ☐ |
 
 ### B7. Android tablet (kalau ada perangkatnya)
 

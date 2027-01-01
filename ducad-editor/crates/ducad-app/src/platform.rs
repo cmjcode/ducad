@@ -56,7 +56,7 @@ fn touch_forced() -> bool {
 
 /// Label boleh menyebut pintasan keyboard.
 pub fn key_hints() -> bool {
-    !IS_MOBILE && !touch_forced()
+    (!IS_MOBILE && !touch_forced()) || crate::key_commands::keyboard_seen()
 }
 
 /// Nilai bawaan backdrop GPU Liquid Glass. Di tablet dimatikan: blur

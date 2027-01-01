@@ -464,8 +464,16 @@ impl DuCADApp {
         }
         // Urut per grup (stabil) — palette dan burger menu menampilkan
         // judul grup sekali saja.
+        if crate::platform::is_mobile() {
+            actions.retain(|(_, _, action)| !Self::is_desktop_only(*action));
+        }
         actions.sort_by_key(|(_, _, action)| action.group());
         actions
+    }
+
+    /// Perintah yang butuh soket lokal atau proses anak; tidak ada di tablet.
+    pub fn is_desktop_only(action: PaletteAction) -> bool {
+        matches!(action, PaletteAction::ToggleAgentBridge)
     }
 
     /// Grup palet yang TIDAK ditampilkan di burger menu: alat sketsa dan 3D

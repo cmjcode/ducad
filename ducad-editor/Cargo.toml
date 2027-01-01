@@ -193,6 +193,13 @@ objc2-ui-kit = { version = "0.3", features = [
     "UIHoverGestureRecognizer",
     "UIPencilInteraction",
     "UIInteraction",
+    # Seret-lepas berkas dan pintasan keyboard fisik.
+    "UIDropInteraction",
+    "UIDragSession",
+    "UIDragItem",
+    "UICommand",
+    "UIKeyCommand",
+    "UIMenuElement",
     "UIFeedbackGenerator",
     "UIImpactFeedbackGenerator",
     "UISelectionFeedbackGenerator",

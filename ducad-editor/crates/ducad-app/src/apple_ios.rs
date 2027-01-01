@@ -38,7 +38,7 @@ use objc2::{
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{
-    NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSProcessInfo,
+    NSArray, NSError, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSProcessInfo,
     NSProcessInfoPowerStateDidChangeNotification, NSProcessInfoThermalStateDidChangeNotification,
     NSSet, NSString, NSURL, NSValue,
 };
@@ -46,7 +46,9 @@ use objc2_ui_kit::{
     UIActivityViewController, UIApplication, UIApplicationDidEnterBackgroundNotification,
     UIApplicationDidReceiveMemoryWarningNotification, UIApplicationWillEnterForegroundNotification,
     UICoordinateSpace, UIDocumentPickerDelegate, UIDocumentPickerViewController,
-    UIGestureRecognizerState, UIHoverGestureRecognizer, UIKeyboardFrameEndUserInfoKey,
+    UIDropInteraction, UIDropInteractionDelegate, UIDropOperation, UIDropProposal, UIDropSession,
+    UIDragDropSession, UIGestureRecognizerState, UIHoverGestureRecognizer, UIKeyCommand, UIKeyInputEscape,
+    UIKeyModifierFlags, UIKeyboardFrameEndUserInfoKey,
     UIKeyboardWillChangeFrameNotification, UIOpenURLContext, UIPencilInteraction,
     UIPencilInteractionDelegate, UIPencilInteractionPhase, UIPencilInteractionSqueeze,
     UIDevice, UIUserInterfaceIdiom, UIScene, UISceneConnectionOptions, UISceneDelegate,
@@ -653,6 +655,174 @@ pub fn install_pencil_bridge(
         })
     });
     true
+}
+
+// ---------------------------------------------------------------------------
+// Keyboard fisik dan seret-lepas berkas
+// ---------------------------------------------------------------------------
+
+/// Konteks egui untuk callback yang tidak berjalan di thread utama.
+static EGUI: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
+
+/// Nama tombol menurut UIKit: huruf kecil, atau konstanta untuk tombol khusus.
+fn uikit_input(key: egui::Key) -> Retained<NSString> {
+    if key == egui::Key::Escape {
+        // SAFETY: konstanta UIKit yang valid.
+        return unsafe { UIKeyInputEscape }.retain();
+    }
+    NSString::from_str(&key.symbol_or_name().to_lowercase())
+}
+
+fn uikit_modifiers(m: egui::Modifiers) -> UIKeyModifierFlags {
+    let mut flags = UIKeyModifierFlags::empty();
+    flags.set(UIKeyModifierFlags::Command, m.command);
+    flags.set(UIKeyModifierFlags::Shift, m.shift);
+    flags.set(UIKeyModifierFlags::Alternate, m.alt);
+    flags
+}
+
+/// Implementasi `-[WinitViewController ducadKeyCommand:]`.
+extern "C-unwind" fn key_command_imp(_this: *mut AnyObject, _cmd: Sel, sender: *mut UIKeyCommand) {
+    // SAFETY: UIKit mengirim `UIKeyCommand` yang kita daftarkan dan hidup
+    // selama pemanggilan ini.
+    let Some(sender) = (unsafe { sender.as_ref() }) else {
+        return;
+    };
+    let (input, flags) = (sender.input(), sender.modifierFlags());
+    let hit = crate::key_commands::key_commands().into_iter().find(|c| {
+        uikit_modifiers(c.modifiers) == flags && input.as_ref() == Some(&uikit_input(c.key))
+    });
+    if let Some(c) = hit {
+        crate::key_commands::press(c.key, c.modifiers);
+        request_repaint();
+    }
+}
+
+/// Daftarkan `key_commands()` pada view controller winit. Saat kotak teks
+/// fokus, UIKit mendahulukan pengetikan untuk pintasan tanpa ⌘.
+pub fn install_key_commands(cc: &eframe::CreationContext<'_>) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(controller) = ui_view_from(cc).and_then(|v| v.window()?.rootViewController()) else {
+        return;
+    };
+    let cls: *const AnyClass = controller.class();
+    let imp: extern "C-unwind" fn(*mut AnyObject, Sel, *mut UIKeyCommand) = key_command_imp;
+    // SAFETY: kelas view controller winit hidup selama proses; tanda tangan
+    // IMP `(id self, SEL _cmd, id sender) -> void` cocok dengan "v@:@".
+    unsafe {
+        let imp: Imp = std::mem::transmute(imp);
+        objc2::ffi::class_addMethod(cls.cast_mut(), sel!(ducadKeyCommand:), imp, c"v@:@".as_ptr());
+    }
+    for c in crate::key_commands::key_commands() {
+        // SAFETY: selector `ducadKeyCommand:` baru saja ditambahkan.
+        let command = unsafe {
+            UIKeyCommand::keyCommandWithInput_modifierFlags_action(
+                &uikit_input(c.key),
+                uikit_modifiers(c.modifiers),
+                sel!(ducadKeyCommand:),
+                mtm,
+            )
+        };
+        command.setDiscoverabilityTitle(Some(&NSString::from_str(&c.title)));
+        controller.addKeyCommand(&command);
+    }
+}
+
+define_class!(
+    // SAFETY: NSObject tidak punya syarat subclass; tidak mengimplementasikan Drop.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "DucadDropDelegate"]
+    struct DropDelegate;
+
+    unsafe impl NSObjectProtocol for DropDelegate {}
+
+    unsafe impl UIDropInteractionDelegate for DropDelegate {
+        #[unsafe(method(dropInteraction:canHandleSession:))]
+        fn can_handle(
+            &self,
+            _interaction: &UIDropInteraction,
+            session: &ProtocolObject<dyn UIDropSession>,
+        ) -> bool {
+            let data = NSArray::from_retained_slice(&[NSString::from_str("public.data")]);
+            session.hasItemsConformingToTypeIdentifiers(&data)
+        }
+
+        #[unsafe(method_id(dropInteraction:sessionDidUpdate:))]
+        fn did_update(
+            &self,
+            _interaction: &UIDropInteraction,
+            _session: &ProtocolObject<dyn UIDropSession>,
+        ) -> Retained<UIDropProposal> {
+            UIDropProposal::initWithDropOperation(
+                UIDropProposal::alloc(self.mtm()),
+                UIDropOperation::Copy,
+            )
+        }
+
+        #[unsafe(method(dropInteraction:performDrop:))]
+        fn perform_drop(
+            &self,
+            _interaction: &UIDropInteraction,
+            session: &ProtocolObject<dyn UIDropSession>,
+        ) {
+            for item in session.items().iter() {
+                let provider = item.itemProvider();
+                let Some(kind) = provider.registeredTypeIdentifiers().firstObject() else {
+                    continue;
+                };
+                let done = block2::RcBlock::new(|url: *mut NSURL, error: *mut NSError| {
+                    // SAFETY: berkas sementara di `url` ada selama block ini
+                    // berjalan, jadi disalin sebelum kembali.
+                    match unsafe { url.as_ref() } {
+                        Some(url) => {
+                            if let Some(path) = import_url(url) {
+                                crate::platform::push_incoming_file(path);
+                            }
+                        }
+                        None => log::error!(
+                            "berkas yang dijatuhkan gagal dimuat: {:?}",
+                            unsafe { error.as_ref() }
+                        ),
+                    }
+                    if let Some(ctx) = EGUI.get() {
+                        ctx.request_repaint();
+                    }
+                });
+                // SAFETY: block tidak menangkap apa pun, jadi aman dijalankan
+                // di thread mana pun.
+                unsafe {
+                    provider.loadFileRepresentationForTypeIdentifier_completionHandler(&kind, &done);
+                }
+            }
+        }
+    }
+);
+
+thread_local! {
+    static DROP_DELEGATE: RefCell<Option<Retained<DropDelegate>>> = const { RefCell::new(None) };
+}
+
+/// Terima berkas yang diseret dari Files atau aplikasi lain.
+pub fn install_drop_target(cc: &eframe::CreationContext<'_>) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(view) = ui_view_from(cc) else {
+        return;
+    };
+    let _ = EGUI.set(cc.egui_ctx.clone());
+    let delegate = DropDelegate::alloc(mtm).set_ivars(());
+    // SAFETY: init NSObject standar.
+    let delegate: Retained<DropDelegate> = unsafe { msg_send![super(delegate), init] };
+    let interaction = UIDropInteraction::initWithDelegate(
+        UIDropInteraction::alloc(mtm),
+        ProtocolObject::from_ref(&*delegate),
+    );
+    view.addInteraction(ProtocolObject::from_ref(&*interaction));
+    DROP_DELEGATE.with(|d| *d.borrow_mut() = Some(delegate));
 }
 
 // ---------------------------------------------------------------------------

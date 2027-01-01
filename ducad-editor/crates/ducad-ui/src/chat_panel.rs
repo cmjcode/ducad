@@ -68,6 +68,8 @@ pub struct ChatProviderForm {
     pub allow_external: bool,
     /// `true` = backend CLI agent.
     pub use_cli: bool,
+    /// Perangkat ini tidak bisa menjalankan CLI agent (tablet).
+    pub cli_unavailable: bool,
     /// Tab CLI yang dibuka di pengaturan.
     pub cli_tab: usize,
     pub cli: Vec<CliFormProfile>,
@@ -674,11 +676,13 @@ fn cli_settings_ui(
 }
 
 fn settings_ui(ui: &mut egui::Ui, form: &mut ChatProviderForm, event: &mut Option<ChatPanelEvent>) {
-    ui.horizontal(|ui| {
-        ui.label(t!("chat-backend"));
-        ui.selectable_value(&mut form.use_cli, false, t!("chat-backend-api"));
-        ui.selectable_value(&mut form.use_cli, true, t!("chat-backend-cli"));
-    });
+    if !form.cli_unavailable {
+        ui.horizontal(|ui| {
+            ui.label(t!("chat-backend"));
+            ui.selectable_value(&mut form.use_cli, false, t!("chat-backend-api"));
+            ui.selectable_value(&mut form.use_cli, true, t!("chat-backend-cli"));
+        });
+    }
     if form.use_cli {
         cli_settings_ui(ui, form, event);
     } else {

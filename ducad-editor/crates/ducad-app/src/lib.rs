@@ -61,6 +61,7 @@ pub mod overlay;
 pub mod perf_hud;
 pub mod photo_mode;
 pub mod plastic_tools;
+pub mod key_commands;
 pub mod platform;
 pub mod proposal_ui;
 pub mod recovery;

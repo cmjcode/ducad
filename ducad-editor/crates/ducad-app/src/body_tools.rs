@@ -70,6 +70,8 @@ impl DuCADApp {
             ParityCmd::DatumDrawer => self.planes_drawer_open = true,
             ParityCmd::Direct(t) => self.open_direct_tool(t),
             ParityCmd::ExportThreeMf => self.export_3mf(),
+            // Ekspor di tablet selalu membuka share sheet, tempat slicer terdaftar.
+            ParityCmd::OpenInSlicer if crate::platform::is_mobile() => self.export_stl(),
             ParityCmd::OpenInSlicer => self.open_in_slicer(0),
             ParityCmd::ImportMesh => self.import_mesh_file(),
             ParityCmd::ExportIges => self.export_iges(),

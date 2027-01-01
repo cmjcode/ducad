@@ -74,7 +74,8 @@ impl ChatState {
     /// Isi bagian CLI formulir + daftar backend di kepala panel.
     pub(crate) fn fill_cli_form(&mut self) {
         let f = &mut self.panel.form;
-        f.use_cli = self.settings.backend == ChatBackend::Cli;
+        f.cli_unavailable = crate::platform::is_mobile();
+        f.use_cli = self.settings.backend == ChatBackend::Cli && !f.cli_unavailable;
         f.cli_meta = cli_meta();
         f.cli = CLI_KINDS
             .iter()

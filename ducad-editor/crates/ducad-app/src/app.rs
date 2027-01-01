@@ -5122,6 +5122,10 @@ impl eframe::App for DuCADApp {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.apply_window_insets(ctx, raw_input);
         self.mobile.keyboard.filter_input(raw_input);
+        self.mobile.keys.push(crate::key_commands::take_pressed());
+        if self.mobile.keys.inject(&mut raw_input.events) {
+            ctx.request_repaint();
+        }
         self.route_touches(ctx, raw_input);
     }
 }
