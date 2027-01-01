@@ -132,14 +132,16 @@ impl CommandPalette {
                 Row::Item(_) => ROW_HEIGHT + ROW_GAP,
             })
             .sum();
-        let list_h = content_h.clamp(ROW_HEIGHT * 2.0, LIST_MAX_HEIGHT);
+        // Keyboard memakan separuh layar ponsel: palet mulai dari atas dan
+        // daftarnya mengisi sisa ruang di bawah kolom cari.
+        let phone = crate::ChromeLayout::of(ctx).is_phone_sized();
+        let max_h = if phone { ctx.content_rect().height() - 86.0 } else { LIST_MAX_HEIGHT };
+        let list_h = content_h.clamp(ROW_HEIGHT * 2.0, max_h.clamp(ROW_HEIGHT * 2.0, LIST_MAX_HEIGHT));
 
         let dark = ctx.global_style().visuals.dark_mode;
         let colors = Colors::new(dark);
         let width = PALETTE_WIDTH.min(ctx.content_rect().width() - 32.0).max(260.0);
         let id = egui::Id::unique("ducad-command-palette");
-        // Keyboard memakan separuh layar ponsel: palet mulai dari atas.
-        let phone = crate::ChromeLayout::of(ctx).is_phone_sized();
         let top = if phone { 8.0 } else { 84.0 };
 
         let mut result = None;
@@ -279,6 +281,9 @@ impl CommandPalette {
                     });
 
                 // ── Petunjuk tombol ────────────────────────────────────
+                if phone {
+                    return;
+                }
                 divider(ui, colors.border);
                 egui::Frame::NONE
                     .inner_margin(Margin::symmetric(14, 7))

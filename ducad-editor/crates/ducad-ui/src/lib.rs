@@ -168,7 +168,7 @@ pub use top_bar::{
     TopBar, TopBarCommand, TopBarCommandGroup, TopBarEvent, TopBarFileOp, TopBarPanel, TopBarState,
     TopBarZoom, ZOOM_PRESETS, ZOOM_STEP, format_zoom_percent,
 };
-pub use bottom_sheet::{panel_width, settle, BottomSheet, Detent, FitPhone, PhoneOverlay};
+pub use bottom_sheet::{dialog_width, panel_width, settle, BottomSheet, Detent, FitPhone, PhoneOverlay};
 pub use layout::{layout_class, touch_target, ChromeLayout, LayoutClass};
 pub use touch_keys::{
     alt_clicked, angle_held, extend_held, key_hint_text, release_hidden, show_touch_keys,

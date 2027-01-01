@@ -910,6 +910,16 @@ pub fn is_phone() -> bool {
     })
 }
 
+/// Seretan dari tepi bawah iPhone masuk ke kanvas dulu; pindah aplikasi butuh
+/// seretan kedua. Indikator home tidak disembunyikan; efek gabungan keduanya
+/// belum diuji di perangkat.
+pub fn defer_bottom_edge_gesture(cc: &eframe::CreationContext<'_>) {
+    use winit::platform::ios::{ScreenEdge, WindowExtIOS};
+    if let Some(window) = cc.winit_window() {
+        window.set_preferred_screen_edges_deferring_system_gestures(ScreenEdge::BOTTOM);
+    }
+}
+
 /// Haptik "pilihan berubah" (tool berganti lewat Pencil).
 pub fn haptic_selection_changed() {
     if let Some(mtm) = MainThreadMarker::new() {

@@ -170,6 +170,9 @@ impl DuCADApp {
             crate::apple_ios::install_power_observers();
             crate::apple_ios::install_key_commands(cc);
             crate::apple_ios::install_drop_target(cc);
+            if crate::platform::is_phone() {
+                crate::apple_ios::defer_bottom_edge_gesture(cc);
+            }
             let (tx, rx) = std::sync::mpsc::channel();
             if crate::apple_ios::install_pencil_bridge(cc, cc.egui_ctx.clone(), tx) {
                 self.mobile.pencil_rx = Some(rx);

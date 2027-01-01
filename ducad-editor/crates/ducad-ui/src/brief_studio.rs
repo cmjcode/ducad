@@ -29,6 +29,8 @@ use egui_icons::icons::{
 
 const FAIL_RED: Color32 = Color32::from_rgb(255, 69, 58);
 const MARK_RED: Color32 = Color32::from_rgb(232, 72, 72);
+/// Lebar terkecil tata letak tiga kolom fase hasil.
+const RESULT_MIN_WIDTH: f32 = 900.0;
 const BG: Color32 = Color32::from_rgb(18, 20, 26);
 const PAPER: Color32 = Color32::from_rgb(250, 250, 248);
 
@@ -219,7 +221,7 @@ impl BriefStudio {
             Sense::click_and_drag(),
         );
 
-        let header_h = 46.0;
+        let header_h = if crate::ChromeLayout::of(ui.ctx()).is_phone_sized() { 60.0 } else { 46.0 };
         let header = Rect::from_min_size(full.min, Vec2::new(full.width(), header_h));
         ui.scope_builder(
             egui::UiBuilder::new().max_rect(header.shrink2(Vec2::new(16.0, 8.0))),
@@ -236,6 +238,8 @@ impl BriefStudio {
                             .strong()
                             .color(TEXT_PRIMARY),
                     );
+                    let phone = crate::ChromeLayout::of(ui.ctx()).is_phone_sized();
+                    if !phone {
                     ui.add_space(18.0);
                     let phase = data.phase;
                     pill(
@@ -258,6 +262,7 @@ impl BriefStudio {
                         phase == BriefPhase::Result,
                         false,
                     );
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .button(RichText::new(ICON_CLOSE.codepoint).size(16.0))
@@ -266,7 +271,7 @@ impl BriefStudio {
                         {
                             event = Some(BriefStudioEvent::Close);
                         }
-                        if !data.agent_label.is_empty() {
+                        if !data.agent_label.is_empty() && !phone {
                             ui.label(RichText::new(&data.agent_label).small().color(TEXT_MUTED));
                         }
                     });
@@ -282,8 +287,19 @@ impl BriefStudio {
         let body = Rect::from_min_max(Pos2::new(full.min.x, header.max.y), full.max).shrink(16.0);
         ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
             match data.phase {
-                BriefPhase::Compose => Self::compose(ui, state, data, &mut event),
+                BriefPhase::Compose => crate::bottom_sheet::phone_scroll(ui, body.height(), |ui| {
+                    Self::compose(ui, state, data, &mut event)
+                }),
                 BriefPhase::Running => Self::running(ui, data, &mut event),
+                // Tiga kolom tidak muat di ponsel: digulir menyamping.
+                BriefPhase::Result if crate::ChromeLayout::of(ui.ctx()).is_phone_sized() => {
+                    ScrollArea::horizontal().auto_shrink(false).show(ui, |ui| {
+                        ui.allocate_ui(Vec2::new(RESULT_MIN_WIDTH, body.height()), |ui| {
+                            ui.set_min_size(Vec2::new(RESULT_MIN_WIDTH, body.height()));
+                            Self::result(ui, state, data, &mut event)
+                        });
+                    });
+                }
                 BriefPhase::Result => Self::result(ui, state, data, &mut event),
             }
         });
@@ -482,11 +498,17 @@ impl BriefStudio {
 
     fn running(ui: &mut Ui, data: &BriefStudioData, event: &mut Option<BriefStudioEvent>) {
         let full = ui.available_rect_before_wrap();
-        let left = Rect::from_min_size(full.min, Vec2::new(300.0, full.height()));
-        let right = Rect::from_min_max(Pos2::new(left.max.x + 12.0, full.min.y), full.max);
+        // Potret: tahap di atas, aktivitas di bawahnya.
+        let stacked = crate::ChromeLayout::of(ui.ctx()).class == crate::LayoutClass::Compact;
+        let (left, right) = if stacked {
+            full.split_top_bottom_at_fraction(0.55)
+        } else {
+            let left = Rect::from_min_size(full.min, Vec2::new(300.0, full.height()));
+            (left, Rect::from_min_max(Pos2::new(left.max.x + 12.0, full.min.y), full.max))
+        };
         ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
             card(ui, |ui| {
-                ui.set_width(274.0);
+                ui.set_width(left.width() - 26.0);
                 ui.label(
                     RichText::new(t!("brief-running-heading"))
                         .size(18.0)
@@ -517,7 +539,7 @@ impl BriefStudio {
             );
             card(ui, |ui| {
                 ui.set_width(right.width() - 26.0);
-                Self::log(ui, data, (full.height() - 70.0).max(120.0));
+                Self::log(ui, data, (right.height() - 70.0).max(120.0));
             });
         });
     }

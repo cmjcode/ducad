@@ -1277,6 +1277,24 @@ Build: `make android-apk` lalu `adb install android/app/build/outputs/apk/debug/
 | B7.6 | Putar layar → tidak ada restart aplikasi (configChanges) | ☐ |
 | B7.7 | Extrude/boolean berjalan (kernel Rust murni) dan STEP terekspor | ☐ |
 
+### B8. iPhone (build TestFlight `--iphone`)
+
+Perangkat minimum: satu iPhone selebar 375 pt dan satu dengan Dynamic Island.
+
+| # | Yang diuji | Status |
+|---|---|---|
+| B8.1 | Potret: sketsa persegi, dimensi lewat keypad, extrude, simpan dengan nama, semuanya satu tangan | ☐ |
+| B8.2 | Lanskap: alur yang sama; tidak ada kontrol di bawah Dynamic Island atau indikator home | ☐ |
+| B8.3 | Putar perangkat saat lembar pohon fitur terbuka dan ada seleksi → keduanya bertahan | ☐ |
+| B8.4 | Setiap laci terbuka sebagai lembar, bisa diseret ke tiga tinggi dan ditutup; kanvas tetap bisa diorbit saat lembar serendah mungkin | ☐ |
+| B8.5 | Chat: keyboard sistem tidak menutup kolom ketik; kirim pesan; tutup lembar | ☐ |
+| B8.6 | Seret dari tepi bawah saat menggambar → tidak berpindah aplikasi pada seretan pertama | ☐ |
+| B8.7 | Seret garis dengan jari: garis silang dan titik snap tampak di atas jari, garis berakhir di garis silang. Ketuk: titik jatuh tepat di jari | ☐ |
+| B8.8 | Buka `.ducad` dari Files dan dari lampiran Mail | ☐ |
+| B8.9 | Model contoh terbesar: buka, orbit 30 detik, Render Foto sampai selesai → aplikasi tidak ditutup sistem. Catat memori puncak | ☐ |
+| B8.10 | iPad Slide Over dan Split View 1/3 memakai tata letak yang sama dan lulus B8.1 | ☐ |
+| B8.11 | Lembar gambar, Brief Studio, tutorial, dan palet perintah bisa ditutup dan digulir di kedua orientasi | ☐ |
+
 ---
 
 ## Bagian C — Yang sengaja TIDAK ada

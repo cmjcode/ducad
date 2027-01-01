@@ -1768,7 +1768,7 @@ onboard-tour-reopen = Tutorial ini bisa dibuka lagi kapan saja lewat tombol bant
 
 # Simpan & ganti dokumen
 save-name-title = Simpan sebagai
-save-name-help = Disimpan di Files > Di iPad Ini > DUCAD. Nama yang sudah dipakai diberi nomor.
+save-name-help = Disimpan di Files > Di { $device } Ini > DUCAD. Nama yang sudah dipakai diberi nomor.
 save-name-save = Simpan
 save-cancel = Batal
 unsaved-title = Simpan perubahan dulu?

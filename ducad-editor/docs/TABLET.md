@@ -22,6 +22,8 @@ Perintah:
 
 ```bash
 ./build_ipad.sh check | run-sim | ipa | publish     # iPad
+./build_ipad.sh run-sim --iphone                    # simulator iPhone
+make run-phone | run-phone-landscape                # tata letak ponsel di desktop
 make android-check | android-so | android-apk       # Android (cargo-ndk + Gradle)
 ```
 
@@ -37,6 +39,7 @@ make android-check | android-so | android-apk       # Android (cargo-ndk + Gradl
 | Stylus Android | tekanan, tombol S Pen, palm rejection per pointer | Tekanan lewat winit. Tombol stylus & `TOOL_TYPE_STYLUS` ditunda (JNI). |
 | Performa/baterai | Metal/Vulkan langsung | Liquid Glass GPU **mati bawaan di tablet** (`platform::glass_gpu_default`), bisa dinyalakan di ⚙. egui hanya menggambar saat ada event. Android meminta refresh rate tertinggi (`preferredDisplayModeId`). |
 | Tata letak | `safeAreaLayoutGuide`, `keyboardLayoutGuide`, size class | **Selesai** — safe area empat sisi dan keyboard sistem masuk ke `RawInput::safe_area_insets` (`apply_window_insets` di `app.rs`); semua panel ditambatkan ke `layout.content`. Kelas ukuran dan target sentuh 44 pt diputuskan sekali per frame di `ducad-ui/src/layout.rs`. Coba di desktop: `DUCAD_SAFE_AREA=59,0,34,0` (atas, kiri, bawah, kanan) dan `DUCAD_TOUCH=1`. |
+| Ponsel dan jendela sempit | size class | **Selesai, belum diuji di perangkat** — `layout.rs` memilih `Compact`, `CompactHeight`, atau `Regular`; iPad Slide Over memakai tata letak yang sama. Semua laci tampil lewat satu `BottomSheet` (`ducad-ui/src/bottom_sheet.rs`), diatur `ducad-app/src/phone_layout.rs`. Jendela baru: panggil `.fit_phone(ctx)`; dialog: `dialog_width` dan `phone_scroll`. Dijaga `phone_tests.rs` (enam ukuran layar). Build App Store masih khusus iPad. |
 | Aksi tanpa keyboard | — | **Selesai** — strip tombol kontekstual (`touch_keys_ui.rs`, `ducad-ui/src/touch_keys.rs`): selesai/mundur/batal, hapus node, geser 1 mm, dan modifier lengket pengganti Shift/⌘. Baca modifier lewat `ducad_ui::extend_held` / `angle_held`, dan klik kanan lewat `alt_clicked`, bukan langsung dari `i.modifiers`. |
 | Suhu, daya, latar belakang | `thermalState`, Low Power Mode, `didEnterBackground` | **Selesai** — `platform::power_hint()` (`Normal`/`Constrained`/`Critical`) menurunkan resolusi dan sampel Render Foto atau menjedanya; kerja GPU foto berhenti di latar. Belum diuji di perangkat (B6.33–B6.34). |
 | Keyboard fisik | `UIKeyCommand` | **Selesai, belum diuji di perangkat** — winit iOS hanya meneruskan teks dan Backspace, jadi pintasan di `key_commands.rs` didaftarkan sebagai `UIKeyCommand` lalu disuntikkan sebagai event egui. Pintasan baru harus ditambahkan di sana juga. |

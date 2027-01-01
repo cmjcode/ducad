@@ -4937,7 +4937,7 @@ impl eframe::App for DuCADApp {
             let rename_input_clone = self.rename_input.clone();
             let rename_target_clone = self.rename_target.clone();
 
-            let popup_x = screen_center_x;
+            let popup_x = if phone.is_some() { self.layout.content.center().x } else { screen_center_x };
             let popup_y = if phone.is_some() { below_header + 8.0 } else { screen_rect.min.y + 60.0 };
 
             egui::Area::new(egui::Id::unique("ducad-rename-popup-area"))
@@ -5037,6 +5037,11 @@ impl eframe::App for DuCADApp {
                     self.next_action_hidden = true;
                 }
                 messages_anchor.y += if self.layout.large_targets() { 36.0 } else { 26.0 };
+                // Di layar sempit saran bisa terlipat jadi tiga baris.
+                let hint = ctx.memory(|m| m.area_rect(egui::Id::unique("ducad-hud-next-action")));
+                if let Some(hint) = hint.filter(|_| phone.is_some()) {
+                    messages_anchor.y = messages_anchor.y.max(hint.max.y + 4.0);
+                }
             }
             if covered {
                 // Di atas kotak tulis chat.

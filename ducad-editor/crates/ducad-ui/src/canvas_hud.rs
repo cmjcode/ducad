@@ -3666,7 +3666,8 @@ impl CanvasHud {
         let mut event = None;
 
         let frame_resp = glass_frame().show(ui, |ui| {
-            ui.set_width(320.0);
+            let width = (crate::ChromeLayout::of(ui.ctx()).content.width() - 40.0).min(320.0);
+            ui.set_width(width);
             ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
 
             ui.horizontal(|ui| {
@@ -3686,7 +3687,7 @@ impl CanvasHud {
             ui.horizontal(|ui| {
                 let te = egui::TextEdit::singleline(input_buf)
                     .hint_text("Ketik nama…")
-                    .desired_width(220.0)
+                    .desired_width(width - 100.0)
                     .font(egui::FontId::proportional(13.0));
                 let te_resp = ui.add(te);
 

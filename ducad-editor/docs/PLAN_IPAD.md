@@ -33,6 +33,7 @@ cari nama fungsi bila barisnya tidak cocok.
 | WP3 | selesai | Uji perangkat B6.29–B6.31. Dikerjakan sebagai satu strip tombol kontekstual (`touch_keys_ui.rs`), bukan tombol di tiap HUD. Temuan baru: winit iOS tidak meneruskan pintasan keyboard fisik, jadi petunjuk pintasan disembunyikan di tablet sampai `UIKeyCommand` ada (WP6) |
 | WP5 | selesai, kecuali angka perangkat | Angka CPU ada di `docs/PERF_BASELINE.md`: frame diam 1,39 → 0,29 ms pada 144 body. Cache 5.1 tidak dikerjakan karena terukur tidak berguna. Masih terbuka: angka di iPad (B6.32), uji latar belakang (B6.33), dan F4 (present mode dan power preference, menunggu angka perangkat) |
 | WP6 | selesai | Uji perangkat B6.35–B6.37. Pintasan didaftarkan ke view controller winit (`key_commands.rs`); belum dipastikan UIKit memanggilnya saat tidak ada kotak teks yang fokus, karena view winit melepas first responder. Bila tidak, panggil `becomeFirstResponder` pada controller |
+| WP8 | selesai, kecuali uji perangkat dan dua keputusan produk | Uji perangkat B8. Menunggu pemilik produk: (a) fitur yang disembunyikan di iPhone (8.6; sekarang semuanya tetap ada), (b) menyalakan iPhone untuk rilis publik (lihat "Menyalakan iPhone" di 8.1). Perbedaan dari rencana ada di "Catatan pelaksanaan WP8" |
 
 Type-check iOS dijalankan dengan `cargo clippy --target aarch64-apple-ios -p
 ducad-app -- -D warnings`. Penautan, signing, dan perilaku di perangkat belum
@@ -58,8 +59,8 @@ ringkas, autosave, dan peringatan memori. Yang kurang ada di empat tempat:
 Urutan kerja: WP0 → WP1 → WP2 → WP4 → WP3 → WP5 → WP6 → WP8. WP7 (uji perangkat)
 berjalan di akhir setiap paket, bukan di akhir proyek.
 
-Dukungan iPhone (WP8) belum ada: build saat ini khusus iPad, dan tata letaknya
-belum dirancang untuk layar selebar 393 pt. WP8 menambahkannya sebagai UI
+Tata letak iPhone (WP8) sudah ada di kode, tetapi build App Store masih khusus
+iPad dan belum ada yang diuji di iPhone sungguhan. WP8 mengerjakannya sebagai UI
 responsif yang ditentukan ukuran area isi, sehingga iPad di Slide Over dan
 Split View ikut mendapat manfaatnya.
 
@@ -641,6 +642,33 @@ masuk rilis publik setelah 8.8 lulus dan pemilik produk menyetujui.
   (`prefersHomeIndicatorAutoHidden`). winit punya `WindowExtIOS` untuk ini;
   periksa apakah eframe memberi akses ke jendela winit, dan bila tidak, lakukan
   lewat view controller di `apple_ios.rs`. **[perangkat]**
+
+**Menyalakan iPhone.** `TARGETED_DEVICE_FAMILY` di repo tetap `2`, jadi build
+biasa hanya untuk iPad. `./build_ipad.sh publish --iphone` membangun satu build
+`1,2` untuk TestFlight internal; `./build_ipad.sh run-sim --iphone` menjalankan
+simulator iPhone. Setelah pemilik produk menyetujui rilis publik, ubah nilainya
+menjadi `"1,2"` di `project.pbxproj` **dan** `generate_project.py` dalam satu
+commit. Langkah itu tidak bisa dibatalkan setelah versinya terbit di App Store.
+
+#### Catatan pelaksanaan WP8
+
+- Kelas `CompactHeight` berlaku untuk area yang tingginya < 500 pt dan lebih
+  lebar dari tingginya. iPhone SE lanskap tinggal 549 pt setelah safe area,
+  jadi ambang lebar 600 saja salah menebaknya sebagai potret.
+- Rail kanan dilebur ke menu "⋯" di lanskap juga, bukan hanya di potret.
+- Panel berat memakai lembar `Full`, bukan halaman terpisah.
+- Kursor berjarak hanya berlaku saat menyeret lebih dari 10 pt; ketukan tetap
+  tepat di jari. Penandanya garis silang, tanpa kaca pembesar.
+- Lembar diseret dari kepalanya; menyeret isi yang sudah di puncak tidak
+  menggerakkan lembar.
+- Gestur tepi bawah ditunda hanya di iPhone. Indikator home tidak disembunyikan.
+- Lembar gambar: tutup dan ekspor selalu tampak, alat lain digulir menyamping;
+  penyuntingannya belum dibatasi (bagian dari 8.6).
+- Brief Studio fase hasil digulir menyamping karena tiga kolomnya tidak muat.
+- Teks tutorial masih menyebut letak tombol versi layar lebar ("baris ikon di
+  kanan bawah"). Di ponsel tombol itu ada di menu "⋯", yang ikut disorot.
+- 8.7: bawaan Render Foto iPhone 768 px/96 sampel sudah ada sejak WP5. Ambang
+  peringatan model besar belum ada karena butuh ukuran memori dari perangkat.
 
 #### 8.2 Kelas tata letak: satu keputusan per frame
 

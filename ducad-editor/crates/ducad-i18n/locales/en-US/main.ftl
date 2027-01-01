@@ -2916,7 +2916,7 @@ palette-verify = Verify part (release gate)
 
 # Save & replace document
 save-name-title = Save As
-save-name-help = Saved in Files > On My iPad > DUCAD. A name already in use gets a number.
+save-name-help = Saved in Files > On My { $device } > DUCAD. A name already in use gets a number.
 save-name-save = Save
 save-cancel = Cancel
 unsaved-title = Save changes first?

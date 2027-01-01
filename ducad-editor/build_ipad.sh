@@ -27,6 +27,8 @@
 #   --dry-run                   Cetak rencana; tidak menulis berkas, tidak membangun
 #   --debug                     Konfigurasi debug (hanya aksi pengembangan)
 #   --sim-name <NAMA>           Nama simulator (bawaan: iPad yang sudah menyala)
+#   --iphone                    Sertakan iPhone (UIDeviceFamily 1,2); run-sim
+#                               memilih simulator iPhone
 #   --bundle-id <ID>            Timpa APPLE_BUNDLE_ID
 #   --team-id <ID>              Timpa APPLE_TEAM_ID
 #   --help, -h
@@ -132,11 +134,12 @@ DO_VALIDATE=1
 DRY_RUN=0
 BUILD_MODE="release"
 CUSTOM_SIM_NAME=""
+WITH_IPHONE=0
 KEY_TMP_DIR=""
 
 # --- 5. Argumen ---------------------------------------------------------------
 show_help() {
-    sed -n '3p;5,46p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '3p;5,48p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 need_value() {
@@ -163,6 +166,7 @@ while [ $# -gt 0 ]; do
         --dry-run)       DRY_RUN=1; shift ;;
         --debug)         BUILD_MODE="debug"; shift ;;
         --sim-name)      need_value "$@"; CUSTOM_SIM_NAME="$2"; shift 2 ;;
+        --iphone)        WITH_IPHONE=1; shift ;;
         --bundle-id)     need_value "$@"; APPLE_BUNDLE_ID="$2"; shift 2 ;;
         --team-id)       need_value "$@"; APPLE_TEAM_ID="$2"; shift 2 ;;
         --help|-h)       show_help; exit 0 ;;
@@ -414,14 +418,17 @@ do_archive() {
         MARKETING_VERSION="$VERSION" \
         CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
         DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-        PRODUCT_BUNDLE_IDENTIFIER="$APPLE_BUNDLE_ID"
+        PRODUCT_BUNDLE_IDENTIFIER="$APPLE_BUNDLE_ID" \
+        TARGETED_DEVICE_FAMILY="$(device_family | tr ' ' ',')"
     verify_archive
     print_success "arsip: $ARCHIVE_PATH"
 }
 
 plist_get() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null || true; }
 
-device_family() { pbx_setting TARGETED_DEVICE_FAMILY | tr ',' ' '; }
+device_family() {
+    if [ "$WITH_IPHONE" = 1 ]; then echo "1 2"; else pbx_setting TARGETED_DEVICE_FAMILY | tr ',' ' '; fi
+}
 
 verify_archive() {
     # Gagal di sini jauh lebih murah daripada ditolak App Store Connect
@@ -550,6 +557,7 @@ print_plan() {
     echo "  versi         : $VERSION$([ -n "$NEW_VERSION_PENDING" ] && echo " (dinaikkan: $BUMP_KIND)")" >&2
     echo "  build number  : $BUILD_NUMBER (terakhir: $LAST_BUILD)" >&2
     echo "  bundle id     : ${APPLE_BUNDLE_ID:-<kosong>}" >&2
+    echo "  perangkat     : $(device_family | sed 's/1/iPhone/; s/2/iPad/; s/ / + /')" >&2
     echo "  team id       : ${APPLE_TEAM_ID:-<kosong>}" >&2
     echo "  autentikasi   : $(auth_mode)" >&2
     echo "  .env          : ${ENV_FILE:-<tidak ada>}" >&2
@@ -561,6 +569,9 @@ do_release() {
     local last_stage="$1"
     resolve_versions
     print_plan
+    if [ "$WITH_IPHONE" = 1 ]; then
+        print_warning "build ini memuat iPhone. Untuk TestFlight internal saja: sekali dirilis di App Store, dukungan iPhone tidak bisa dicabut"
+    fi
     preflight
     if [ "$DRY_RUN" = 1 ]; then
         print_status "dry-run: tidak ada berkas yang ditulis, tidak ada yang dibangun"
@@ -653,15 +664,17 @@ do_run_sim() {
     command -v xcrun >/dev/null 2>&1 || die "xcrun tidak ditemukan"
     dev_bundle "$IOS_SIM_TARGET" "true"
     local app="$DIST_IOS_DIR/$APP_NAME-Simulator.app"
+    local kind="iPad"
+    [ "$WITH_IPHONE" = 0 ] || kind="iPhone"
     local id="" uuid_re='[A-F0-9-]\{36\}'
 
     if [ -n "$CUSTOM_SIM_NAME" ]; then
         id="$(xcrun simctl list devices available | grep -F "$CUSTOM_SIM_NAME" | head -n1 | grep -o "$uuid_re" | head -n1 || true)"
         [ -n "$id" ] || die "simulator '$CUSTOM_SIM_NAME' tidak ditemukan"
     fi
-    [ -n "$id" ] || id="$(xcrun simctl list devices | grep -i 'iPad' | grep 'Booted' | head -n1 | grep -o "$uuid_re" | head -n1 || true)"
-    [ -n "$id" ] || id="$(xcrun simctl list devices available | grep -i 'iPad' | head -n1 | grep -o "$uuid_re" | head -n1 || true)"
-    [ -n "$id" ] || die "tidak ada simulator iPad; pasang lewat Xcode > Settings > Components"
+    [ -n "$id" ] || id="$(xcrun simctl list devices | grep -i "$kind" | grep 'Booted' | head -n1 | grep -o "$uuid_re" | head -n1 || true)"
+    [ -n "$id" ] || id="$(xcrun simctl list devices available | grep -i "$kind" | head -n1 | grep -o "$uuid_re" | head -n1 || true)"
+    [ -n "$id" ] || die "tidak ada simulator $kind; pasang lewat Xcode > Settings > Components"
 
     xcrun simctl boot "$id" 2>/dev/null || true
     open -a Simulator 2>/dev/null || true

@@ -187,6 +187,26 @@ pub fn panel_width(ui: &Ui, desktop: f32) -> f32 {
     if ChromeLayout::of(ui.ctx()).is_phone_sized() { ui.available_width() - 4.0 } else { desktop }
 }
 
+/// Lebar isi dialog: `desktop` poin, atau yang muat di layar ponsel.
+pub fn dialog_width(ui: &Ui, desktop: f32) -> f32 {
+    desktop.min(ui.ctx().content_rect().width() - 40.0)
+}
+
+/// Di ponsel isi yang lebih tinggi dari `max_height` digulir; selain itu tidak
+/// diubah.
+pub fn phone_scroll<R>(ui: &mut Ui, max_height: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    if !ChromeLayout::of(ui.ctx()).is_phone_sized() {
+        return add(ui);
+    }
+    // Area mengingat tinggi lamanya; tanpa batas bawah ini isinya tidak pernah
+    // tumbuh melewatinya.
+    egui::ScrollArea::vertical()
+        .max_height(max_height)
+        .min_scrolled_height(max_height)
+        .show(ui, add)
+        .inner
+}
+
 /// Tinggi gagang ubah-ukuran milik laci; di ponsel gagang lembar yang dipakai.
 pub fn resize_handle_height(ui: &Ui) -> f32 {
     if ChromeLayout::of(ui.ctx()).is_phone_sized() { 0.0 } else { 10.0 }

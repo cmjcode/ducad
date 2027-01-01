@@ -35,7 +35,7 @@ const HEADER_H: f32 = 28.0;
 const REPEAT_DELAY: f64 = 0.45;
 const REPEAT_INTERVAL: f64 = 0.06;
 /// Kotak teks lebih lebar dari ini dianggap teks bebas → tata letak huruf.
-const WIDE_FIELD: f32 = 260.0;
+const WIDE_FIELD: f32 = 180.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyboardLayout {
@@ -289,7 +289,12 @@ impl CompactKeyboard {
         }
         let field = ime.rect;
         let prefs = *self.prefs.entry(id).or_insert_with(|| FieldPrefs {
-            layout: default_layout(field),
+            // `ime.rect` hanya selebar teksnya; kotak nama yang masih kosong
+            // akan terbaca sempit.
+            layout: default_layout(Rect::from_min_size(
+                field.min,
+                egui::vec2(ctx.read_response(id).map_or(field, |r| r.rect).width(), field.height()),
+            )),
             system: false,
         });
         if prefs.system {

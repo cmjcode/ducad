@@ -93,6 +93,8 @@ objc2-ui-kit = { workspace = true }
 objc2-uniform-type-identifiers = { workspace = true }
 objc2-core-foundation = { version = "0.3", features = ["CFCGTypes"] }
 raw-window-handle = "0.6"
+# Versi dan fitur mengikuti winit milik eframe.
+winit = { version = "0.30", default-features = false }
 
 # Packaging desktop (Fase 7) lewat `cargo-bundle` (`cargo install cargo-
 # bundle && cargo bundle --release -p ducad-app`) — dibaca `cargo-bundle`

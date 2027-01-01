@@ -201,9 +201,10 @@ impl DuCADApp {
         if let Some(mut name) = self.save_flow.name_dialog.take() {
             let (mut save, mut cancel) = (false, false);
             let modal = egui::Modal::new(egui::Id::unique("ducad-save-name-modal")).show(ctx, |ui| {
-                ui.set_max_width(360.0);
+                ui.set_max_width(ducad_ui::dialog_width(ui, 360.0));
                 ui.strong(ducad_i18n::t!("save-name-title"));
-                ui.label(egui::RichText::new(ducad_i18n::t!("save-name-help")).small());
+                let device = if crate::platform::is_phone() { "iPhone" } else { "iPad" };
+                ui.label(egui::RichText::new(ducad_i18n::t!("save-name-help", device = device)).small());
                 let edit = ui.add(
                     egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY),
                 );
@@ -226,7 +227,7 @@ impl DuCADApp {
         if let Some(action) = self.save_flow.confirm.take() {
             let (mut save, mut discard, mut cancel) = (false, false, false);
             let modal = egui::Modal::new(egui::Id::unique("ducad-unsaved-modal")).show(ctx, |ui| {
-                ui.set_max_width(360.0);
+                ui.set_max_width(ducad_ui::dialog_width(ui, 360.0));
                 ui.strong(ducad_i18n::t!("unsaved-title"));
                 ui.label(ducad_i18n::t!("unsaved-help"));
                 ui.horizontal_wrapped(|ui| {

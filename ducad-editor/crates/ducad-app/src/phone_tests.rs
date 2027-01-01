@@ -298,3 +298,129 @@ fn every_tool_window_fits_a_phone() {
         }
     }
 }
+
+/// Layar dan dialog yang menutup sebagian besar kanvas.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Screen {
+    Keypad,
+    Palette,
+    Rename,
+    SaveName,
+    Welcome,
+    Lesson,
+    Drawing,
+    Brief,
+}
+
+const SCREENS: [Screen; 8] = [
+    Screen::Keypad,
+    Screen::Palette,
+    Screen::Rename,
+    Screen::SaveName,
+    Screen::Welcome,
+    Screen::Lesson,
+    Screen::Drawing,
+    Screen::Brief,
+];
+
+fn open_screen(rig: &mut Rig, screen: Screen) {
+    enter(rig, Case::Body);
+    let rename = |rig: &mut Rig| {
+        rig.app.rename_target = crate::app::RenameTarget::Body3d(rig.app.model.doc.bodies.keys().next().unwrap());
+        rig.app.rename_popup_open = true;
+    };
+    match screen {
+        Screen::Keypad => {
+            rig.app.mobile.keyboard.enabled = true;
+            rename(rig);
+        }
+        Screen::Palette => rig.app.palette.open(),
+        Screen::Rename => rename(rig),
+        Screen::SaveName => rig.app.save_flow.name_dialog = Some("Braket".into()),
+        Screen::Welcome => rig.app.start_onboarding(),
+        Screen::Lesson => {
+            rig.app.start_onboarding();
+            rig.app.onboarding.state.go_to(2);
+        }
+        Screen::Drawing => rig.app.open_drawing_sheet(),
+        Screen::Brief => rig.app.open_brief_studio(),
+    }
+    rig.settle();
+    rig.settle();
+}
+
+#[test]
+fn screen_gallery() {
+    if std::env::var_os("DUCAD_SNAPSHOT_DIR").is_none() {
+        return;
+    }
+    for (name, w, h) in [("p", 393.0, 852.0), ("l", 852.0, 393.0)] {
+        for screen in SCREENS {
+            let mut rig = phone(w, h);
+            open_screen(&mut rig, screen);
+            rig.snapshot(&format!("{name}-{screen:?}"));
+        }
+    }
+}
+
+#[test]
+fn every_screen_and_dialog_fits_a_phone() {
+    for (w, h) in SIZES {
+        for screen in SCREENS {
+            let mut rig = phone(w, h);
+            open_screen(&mut rig, screen);
+            // Safe area penuh: keypad mempersempit `layout.content`.
+            let content = (rig.screen - rig.insets).expand(1.0);
+            rig.ctx.memory(|m| {
+                let shown: Vec<egui::Rect> = m
+                    .areas()
+                    .visible_layer_ids()
+                    .iter()
+                    .filter(|l| matches!(l.order, egui::Order::Foreground | egui::Order::Middle))
+                    .filter_map(|l| m.area_rect(l.id))
+                    .collect();
+                for r in shown {
+                    assert!(content.contains_rect(r), "{screen:?} {w}x{h}: {r:?} di luar {content:?}");
+                }
+            });
+        }
+    }
+}
+
+#[test]
+fn a_docked_keypad_never_covers_the_bars_or_the_canvas() {
+    for (w, h) in SIZES {
+        let mut rig = phone(w, h);
+        open_screen(&mut rig, Screen::Keypad);
+        let pad = rig.app.mobile.keyboard.rect().expect("keypad tampil");
+        if w == 393.0 {
+            assert!(pad.width() > 300.0, "kotak nama kosong harus mendapat keypad huruf: {pad:?}");
+        }
+        assert!((rig.screen - rig.insets).contains_rect(pad), "{w}x{h}: {pad:?}");
+        for (name, r) in rig.visible_areas(&["ducad-rename-popup-area".into()]) {
+            assert!(!r.intersects(pad), "{w}x{h}: {name} {r:?} di balik keypad {pad:?}");
+        }
+        if h >= 800.0 {
+            let header = rig.area("ducad-topbar-area");
+            let bar = rig.area("ducad-context-action-bar-area");
+            assert!(bar.top() - header.bottom() >= 300.0, "{w}x{h}");
+        }
+    }
+}
+
+#[test]
+fn full_screens_can_be_closed_by_touch() {
+    for (w, h) in SIZES {
+        let mut rig = phone(w, h);
+        open_screen(&mut rig, Screen::Drawing);
+        let p = rig.area("ducad-drawing-sheet-overlay").min + egui::vec2(42.0, 42.0);
+        rig.click(p);
+        assert!(!rig.app.drawing_sheet_state.is_open, "lembar gambar {w}x{h}");
+
+        let mut rig = phone(w, h);
+        open_screen(&mut rig, Screen::Brief);
+        let p = rig.area("ducad-brief-studio-overlay").right_top() + egui::vec2(-32.0, 30.0);
+        rig.click(p);
+        assert!(!rig.app.brief.ui.open, "brief {w}x{h}");
+    }
+}

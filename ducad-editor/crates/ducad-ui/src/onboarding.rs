@@ -631,7 +631,7 @@ impl Onboarding {
         egui::Modal::new(egui::Id::unique("ducad-onboarding-welcome"))
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
-                card_frame().show(ui, |ui| {
+                modal_card(ui, |ui| {
                     ui.set_width(WELCOME_W.min(ui.ctx().content_rect().width() - 48.0));
                     ui.vertical_centered(|ui| {
                         ui.add_space(6.0);
@@ -659,7 +659,13 @@ impl Onboarding {
                         ui.horizontal(|ui| {
                             ui.add_space(8.0);
                             ui.label(RichText::new(chapter.icon()).size(20.0).color(ACCENT_BLUE));
-                            let text_w = (ui.available_width() - 96.0).max(120.0);
+                            let label = t!(&format!("onboard-chapter-{}-start", chapter.key()));
+                            let label_w = egui::WidgetText::from(RichText::new(&label).size(12.5))
+                                .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::FontSelection::Default)
+                                .size()
+                                .x;
+                            let button_w = label_w + 2.0 * ui.spacing().button_padding.x;
+                            let text_w = (ui.available_width() - button_w - 14.0).clamp(120.0, 2000.0);
                             ui.allocate_ui_with_layout(
                                 Vec2::new(text_w, 0.0),
                                 egui::Layout::top_down(egui::Align::LEFT),
@@ -687,8 +693,6 @@ impl Onboarding {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    let label =
-                                        t!(&format!("onboard-chapter-{}-start", chapter.key()));
                                     let button = if chapter == OnboardingChapter::Sample {
                                         primary_button(&label)
                                     } else {
@@ -746,7 +750,7 @@ impl Onboarding {
         egui::Modal::new(egui::Id::unique(("ducad-onboarding-chapter-end", step.key)))
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
-                card_frame().show(ui, |ui| {
+                modal_card(ui, |ui| {
                     ui.set_width(WELCOME_W.min(ui.ctx().content_rect().width() - 48.0));
                     ui.vertical_centered(|ui| {
                         ui.label(
@@ -849,15 +853,20 @@ impl Onboarding {
         // Pojok kanan atas kanvas, di bawah top bar: pojok kiri bawah dipakai
         // kartu panduan tool, tengah bawah dipakai bilah konteks. Kartu bisa
         // digeser bila menutupi bagian yang sedang dikerjakan.
+        let layout = crate::ChromeLayout::of(ctx);
+        let phone = layout.is_phone_sized();
         let default_pos = Pos2::new(bounds.right() - CARD_W - 44.0, bounds.top() + 64.0);
-        egui::Area::new(egui::Id::unique("ducad-onboarding-lesson"))
-            .default_pos(default_pos)
-            .movable(true)
-            .constrain_to(bounds)
+        let (phone_pos, card_w) = phone_card(&layout).unwrap_or((default_pos, CARD_W));
+        // Di ponsel kartu berbagi layar dengan kanvas: animasinya dilewati.
+        let show_demo = !phone || (page.is_some() && layout.class == crate::LayoutClass::Compact);
+        let area = egui::Area::new(egui::Id::unique("ducad-onboarding-lesson"));
+        let area = if phone { area.fixed_pos(phone_pos) } else { area.default_pos(default_pos).movable(true) };
+        area
+            .constrain_to(if phone { layout.content } else { bounds })
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
-                card_frame().show(ui, |ui| {
-                    ui.set_width(CARD_W);
+                card_frame().show(ui, |ui| crate::bottom_sheet::phone_scroll(ui, layout.sheet.height() - 40.0, |ui| {
+                    ui.set_width(card_w);
                     let (position, lessons) = chapter_progress(state.step);
                     ui.horizontal(|ui| {
                         ui.label(
@@ -907,11 +916,13 @@ impl Onboarding {
                             .color(TEXT_PRIMARY),
                     );
                     ui.add_space(4.0);
-                    let (demo_rect, _) = ui.allocate_exact_size(
-                        Vec2::new(ui.available_width(), DEMO_H),
-                        egui::Sense::hover(),
-                    );
-                    paint_demo(ui, demo_rect, demo, time);
+                    if show_demo {
+                        let (demo_rect, _) = ui.allocate_exact_size(
+                            Vec2::new(ui.available_width(), DEMO_H),
+                            egui::Sense::hover(),
+                        );
+                        paint_demo(ui, demo_rect, demo, time);
+                    }
                     ui.add_space(6.0);
                     ui.add(
                         egui::Label::new(
@@ -1010,10 +1021,33 @@ impl Onboarding {
                             }
                         });
                     });
-                });
+                }));
             });
         event
     }
+}
+
+/// Posisi dan lebar isi kartu pelajaran di ponsel: di bawah header (potret)
+/// atau di antara rail dan lembar samping (lanskap), supaya lembar yang
+/// diminta langkahnya tetap terlihat.
+fn phone_card(layout: &crate::ChromeLayout) -> Option<(Pos2, f32)> {
+    let top = layout.sheet.top();
+    match layout.class {
+        crate::LayoutClass::Regular => None,
+        crate::LayoutClass::Compact => {
+            Some((layout.sheet.left_top(), CARD_W.min(layout.sheet.width() - 32.0)))
+        }
+        crate::LayoutClass::CompactHeight => {
+            let left = layout.content.left() + 70.0;
+            Some((Pos2::new(left, top), CARD_W.min(layout.sheet.left() - left - 38.0)))
+        }
+    }
+}
+
+/// Kartu di dalam dialog tutorial; digulir bila lebih tinggi dari ponsel.
+fn modal_card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let max = ui.ctx().content_rect().height() - 44.0;
+    card_frame().show(ui, |ui| crate::bottom_sheet::phone_scroll(ui, max, add));
 }
 
 fn card_frame() -> ducad_glass::GlassFrame {

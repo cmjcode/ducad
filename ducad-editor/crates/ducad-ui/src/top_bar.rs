@@ -1021,13 +1021,10 @@ impl TopBarPanel {
     }
 }
 
-/// Di ponsel menu panjang digulir di dalam layar; selain itu tidak diubah.
+/// Menu panjang digulir di dalam layar ponsel.
 fn phone_scroll<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let layout = crate::ChromeLayout::of(ui.ctx());
-    if !layout.is_phone_sized() {
-        return add(ui);
-    }
-    egui::ScrollArea::vertical().max_height(layout.sheet.height() - 24.0).show(ui, add).inner
+    let max = crate::ChromeLayout::of(ui.ctx()).sheet.height() - 24.0;
+    crate::bottom_sheet::phone_scroll(ui, max, add)
 }
 
 /// Isi header ponsel: nama berkas, urung/ulang, mode, dan menu "⋯" berisi

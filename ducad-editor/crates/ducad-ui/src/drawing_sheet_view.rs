@@ -393,8 +393,11 @@ impl DrawingSheetView {
             Vec2::new(topbar_w, 30.0),
         );
 
-        let zoom_controls_size = vec2(112.0, 32.0);
-        let zoom_controls_pos = Pos2::new(total_rect.max.x - 128.0, total_rect.max.y - 48.0);
+        // Ukuran frame lalu: target sentuh membuatnya lebih besar dari 112 × 32.
+        let zoom_size_id = egui::Id::unique("drawing-zoom-controls-size");
+        let zoom_controls_size =
+            ui.data(|d| d.get_temp::<Vec2>(zoom_size_id)).unwrap_or(vec2(112.0, 32.0));
+        let zoom_controls_pos = total_rect.max - vec2(16.0, 16.0) - zoom_controls_size;
         let zoom_controls_rect = Rect::from_min_size(zoom_controls_pos, zoom_controls_size);
 
         let canvas_rect = total_rect;
@@ -1717,6 +1720,13 @@ impl DrawingSheetView {
         glass_frame().show(&mut header_ui, |ui| {
             ui.set_height(30.0);
             ui.horizontal(|ui| {
+                // Di ponsel tutup dan ekspor selalu tampak; sisanya digulir.
+                let phone = crate::ChromeLayout::of(ui.ctx()).is_phone_sized();
+                if phone {
+                    close_and_export(ui, &mut event);
+                    ui.separator();
+                }
+                header_scroll(ui, phone, |ui| {
                 // A. Icon Drawing Sheet (Minimalis tanpa teks judul)
                 ui.label(
                     RichText::new(ICON_PICTURE_AS_PDF.codepoint)
@@ -2171,75 +2181,12 @@ impl DrawingSheetView {
                     state.zoom = (state.zoom * 1.2).clamp(0.15, 8.0);
                 }
 
-                // F. Sisi Kanan: Close (X) dan Ekspor
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // Tombol Tutup (X) di paling kanan
-                    let close_btn = header_icon_btn(
-                        ui,
-                        ICON_CLOSE.codepoint,
-                        false,
-                        "Tutup Lembar Kerja",
-                        Some("Esc"),
-                        Some("Kembali ke viewport 3D"),
-                        None,
-                        None,
-                    );
-                    if close_btn.clicked() {
-                        event = Some(DrawingSheetEvent::Close);
-                    }
-
-                    ui.add_space(4.0);
-
-                    // Satu tombol Ekspor: menu pilihan format (PDF / DXF / SVG)
-                    let export_btn = header_icon_btn(
-                        ui,
-                        ICON_DOWNLOAD.codepoint,
-                        false,
-                        "Ekspor Gambar Kerja",
-                        None,
-                        Some("Pilih format: PDF vektor, DXF CAD, atau SVG"),
-                        None,
-                        Some(ACCENT_BLUE),
-                    );
-                    egui::Popup::menu(&export_btn)
-                        .info(
-                            egui::UiStackInfo::new(egui::UiKind::Menu)
-                                .with_tag_value(MenuConfig::MENU_CONFIG_TAG, MenuConfig::new()),
-                        )
-                        .show(|ui| {
-                            crate::theme::glass_menu(ui, |ui| {
-                                let items: [(&str, &str, &str, DrawingSheetEvent); 3] = [
-                                    (
-                                        ICON_PICTURE_AS_PDF.codepoint,
-                                        "PDF Vektor",
-                                        "Cetak dokumen gambar teknik presisi ke file PDF",
-                                        DrawingSheetEvent::ExportPdf,
-                                    ),
-                                    (
-                                        ICON_DOWNLOAD.codepoint,
-                                        "DXF CAD",
-                                        "Ekspor vektor 2D ke format CAD DXF",
-                                        DrawingSheetEvent::ExportDxf,
-                                    ),
-                                    (
-                                        ICON_DOWNLOAD.codepoint,
-                                        "SVG Vektor 2D",
-                                        "Ekspor gambar kerja ke format vektor SVG",
-                                        DrawingSheetEvent::ExportSvg,
-                                    ),
-                                ];
-                                for (icon, label, hint, ev) in items {
-                                    if ui
-                                        .button(format!("{icon} {label}"))
-                                        .on_hover_text(hint)
-                                        .clicked()
-                                    {
-                                        event = Some(ev);
-                                        ui.close();
-                                    }
-                                }
-                            })
-                        });
+                // F. Sisi kanan: tutup dan ekspor.
+                if !phone {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        close_and_export(ui, &mut event);
+                    });
+                }
                 });
             });
         });
@@ -2251,7 +2198,7 @@ impl DrawingSheetView {
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
 
-        glass_frame().show(&mut zoom_ui, |ui| {
+        let zoom_bar = glass_frame().show(&mut zoom_ui, |ui| {
             ui.set_height(32.0);
             ui.horizontal(|ui| {
                 let z_out = ui
@@ -2297,9 +2244,93 @@ impl DrawingSheetView {
                 }
             });
         });
+        ui.data_mut(|d| d.insert_temp(zoom_size_id, zoom_bar.response.rect.size()));
 
         event
     }
+}
+
+/// Isi header lembar gambar, digulir menyamping di ponsel.
+fn header_scroll(ui: &mut egui::Ui, phone: bool, add: impl FnOnce(&mut egui::Ui)) {
+    if phone {
+        egui::ScrollArea::horizontal()
+            .id_salt("drawing-header")
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+            .show(ui, |ui| ui.horizontal(add));
+    } else {
+        add(ui);
+    }
+}
+
+/// Tombol tutup lembar dan menu format ekspor.
+fn close_and_export(ui: &mut egui::Ui, event: &mut Option<DrawingSheetEvent>) {
+        // Tombol Tutup (X) di paling kanan
+        let close_btn = header_icon_btn(
+            ui,
+            ICON_CLOSE.codepoint,
+            false,
+            "Tutup Lembar Kerja",
+            Some("Esc"),
+            Some("Kembali ke viewport 3D"),
+            None,
+            None,
+        );
+        if close_btn.clicked() {
+            *event = Some(DrawingSheetEvent::Close);
+        }
+
+        ui.add_space(4.0);
+
+        // Satu tombol Ekspor: menu pilihan format (PDF / DXF / SVG)
+        let export_btn = header_icon_btn(
+            ui,
+            ICON_DOWNLOAD.codepoint,
+            false,
+            "Ekspor Gambar Kerja",
+            None,
+            Some("Pilih format: PDF vektor, DXF CAD, atau SVG"),
+            None,
+            Some(ACCENT_BLUE),
+        );
+        egui::Popup::menu(&export_btn)
+            .info(
+                egui::UiStackInfo::new(egui::UiKind::Menu)
+                    .with_tag_value(MenuConfig::MENU_CONFIG_TAG, MenuConfig::new()),
+            )
+            .show(|ui| {
+                crate::theme::glass_menu(ui, |ui| {
+                    let items: [(&str, &str, &str, DrawingSheetEvent); 3] = [
+                        (
+                            ICON_PICTURE_AS_PDF.codepoint,
+                            "PDF Vektor",
+                            "Cetak dokumen gambar teknik presisi ke file PDF",
+                            DrawingSheetEvent::ExportPdf,
+                        ),
+                        (
+                            ICON_DOWNLOAD.codepoint,
+                            "DXF CAD",
+                            "Ekspor vektor 2D ke format CAD DXF",
+                            DrawingSheetEvent::ExportDxf,
+                        ),
+                        (
+                            ICON_DOWNLOAD.codepoint,
+                            "SVG Vektor 2D",
+                            "Ekspor gambar kerja ke format vektor SVG",
+                            DrawingSheetEvent::ExportSvg,
+                        ),
+                    ];
+                    for (icon, label, hint, ev) in items {
+                        if ui
+                            .button(format!("{icon} {label}"))
+                            .on_hover_text(hint)
+                            .clicked()
+                        {
+                            *event = Some(ev);
+                            ui.close();
+                        }
+                    }
+                })
+            });
 }
 
 /// Ubah zoom dengan `factor` sambil mempertahankan titik layar `anchor`
