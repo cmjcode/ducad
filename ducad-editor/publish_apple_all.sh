@@ -137,7 +137,7 @@ echo ""
 # --- Upload macOS PKG jika belum terunggah ---
 MACOS_PKG="dist/macos/$APP_NAME-$VERSION.pkg"
 if [ -f "$MACOS_PKG" ] && command -v xcrun &>/dev/null; then
-    local team_arg=()
+    team_arg=()
     if [ -n "$APPLE_TEAM_ID" ]; then
         team_arg=(--team-id "$APPLE_TEAM_ID")
     fi

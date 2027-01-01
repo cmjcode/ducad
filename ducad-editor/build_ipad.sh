@@ -1,32 +1,54 @@
 #!/bin/bash
 # ==============================================================================
-# DUCAD iPadOS / iOS Build & Packaging Script
+# DUCAD iPadOS — build, arsip, dan unggah ke App Store Connect / TestFlight
 # ==============================================================================
-# Usage: ./build_ipad.sh [ACTION] [OPTIONS]
+# Pemakaian: ./build_ipad.sh [AKSI] [OPSI]
 #
-# Actions:
-#   device (default)  - Build binary & create .app bundle for physical iPad (aarch64-apple-ios)
-#   sim / simulator   - Build binary & create .app bundle for iPad Simulator
-#   run-sim / launch  - Build simulator app, boot iPad Simulator & launch DUCAD
-#   archive           - Build and create .xcarchive (ready for Xcode Organizer)
-#   ipa / package     - Build and create signed/ad-hoc .ipa for TestFlight / Distribution
-#   publish           - Build .ipa and upload to App Store Connect / TestFlight
-#   check             - Quick cargo check for iOS target
-#   clean             - Clean iOS build artifacts
-#   install-deps      - Install required Rust iOS targets (aarch64-apple-ios, aarch64-apple-ios-sim)
+# Aksi rilis (lewat DUCAD.xcodeproj, skema DUCAD-iOS):
+#   publish (bawaan)  Naikkan build number, arsip, ekspor .ipa, validasi, unggah
+#   ipa               Sama seperti publish tetapi berhenti sebelum unggah
+#   archive           Hanya membuat .xcarchive bertanda tangan
+#   doctor            Periksa prasyarat (Xcode, Rust, kredensial) tanpa membangun
+#   version           Cetak versi & build number berikutnya
 #
-# Options:
-#   --debug           - Build debug configuration (default: release)
-#   --bundle-id <ID>  - Custom bundle ID (default: $APPLE_BUNDLE_ID or id.jayuda.ducad.ios)
-#   --sim-name <NAME> - Target simulator name (default: auto-detect booted or iPad Pro / Air)
-#   --identity <ID>   - Code signing identity
-#   --profile <PATH>  - Provisioning profile (.mobileprovision)
-#   --help, -h        - Show this help message
+# Aksi pengembangan (bundle rakitan tangan, BUKAN untuk App Store):
+#   sim | run-sim     Bangun untuk iPad Simulator / bangun lalu jalankan
+#   device            Bangun .app aarch64-apple-ios (tanda tangan pengembangan)
+#   check             cargo check target iOS
+#   clean             Hapus artefak iOS
+#   install-deps      Pasang target Rust iOS
+#
+# Opsi:
+#   --bump <patch|minor|major>  Naikkan versi pemasaran (VERSION, Cargo.toml,
+#                               pbxproj, Info.plist.template) sebelum membangun
+#   --build-number <N>          Pakai build number ini (bawaan: terakhir + 1)
+#   --no-upload                 publish berhenti setelah .ipa tervalidasi
+#   --skip-validate             Lewati `altool --validate-app`
+#   --dry-run                   Cetak rencana; tidak menulis berkas, tidak membangun
+#   --debug                     Konfigurasi debug (hanya aksi pengembangan)
+#   --sim-name <NAMA>           Nama simulator (bawaan: iPad yang sudah menyala)
+#   --bundle-id <ID>            Timpa APPLE_BUNDLE_ID
+#   --team-id <ID>              Timpa APPLE_TEAM_ID
+#   --help, -h
+#
+# Variabel (.env di root repo, lihat .env.example):
+#   APPLE_TEAM_ID, APPLE_BUNDLE_ID                       identitas aplikasi
+#   APPLE_API_KEY_ID, APPLE_API_ISSUER_ID,
+#   APPLE_API_KEY_PATH                                   kunci API App Store Connect (disarankan)
+#   APPLE_ID, APPLE_PASSWORD                             cadangan: Apple ID + app-specific password
+#   IPAD_BUILD_NUMBER                                    sama dengan --build-number
+#   IPAD_BUILD_DIR                                       folder kerja (bawaan ~/Library/Caches/ducad/ipad-build)
+#
+# Versi:
+#   CFBundleShortVersionString = berkas VERSION (satu sumber dengan desktop).
+#   CFBundleVersion            = apple/ios/BUILD_NUMBER, naik +1 tiap arsip.
+#   Keduanya diberikan ke xcodebuild lewat baris perintah; project.pbxproj
+#   tidak diubah kecuali oleh --bump (MARKETING_VERSION saja).
 # ==============================================================================
 
-set -e
+set -euo pipefail
 
-# --- 1. Determine Directories ---
+# --- 1. Direktori -------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -f "$SCRIPT_DIR/Cargo.toml" ]; then
     EDITOR_DIR="$SCRIPT_DIR"
@@ -35,688 +57,647 @@ elif [ -d "$SCRIPT_DIR/ducad-editor" ]; then
     EDITOR_DIR="$SCRIPT_DIR/ducad-editor"
     ROOT_DIR="$SCRIPT_DIR"
 else
-    EDITOR_DIR="$PWD"
-    ROOT_DIR="$PWD"
+    echo "[ERROR] build_ipad.sh harus berada di root repo atau di ducad-editor/" >&2
+    exit 1
 fi
-
-# Load .env if present
-if [ -f "$ROOT_DIR/.env" ]; then
-    set -a
-    source "$ROOT_DIR/.env"
-    set +a
-elif [ -f "$EDITOR_DIR/.env" ]; then
-    set -a
-    source "$EDITOR_DIR/.env"
-    set +a
-fi
-
 cd "$EDITOR_DIR"
 
-# --- 2. Color Output Helpers ---
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-BLUE='\033[0;34m'
-YELLOW='\033[1;33m'
-CYAN='\033[0;36m'
-MAGENTA='\033[0;35m'
-BOLD='\033[1m'
-NC='\033[0m' # No Color
+# --- 2. Keluaran --------------------------------------------------------------
+if [ -t 2 ]; then
+    RED='\033[0;31m'; GREEN='\033[0;32m'; BLUE='\033[0;34m'; YELLOW='\033[1;33m'
+    CYAN='\033[0;36m'; BOLD='\033[1m'; NC='\033[0m'
+else
+    RED=''; GREEN=''; BLUE=''; YELLOW=''; CYAN=''; BOLD=''; NC=''
+fi
+print_status()  { printf '%b[INFO]%b %s\n' "$BLUE" "$NC" "$1" >&2; }
+print_success() { printf '%b[OK]%b %s\n' "$GREEN" "$NC" "$1" >&2; }
+print_warning() { printf '%b[PERINGATAN]%b %s\n' "$YELLOW" "$NC" "$1" >&2; }
+print_error()   { printf '%b[ERROR]%b %s\n' "$RED" "$NC" "$1" >&2; }
+die()           { print_error "$1"; exit "${2:-1}"; }
 
-print_status() {
-    echo -e "${BLUE}[INFO]${NC} $1" >&2
-}
+# --- 3. .env ------------------------------------------------------------------
+ENV_FILE=""
+for candidate in "$ROOT_DIR/.env" "$EDITOR_DIR/.env"; do
+    if [ -f "$candidate" ]; then
+        ENV_FILE="$candidate"
+        break
+    fi
+done
+if [ -n "$ENV_FILE" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$ENV_FILE"
+    set +a
+fi
 
-print_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1" >&2
-}
+APPLE_ID="${APPLE_ID:-}"
+APPLE_PASSWORD="${APPLE_PASSWORD:-}"
+APPLE_TEAM_ID="${APPLE_TEAM_ID:-}"
+APPLE_BUNDLE_ID="${APPLE_BUNDLE_ID:-}"
+APPLE_API_KEY_ID="${APPLE_API_KEY_ID:-}"
+APPLE_API_ISSUER_ID="${APPLE_API_ISSUER_ID:-}"
+APPLE_API_KEY_PATH="${APPLE_API_KEY_PATH:-}"
 
-print_warning() {
-    echo -e "${YELLOW}[WARNING]${NC} $1" >&2
-}
-
-print_error() {
-    echo -e "${RED}[ERROR]${NC} $1" >&2
-}
-
-# --- 3. Configuration & Metadata ---
+# --- 4. Konstanta -------------------------------------------------------------
 APP_NAME="DuCAD"
 BIN_NAME="ducad"
 PKG_NAME="ducad-app"
-# Ambil versi dari VERSION file sebagai single source of truth
-if [ -f "$ROOT_DIR/VERSION" ]; then
-    VERSION=$(tr -d ' \r\n' < "$ROOT_DIR/VERSION")
-elif [ -f "$EDITOR_DIR/VERSION" ]; then
-    VERSION=$(tr -d ' \r\n' < "$EDITOR_DIR/VERSION")
-elif [ -f "VERSION" ]; then
-    VERSION=$(tr -d ' \r\n' < "VERSION")
-elif [ -n "$VERSION" ]; then
-    VERSION="$VERSION"
-else
-    VERSION=$(grep '^version' Cargo.toml 2>/dev/null | head -n1 | cut -d '"' -f2 || echo "0.1.0")
-fi
-export VERSION
-
-# Build number diambil dari VERSION dengan menghilangkan titik dan leading zero
-if [ -z "$BUILD_NUMBER" ]; then
-    BUILD_NUMBER=$(echo "$VERSION" | tr -d '.' | sed 's/^0*//')
-    [ -z "$BUILD_NUMBER" ] && BUILD_NUMBER="1"
-fi
-export BUILD_NUMBER
-
-APPLE_BUNDLE_ID="${APPLE_BUNDLE_ID}"
-APPLE_TEAM_ID="${APPLE_TEAM_ID}"
-APPLE_ID="${APPLE_ID}"
-APPLE_PASSWORD="${APPLE_PASSWORD}"
+XCODEPROJ="$EDITOR_DIR/DUCAD.xcodeproj"
+PBXPROJ="$XCODEPROJ/project.pbxproj"
+SCHEME="DUCAD-iOS"
+VERSION_FILE="$ROOT_DIR/VERSION"
+BUILD_FILE="$EDITOR_DIR/apple/ios/BUILD_NUMBER"
+PLIST_TEMPLATE="$EDITOR_DIR/crates/ducad-app/ios/Info.plist.template"
+DIST_IOS_DIR="$EDITOR_DIR/dist/ios"
+# Arsip & ekspor dikerjakan di volume APFS lokal: di exFAT/SMB macOS menulis
+# berkas AppleDouble `._*` ke dalam bundle dan codesign menolaknya
+# ("resource fork, Finder information, or similar detritus not allowed").
+WORK_DIR="${IPAD_BUILD_DIR:-$HOME/Library/Caches/ducad/ipad-build}"
+ARCHIVE_PATH="$WORK_DIR/DUCAD-iOS.xcarchive"
+EXPORT_DIR="$WORK_DIR/export"
+LOG_DIR="$WORK_DIR/logs"
 
 IOS_ARM_TARGET="aarch64-apple-ios"
-HOST_ARCH=$(uname -m)
-if [ "$HOST_ARCH" = "arm64" ]; then
+if [ "$(uname -m)" = "arm64" ]; then
     IOS_SIM_TARGET="aarch64-apple-ios-sim"
 else
     IOS_SIM_TARGET="x86_64-apple-ios"
 fi
 
+ACTION="publish"
+BUMP_KIND=""
+BUILD_NUMBER_OVERRIDE="${IPAD_BUILD_NUMBER:-}"
+DO_UPLOAD=1
+DO_VALIDATE=1
+DRY_RUN=0
 BUILD_MODE="release"
-CARGO_BUILD_FLAG="--release"
-BUILD_SUBDIR="release"
-
-DIST_IOS_DIR="$EDITOR_DIR/dist/ios"
-ENTITLEMENTS_FILE="$EDITOR_DIR/crates/ducad-app/ios/DUCAD-iOS.entitlements"
-
-ACTION="device"
 CUSTOM_SIM_NAME=""
-CUSTOM_IDENTITY="${APPLE_IDENTITY:-}"
-PROVISIONING_PROFILE="${PROVISIONING_PROFILE:-}"
+KEY_TMP_DIR=""
 
-# --- 4. Parse Arguments ---
+# --- 5. Argumen ---------------------------------------------------------------
 show_help() {
-    echo -e "${CYAN}${BOLD}📱 DUCAD iPadOS / iOS Build & Packaging Tool${NC}"
-    echo "=================================================="
-    echo "Version: $VERSION (Build $BUILD_NUMBER)"
-    echo "Bundle ID: $APPLE_BUNDLE_ID"
-    echo ""
-    echo "Usage: $0 [ACTION] [OPTIONS]"
-    echo ""
-    echo -e "${BOLD}Actions:${NC}"
-    echo "  device           - Build binary & create .app bundle for physical iPad (default)"
-    echo "  sim, simulator   - Build binary & create .app bundle for iPad Simulator"
-    echo "  run-sim, launch  - Build & launch on iPad Simulator automatically"
-    echo "  archive          - Create .xcarchive bundle (openable in Xcode Organizer)"
-    echo "  ipa, package     - Create signed or ad-hoc .ipa for iPad distribution"
-    echo "  publish          - Upload .ipa directly to App Store Connect / TestFlight"
-    echo "  check            - Run fast cargo check for aarch64-apple-ios target"
-    echo "  clean            - Clean dist/ios and iOS build caches"
-    echo "  install-deps     - Add required rustup iOS targets"
-    echo ""
-    echo -e "${BOLD}Options:${NC}"
-    echo "  --debug          - Compile in debug mode instead of release"
-    echo "  --bundle-id <ID> - Override Apple Bundle Identifier"
-    echo "  --sim-name <NAME>- Specify Simulator device name (e.g., 'iPad Pro 11-inch (M4)')"
-    echo "  --identity <ID>  - Signing identity (e.g., 'Apple Development: ...')"
-    echo "  --profile <PATH> - Path to .mobileprovision file"
-    echo "  --help, -h       - Show this help message"
-    echo ""
-    echo -e "${BOLD}Examples:${NC}"
-    echo "  $0 run-sim                    # Build & run directly in iPad Simulator"
-    echo "  $0 ipa                        # Build .app and package into dist/ios/DUCAD-$VERSION.ipa"
-    echo "  $0 archive                    # Generate DUCAD.xcarchive for Xcode Organizer"
-    echo "  $0 publish                    # Build and upload to TestFlight automatically"
-    echo ""
+    sed -n '3p;5,46p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
-while [[ $# -gt 0 ]]; do
-    case $1 in
-        device|build)
-            ACTION="device"
-            shift
-            ;;
-        sim|simulator)
-            ACTION="sim"
-            shift
-            ;;
-        run-sim|launch)
-            ACTION="run-sim"
-            shift
-            ;;
-        archive|xcarchive)
-            ACTION="archive"
-            shift
-            ;;
-        ipa|package)
-            ACTION="ipa"
-            shift
-            ;;
-        publish|testflight)
-            ACTION="publish"
-            shift
-            ;;
-        check)
-            ACTION="check"
-            shift
-            ;;
-        clean)
-            ACTION="clean"
-            shift
-            ;;
-        install-deps|deps)
-            ACTION="install-deps"
-            shift
-            ;;
-        --debug)
-            BUILD_MODE="debug"
-            CARGO_BUILD_FLAG=""
-            BUILD_SUBDIR="debug"
-            shift
-            ;;
-        --bundle-id)
-            APPLE_BUNDLE_ID="$2"
-            shift 2
-            ;;
-        --sim-name)
-            CUSTOM_SIM_NAME="$2"
-            shift 2
-            ;;
-        --identity)
-            CUSTOM_IDENTITY="$2"
-            shift 2
-            ;;
-        --profile)
-            PROVISIONING_PROFILE="$2"
-            shift 2
-            ;;
-        --help|-h)
-            show_help
-            exit 0
-            ;;
-        *)
-            print_error "Unknown argument: $1"
-            show_help
-            exit 1
-            ;;
+need_value() {
+    [ $# -ge 2 ] && [ -n "$2" ] || die "opsi $1 butuh nilai"
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        publish|testflight|upload) ACTION="publish"; shift ;;
+        ipa|package)               ACTION="ipa"; shift ;;
+        archive|xcarchive)         ACTION="archive"; shift ;;
+        doctor|preflight)          ACTION="doctor"; shift ;;
+        version)                   ACTION="version"; shift ;;
+        device|build)              ACTION="device"; shift ;;
+        sim|simulator)             ACTION="sim"; shift ;;
+        run-sim|launch)            ACTION="run-sim"; shift ;;
+        check)                     ACTION="check"; shift ;;
+        clean)                     ACTION="clean"; shift ;;
+        install-deps|deps)         ACTION="install-deps"; shift ;;
+        --bump)          need_value "$@"; BUMP_KIND="$2"; shift 2 ;;
+        --build-number)  need_value "$@"; BUILD_NUMBER_OVERRIDE="$2"; shift 2 ;;
+        --no-upload)     DO_UPLOAD=0; shift ;;
+        --skip-validate) DO_VALIDATE=0; shift ;;
+        --dry-run)       DRY_RUN=1; shift ;;
+        --debug)         BUILD_MODE="debug"; shift ;;
+        --sim-name)      need_value "$@"; CUSTOM_SIM_NAME="$2"; shift 2 ;;
+        --bundle-id)     need_value "$@"; APPLE_BUNDLE_ID="$2"; shift 2 ;;
+        --team-id)       need_value "$@"; APPLE_TEAM_ID="$2"; shift 2 ;;
+        --help|-h)       show_help; exit 0 ;;
+        *) print_error "argumen tidak dikenal: $1"; show_help >&2; exit 2 ;;
     esac
 done
 
-# --- 5. Environment & Toolchain Setup ---
-setup_toolchain() {
-    local target="${1:-$IOS_ARM_TARGET}"
-    print_status "Configuring iOS Cargo toolchain (kernel truck: Rust murni, tanpa cmake)..."
-    
-    # Check developer SDK
-    if command -v xcrun &>/dev/null; then
-        export SDK_IPHONEOS=$(xcrun --sdk iphoneos --show-sdk-path 2>/dev/null || true)
-        export SDK_SIMULATOR=$(xcrun --sdk iphonesimulator --show-sdk-path 2>/dev/null || true)
-    fi
+case "$BUMP_KIND" in
+    ""|patch|minor|major) ;;
+    *) die "--bump harus patch, minor, atau major (bukan '$BUMP_KIND')" ;;
+esac
 
-    # Unset Xcode target environment variables that interfere with host proc-macro compilation
-    unset SDKROOT
-    unset CFLAGS
-    unset CXXFLAGS
-    unset LDFLAGS
-    unset CC
-    unset CXX
+# --- 6. Identitas aplikasi ----------------------------------------------------
+pbx_setting() {
+    # Nilai pertama build setting $1 milik target iOS (SDKROOT = iphoneos).
+    awk -v key="$1" '
+        /buildSettings = \{/ { inblk = 1; val = ""; ios = 0; next }
+        inblk && /^[[:space:]]*\};/ {
+            if (ios && val != "" && !done) { print val; done = 1 }
+            inblk = 0; next
+        }
+        inblk && $1 == "SDKROOT" && $3 == "iphoneos;" { ios = 1 }
+        inblk && $1 == key { v = $3; sub(/;$/, "", v); gsub(/"/, "", v); val = v }
+    ' "$PBXPROJ" 2>/dev/null || true
 }
 
-install_dependencies() {
-    print_status "Installing Rust iOS targets and dependencies..."
-    rustup target add "$IOS_ARM_TARGET" "$IOS_SIM_TARGET" || true
-    print_success "Rust iOS targets installed successfully!"
+is_placeholder() {
+    case "$1" in
+        ""|YOUR_TEAM_ID|developer@example.com|*YOUR_*) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
-# --- 6. Helper: Generate Info.plist ---
-generate_info_plist() {
-    local target_plist="$1"
-    local template_file="$EDITOR_DIR/crates/ducad-app/ios/Info.plist.template"
-    
-    print_status "Generating Info.plist for bundle $APPLE_BUNDLE_ID..."
-    
-    if [ -f "$template_file" ]; then
-        sed -e "s/com.ducad.app/$APPLE_BUNDLE_ID/g" \
-            -e "s/<string>1<\/string>/<string>$BUILD_NUMBER<\/string>/g" \
-            "$template_file" > "$target_plist"
-        plutil -replace CFBundleShortVersionString -string "$VERSION" "$target_plist" 2>/dev/null || true
-        plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$target_plist" 2>/dev/null || true
+if is_placeholder "$APPLE_TEAM_ID"; then APPLE_TEAM_ID="$(pbx_setting DEVELOPMENT_TEAM)"; fi
+if is_placeholder "$APPLE_BUNDLE_ID"; then APPLE_BUNDLE_ID="$(pbx_setting PRODUCT_BUNDLE_IDENTIFIER)"; fi
+
+auth_mode() {
+    if [ -n "$APPLE_API_KEY_ID" ] && [ -n "$APPLE_API_ISSUER_ID" ] && [ -n "$APPLE_API_KEY_PATH" ]; then
+        echo "api-key"
+    elif ! is_placeholder "$APPLE_ID" && [ -n "$APPLE_PASSWORD" ]; then
+        echo "apple-id"
     else
-        cat <<EOF > "$target_plist"
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleName</key>
-    <string>$APP_NAME</string>
-    <key>CFBundleDisplayName</key>
-    <string>$APP_NAME</string>
-    <key>CFBundleIdentifier</key>
-    <string>$APPLE_BUNDLE_ID</string>
-    <key>CFBundleExecutable</key>
-    <string>$BIN_NAME</string>
-    <key>CFBundleVersion</key>
-    <string>$BUILD_NUMBER</string>
-    <key>CFBundleShortVersionString</key>
-    <string>$VERSION</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>MinimumOSVersion</key>
-    <string>15.0</string>
-    <key>CFBundleSupportedPlatforms</key>
-    <array>
-        <string>iPhoneOS</string>
-    </array>
-    <key>UIDeviceFamily</key>
-    <array>
-        <integer>2</integer>
-    </array>
-    <key>DTPlatformName</key>
-    <string>iphoneos</string>
-    <key>DTPlatformVersion</key>
-    <string>15.0</string>
-    <key>DTSDKName</key>
-    <string>iphoneos</string>
-    <key>DTCompiler</key>
-    <string>com.apple.compilers.llvm.clang.1_0</string>
-    <key>LSRequiresIPhoneOS</key>
-    <true/>
-    <key>UIApplicationSceneManifest</key>
-    <dict>
-        <key>UIApplicationSupportsMultipleScenes</key>
-        <false/>
-        <key>UISceneConfigurations</key>
-        <dict>
-            <key>UIWindowSceneSessionRoleApplication</key>
-            <array>
-                <dict>
-                    <key>UISceneConfigurationName</key>
-                    <string>Default</string>
-                    <key>UISceneDelegateClassName</key>
-                    <string>DucadWindowSceneDelegate</string>
-                </dict>
-            </array>
-        </dict>
-    </dict>
-    <key>UIRequiredDeviceCapabilities</key>
-    <array>
-        <string>arm64</string>
-    </array>
-    <key>UISupportedInterfaceOrientations</key>
-    <array>
-        <string>UIInterfaceOrientationLandscapeLeft</string>
-        <string>UIInterfaceOrientationLandscapeRight</string>
-    </array>
-    <key>UISupportedInterfaceOrientations~ipad</key>
-    <array>
-        <string>UIInterfaceOrientationLandscapeLeft</string>
-        <string>UIInterfaceOrientationLandscapeRight</string>
-        <string>UIInterfaceOrientationPortrait</string>
-    </array>
-    <key>UIFileSharingEnabled</key>
-    <true/>
-    <key>LSSupportsOpeningDocumentsInPlace</key>
-    <true/>
-</dict>
-</plist>
+        echo "none"
+    fi
+}
+
+# --- 7. Versi -----------------------------------------------------------------
+read_version() {
+    [ -f "$VERSION_FILE" ] || die "berkas VERSION tidak ditemukan di $VERSION_FILE"
+    tr -d '[:space:]' < "$VERSION_FILE"
+}
+
+require_store_version() {
+    # App Store hanya menerima tiga bilangan bulat dipisah titik.
+    case "$1" in
+        *[!0-9.]*|.*|*.|*..*) die "VERSION '$1' bukan X.Y.Z numerik; App Store menolak sufiks pra-rilis" ;;
+    esac
+    local dots="${1//[^.]/}"
+    [ "${#dots}" -eq 2 ] || die "VERSION '$1' harus berbentuk X.Y.Z"
+}
+
+bumped_version() {
+    local maj min pat
+    IFS=. read -r maj min pat <<EOF
+$1
 EOF
-    fi
-    print_success "Info.plist created at $target_plist"
+    case "$2" in
+        major) maj=$((maj + 1)); min=0; pat=0 ;;
+        minor) min=$((min + 1)); pat=0 ;;
+        patch) pat=$((pat + 1)) ;;
+    esac
+    echo "$maj.$min.$pat"
 }
 
-# --- 7. Helper: Generate App Icons ---
-generate_app_icons() {
-    local app_bundle_dir="$1"
-    local icon_src="$EDITOR_DIR/assets/icon_ipad.png"
-    if [ ! -f "$icon_src" ]; then
-        icon_src="$EDITOR_DIR/crates/ducad-app/assets/icon_ipad.png"
+write_version() {
+    # Selaraskan setiap berkas yang menyimpan versi pemasaran. Build number
+    # di pbxproj sengaja tidak disentuh: scripts/release-tag.sh menuntut
+    # nilainya naik pada rilis desktop berikutnya.
+    local new="$1"
+    printf '%s\n' "$new" > "$VERSION_FILE"
+    [ -f "$EDITOR_DIR/VERSION" ] && printf '%s\n' "$new" > "$EDITOR_DIR/VERSION"
+
+    NEW_VERSION="$new" perl -0pi -e '
+        s/(\[workspace\.package\](?:(?!\n\[).)*?\nversion\s*=\s*")[^"]+(")/$1$ENV{NEW_VERSION}$2/s
+            or die "version [workspace.package] tidak ditemukan\n"' "$EDITOR_DIR/Cargo.toml"
+    NEW_VERSION="$new" perl -0pi -e '
+        s/(\[package\.metadata\.bundle\](?:(?!\n\[).)*?\nversion\s*=\s*")[^"]+(")/$1$ENV{NEW_VERSION}$2/s' \
+        "$EDITOR_DIR/crates/$PKG_NAME/Cargo.toml"
+    NEW_VERSION="$new" perl -pi -e \
+        's/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = $ENV{NEW_VERSION};/' "$PBXPROJ"
+    if [ -f "$PLIST_TEMPLATE" ]; then
+        NEW_VERSION="$new" perl -0pi -e \
+            's/(<key>CFBundleShortVersionString<\/key>\s*<string>)[^<]*/$1$ENV{NEW_VERSION}/' "$PLIST_TEMPLATE"
     fi
-    if [ ! -f "$icon_src" ]; then
-        icon_src="$EDITOR_DIR/assets/icon.png"
-    fi
-    if [ ! -f "$icon_src" ]; then
-        icon_src="$EDITOR_DIR/crates/ducad-app/assets/icon.png"
-    fi
-    
-    if [ -f "$icon_src" ] && command -v sips &>/dev/null; then
-        print_status "Generating iPad icon assets from $icon_src..."
-        sips -z 1024 1024 "$icon_src" --out "$app_bundle_dir/AppIcon1024x1024.png" &>/dev/null || true
-        sips -z 167 167   "$icon_src" --out "$app_bundle_dir/AppIcon83.5x83.5@2x.png" &>/dev/null || true
-        sips -z 152 152   "$icon_src" --out "$app_bundle_dir/AppIcon76x76@2x.png" &>/dev/null || true
-        sips -z 76 76     "$icon_src" --out "$app_bundle_dir/AppIcon76x76@1x.png" &>/dev/null || true
-        sips -z 40 40     "$icon_src" --out "$app_bundle_dir/AppIcon20x20@2x.png" &>/dev/null || true
-        sips -z 58 58     "$icon_src" --out "$app_bundle_dir/AppIcon29x29@2x.png" &>/dev/null || true
-        sips -z 80 80     "$icon_src" --out "$app_bundle_dir/AppIcon40x40@2x.png" &>/dev/null || true
-        cp "$icon_src" "$app_bundle_dir/AppIcon.png" 2>/dev/null || true
+    if command -v cargo >/dev/null 2>&1; then
+        (cd "$EDITOR_DIR" && cargo update --workspace --offline --quiet) ||
+            print_warning "Cargo.lock tidak diperbarui; jalankan 'cargo update --workspace'"
     fi
 }
 
-# --- 8. Helper: Code Signing ---
-codesign_bundle() {
-    local bundle_path="$1"
-    local is_sim="$2"
-    
-    if ! command -v codesign &>/dev/null; then
-        print_warning "codesign command not found. Skipping code signing."
-        return 0
+last_build_number() {
+    local from_file="" from_pbx="" last=0
+    if [ -f "$BUILD_FILE" ]; then
+        from_file="$(tr -d '[:space:]' < "$BUILD_FILE")"
+        case "$from_file" in
+            ""|*[!0-9]*) die "isi $BUILD_FILE bukan bilangan bulat: '$from_file'" ;;
+        esac
+        last="$from_file"
     fi
-    
-    print_status "Code signing $bundle_path..."
-    
-    local sign_id="$CUSTOM_IDENTITY"
-    if [ -z "$sign_id" ] || [[ "$sign_id" == *"Developer ID"* ]]; then
-        # Cari sertifikat Apple Distribution terlebih dahulu, lalu Apple Development
-        sign_id=$(security find-identity -v -p codesigning 2>/dev/null | grep "Apple Distribution" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/' || true)
-        if [ -z "$sign_id" ]; then
-            sign_id=$(security find-identity -v -p codesigning 2>/dev/null | grep "Apple Development" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/' || echo "-")
+    # Benih: build number yang pernah dipakai skema lama (digit versi).
+    from_pbx="$(sed -n 's/.*CURRENT_PROJECT_VERSION = \([0-9][0-9]*\);.*/\1/p' "$PBXPROJ" 2>/dev/null | sort -n | tail -1)"
+    if [ -n "$from_pbx" ] && [ "$from_pbx" -gt "$last" ]; then
+        last="$from_pbx"
+    fi
+    echo "$last"
+}
+
+resolve_versions() {
+    VERSION="$(read_version)"
+    require_store_version "$VERSION"
+    NEW_VERSION_PENDING=""
+    if [ -n "$BUMP_KIND" ]; then
+        NEW_VERSION_PENDING="$(bumped_version "$VERSION" "$BUMP_KIND")"
+        VERSION="$NEW_VERSION_PENDING"
+    fi
+    LAST_BUILD="$(last_build_number)"
+    if [ -n "$BUILD_NUMBER_OVERRIDE" ]; then
+        case "$BUILD_NUMBER_OVERRIDE" in
+            *[!0-9]*) die "--build-number harus bilangan bulat positif" ;;
+        esac
+        BUILD_NUMBER="$BUILD_NUMBER_OVERRIDE"
+        if [ "$BUILD_NUMBER" -le "$LAST_BUILD" ]; then
+            print_warning "build number $BUILD_NUMBER <= yang terakhir dipakai ($LAST_BUILD); App Store Connect menolak duplikat"
+        fi
+    else
+        BUILD_NUMBER=$((LAST_BUILD + 1))
+    fi
+}
+
+commit_versions() {
+    # Ditulis SEBELUM membangun: nomor yang sudah dipesan tidak pernah dipakai
+    # ulang walau unggahan gagal di tengah jalan.
+    if [ -n "$NEW_VERSION_PENDING" ]; then
+        write_version "$NEW_VERSION_PENDING"
+        print_success "versi pemasaran dinaikkan ke $NEW_VERSION_PENDING"
+    fi
+    mkdir -p "$(dirname "$BUILD_FILE")"
+    printf '%s\n' "$BUILD_NUMBER" > "$BUILD_FILE"
+}
+
+# --- 8. Prasyarat -------------------------------------------------------------
+PREFLIGHT_FAILED=0
+fail_check() { print_error "$1"; PREFLIGHT_FAILED=1; }
+
+check_toolchain() {
+    [ "$(uname -s)" = "Darwin" ] || fail_check "hanya berjalan di macOS"
+
+    if ! xcodebuild -version >/dev/null 2>&1; then
+        fail_check "Xcode tidak aktif ($(xcode-select -p 2>/dev/null || echo 'tanpa developer dir')). Pasang Xcode lalu: sudo xcode-select -s /Applications/Xcode.app"
+    elif ! xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
+        fail_check "SDK iphoneos tidak ditemukan; buka Xcode > Settings > Components dan pasang platform iOS"
+    else
+        print_status "$(xcodebuild -version 2>/dev/null | tr '\n' ' ')· iOS SDK $(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)"
+    fi
+
+    if ! command -v cargo >/dev/null 2>&1; then
+        fail_check "cargo tidak ditemukan di PATH"
+    elif command -v rustup >/dev/null 2>&1 &&
+        ! rustup target list --installed 2>/dev/null | grep -qx "$IOS_ARM_TARGET"; then
+        if [ "$DRY_RUN" = 1 ] || [ "$ACTION" = "doctor" ]; then
+            fail_check "target Rust $IOS_ARM_TARGET belum terpasang (./build_ipad.sh install-deps)"
+        else
+            print_status "memasang target Rust $IOS_ARM_TARGET..."
+            rustup target add "$IOS_ARM_TARGET" || fail_check "gagal memasang target $IOS_ARM_TARGET"
         fi
     fi
-    
-    local entitlements_flag=""
-    if [ -f "$ENTITLEMENTS_FILE" ] && [ "$is_sim" != "true" ]; then
-        entitlements_flag="--entitlements $ENTITLEMENTS_FILE --generate-entitlement-der"
+
+    # .cargo/config.toml menautkan libclang_rt.ios.a dengan jalur absolut yang
+    # memuat versi clang; Xcode lain = jalur lain = gagal link yang membingungkan.
+    local rt
+    rt="$(sed -n 's/.*link-arg=\(.*libclang_rt\.ios\.a\).*/\1/p' "$EDITOR_DIR/.cargo/config.toml" 2>/dev/null | head -n1 || true)"
+    if [ -n "$rt" ] && [ ! -f "$rt" ]; then
+        local found=""
+        found="$(ls "$(xcode-select -p 2>/dev/null)"/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/*/lib/darwin/libclang_rt.ios.a 2>/dev/null | head -n1 || true)"
+        fail_check "libclang_rt.ios.a tidak ada di $rt (lihat .cargo/config.toml)${found:+; di Xcode ini: $found}"
     fi
-    
-    # Tandatangani binary utama di dalam bundle terlebih dahulu
-    if [ -f "$bundle_path/$BIN_NAME" ]; then
-        codesign --force --sign "${sign_id:--}" --timestamp=none "$bundle_path/$BIN_NAME" 2>/dev/null || true
-    fi
-    
-    if [ -n "$sign_id" ] && [ "$sign_id" != "-" ]; then
-        print_status "Signing with identity: $sign_id"
-        codesign --force --sign "$sign_id" --timestamp=none $entitlements_flag "$bundle_path" 2>/dev/null || {
-            print_warning "Signing with $sign_id failed. Falling back to Ad-Hoc (-)..."
-            codesign --force --sign "-" --timestamp=none "$bundle_path/$BIN_NAME" 2>/dev/null || true
-            codesign --force --sign "-" --timestamp=none "$bundle_path"
-        }
-    else
-        print_status "Signing with Ad-Hoc signature (-)..."
-        codesign --force --sign "-" --timestamp=none "$bundle_path/$BIN_NAME" 2>/dev/null || true
-        codesign --force --sign "-" --timestamp=none "$bundle_path"
-    fi
-    
-    print_success "Code signing complete!"
+
+    [ -f "$PBXPROJ" ] || fail_check "$XCODEPROJ tidak ditemukan (make xcode-project)"
 }
 
-# --- 9. Action Implementations ---
+check_identity() {
+    [ -n "$ENV_FILE" ] || print_warning ".env tidak ditemukan di $ROOT_DIR; salin .env.example ke .env"
+    [ -n "$APPLE_TEAM_ID" ] || fail_check "APPLE_TEAM_ID kosong (.env)"
+    [ -n "$APPLE_BUNDLE_ID" ] || fail_check "APPLE_BUNDLE_ID kosong (.env)"
 
-do_check() {
-    print_status "Running cargo check for iOS target ($IOS_ARM_TARGET)..."
-    setup_toolchain
-    cargo check --target "$IOS_ARM_TARGET" -p "$PKG_NAME"
-    print_success "cargo check passed for iOS target!"
+    case "$(auth_mode)" in
+        api-key)
+            [ -f "$APPLE_API_KEY_PATH" ] || fail_check "APPLE_API_KEY_PATH tidak menunjuk berkas .p8: $APPLE_API_KEY_PATH"
+            print_status "autentikasi: kunci API App Store Connect ($APPLE_API_KEY_ID)"
+            ;;
+        apple-id)
+            print_status "autentikasi: Apple ID + app-specific password"
+            print_warning "tanda tangan otomatis tanpa kunci API butuh akun yang sudah masuk di Xcode > Settings > Accounts"
+            ;;
+        none)
+            if [ "$ACTION" = "publish" ] && [ "$DO_UPLOAD" = 1 ]; then
+                fail_check "kredensial unggah kosong: isi APPLE_API_KEY_ID + APPLE_API_ISSUER_ID + APPLE_API_KEY_PATH, atau APPLE_ID + APPLE_PASSWORD di .env"
+            else
+                print_warning "tanpa kredensial di .env: tanda tangan memakai akun yang masuk di Xcode"
+            fi
+            ;;
+    esac
 }
 
-do_clean() {
-    print_status "Cleaning iOS build artifacts..."
-    rm -rf "$DIST_IOS_DIR"
-    rm -rf "$EDITOR_DIR/target/$IOS_ARM_TARGET"
-    rm -rf "$EDITOR_DIR/target/$IOS_SIM_TARGET"
-    print_success "iOS build artifacts cleaned!"
+preflight() {
+    check_toolchain
+    check_identity
+    if [ "$PREFLIGHT_FAILED" = 1 ]; then
+        [ "$DRY_RUN" = 1 ] && { print_warning "prasyarat belum lengkap (dry-run diteruskan)"; return 0; }
+        die "prasyarat belum terpenuhi; perbaiki butir di atas lalu jalankan ulang"
+    fi
+    print_success "prasyarat lengkap"
 }
 
-build_app_bundle() {
-    local target="$1"
-    local is_sim="$2"
-    local app_dir_name="$APP_NAME.app"
-    if [ "$is_sim" = "true" ]; then
-        app_dir_name="$APP_NAME-Simulator.app"
+# --- 9. Jalur rilis: xcodebuild ----------------------------------------------
+run_logged() {
+    # run_logged <nama-log> <perintah...>: keluaran ke berkas, ekor log saat gagal.
+    local name="$1"; shift
+    local log="$LOG_DIR/$name.log"
+    mkdir -p "$LOG_DIR"
+    print_status "$name → $log"
+    if ! "$@" >"$log" 2>&1; then
+        echo "----- 60 baris terakhir $log -----" >&2
+        tail -n 60 "$log" >&2
+        die "$name gagal; log lengkap: $log"
     fi
-    
-    local app_bundle="$DIST_IOS_DIR/$app_dir_name"
-    
-    print_status "Building $PKG_NAME for target $target ($BUILD_MODE)..."
-    setup_toolchain "$target"
-    
-    cargo build $CARGO_BUILD_FLAG -p "$PKG_NAME" --target "$target"
-    
-    local bin_source="$EDITOR_DIR/target/$target/$BUILD_SUBDIR/$BIN_NAME"
-    if [ ! -f "$bin_source" ]; then
-        print_error "Binary not found at $bin_source"
-        exit 1
-    fi
-    
-    mkdir -p "$DIST_IOS_DIR"
-    rm -rf "$app_bundle"
-    mkdir -p "$app_bundle"
-    
-    print_status "Creating .app bundle structure at $app_bundle..."
-    cp "$bin_source" "$app_bundle/$BIN_NAME"
-    chmod +x "$app_bundle/$BIN_NAME"
-    
-    generate_info_plist "$app_bundle/Info.plist"
-    generate_app_icons "$app_bundle"
-    
-    if [ -d "$EDITOR_DIR/assets" ]; then
-        cp -r "$EDITOR_DIR/assets" "$app_bundle/assets" 2>/dev/null || true
-    fi
-    
-    if [ -n "$PROVISIONING_PROFILE" ] && [ -f "$PROVISIONING_PROFILE" ]; then
-        print_status "Embedding provisioning profile..."
-        cp "$PROVISIONING_PROFILE" "$app_bundle/embedded.mobileprovision"
-    fi
-    
-    # Strip com.apple.quarantine and extended attributes from bundle
-    xattr -cr "$app_bundle" 2>/dev/null || true
-    find "$app_bundle" -name ".DS_Store" -delete 2>/dev/null || true
-    
-    codesign_bundle "$app_bundle" "$is_sim"
-    
-    print_success "App bundle created successfully at: $app_bundle"
 }
 
-do_run_sim() {
-    print_status "Preparing iPad Simulator execution..."
-    
-    if ! command -v xcrun &>/dev/null; then
-        print_error "Xcode command line tools (xcrun) not found."
-        exit 1
+xcode_auth_args() {
+    # Diisi ke array global XC_AUTH (kosong bila tanpa kunci API).
+    XC_AUTH=()
+    if [ "$(auth_mode)" = "api-key" ]; then
+        XC_AUTH=(-authenticationKeyPath "$APPLE_API_KEY_PATH"
+                 -authenticationKeyID "$APPLE_API_KEY_ID"
+                 -authenticationKeyIssuerID "$APPLE_API_ISSUER_ID")
     fi
-    
-    build_app_bundle "$IOS_SIM_TARGET" "true"
-    local app_bundle="$DIST_IOS_DIR/$APP_NAME-Simulator.app"
-    
-    # Find iPad simulator
-    local sim_id=""
-    if [ -n "$CUSTOM_SIM_NAME" ]; then
-        sim_id=$(xcrun simctl list devices available | grep "$CUSTOM_SIM_NAME" | head -n1 | grep -oE '\([A-F0-9-]{36}\)' | tr -d '()')
-    fi
-    
-    if [ -z "$sim_id" ]; then
-        # Check if any iPad is already Booted
-        sim_id=$(xcrun simctl list devices | grep -i "iPad" | grep "Booted" | head -n1 | grep -oE '\([A-F0-9-]{36}\)' | tr -d '()')
-    fi
-    
-    if [ -z "$sim_id" ]; then
-        # Pick first available iPad simulator
-        sim_id=$(xcrun simctl list devices available | grep -i "iPad" | head -n1 | grep -oE '\([A-F0-9-]{36}\)' | tr -d '()')
-    fi
-    
-    if [ -z "$sim_id" ]; then
-        print_error "No available iPad simulator found. Please install an iPad simulator via Xcode."
-        exit 1
-    fi
-    
-    print_status "Targeting Simulator ID: $sim_id"
-    
-    # Boot simulator if not booted
-    local sim_state
-    sim_state=$(xcrun simctl list devices | grep "$sim_id" | grep -o "Booted" || true)
-    if [ "$sim_state" != "Booted" ]; then
-        print_status "Booting iPad Simulator..."
-        xcrun simctl boot "$sim_id" 2>/dev/null || true
-    fi
-    
-    # Open Simulator GUI
-    open -a Simulator 2>/dev/null || true
-    
-    print_status "Installing $APP_NAME on Simulator..."
-    xcrun simctl install "$sim_id" "$app_bundle"
-    
-    print_status "Launching $APPLE_BUNDLE_ID on Simulator..."
-    xcrun simctl launch "$sim_id" "$APPLE_BUNDLE_ID"
-    
-    print_success "🎉 DUCAD is now running on iPad Simulator!"
 }
 
 do_archive() {
-    build_app_bundle "$IOS_ARM_TARGET" "false"
-    local app_bundle="$DIST_IOS_DIR/$APP_NAME.app"
-    
-    local archive_dir="$DIST_IOS_DIR/$APP_NAME.xcarchive"
-    print_status "Creating .xcarchive bundle at $archive_dir..."
-    rm -rf "$archive_dir"
-    mkdir -p "$archive_dir/Products/Applications"
-    
-    cp -R "$app_bundle" "$archive_dir/Products/Applications/$APP_NAME.app"
-    
-    local date_str
-    date_str=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-    
-    cat <<EOF > "$archive_dir/Info.plist"
+    xcode_auth_args
+    rm -rf "$ARCHIVE_PATH"
+    mkdir -p "$WORK_DIR"
+    run_logged archive xcodebuild archive \
+        -project "$XCODEPROJ" \
+        -scheme "$SCHEME" \
+        -configuration Release \
+        -destination "generic/platform=iOS" \
+        -archivePath "$ARCHIVE_PATH" \
+        -derivedDataPath "$WORK_DIR/DerivedData" \
+        -allowProvisioningUpdates \
+        ${XC_AUTH[@]+"${XC_AUTH[@]}"} \
+        MARKETING_VERSION="$VERSION" \
+        CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+        DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+        PRODUCT_BUNDLE_IDENTIFIER="$APPLE_BUNDLE_ID"
+    verify_archive
+    print_success "arsip: $ARCHIVE_PATH"
+}
+
+plist_get() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null || true; }
+
+verify_archive() {
+    # Gagal di sini jauh lebih murah daripada ditolak App Store Connect
+    # sepuluh menit kemudian.
+    local app
+    app="$(find "$ARCHIVE_PATH/Products/Applications" -maxdepth 1 -name '*.app' 2>/dev/null | head -n1)"
+    [ -n "$app" ] || die "arsip tidak berisi .app: $ARCHIVE_PATH"
+    local plist="$app/Info.plist"
+
+    local got
+    got="$(plist_get "$plist" CFBundleShortVersionString)"
+    [ "$got" = "$VERSION" ] || die "CFBundleShortVersionString arsip '$got' != '$VERSION'"
+    got="$(plist_get "$plist" CFBundleVersion)"
+    [ "$got" = "$BUILD_NUMBER" ] || die "CFBundleVersion arsip '$got' != '$BUILD_NUMBER'"
+    got="$(plist_get "$plist" CFBundleIdentifier)"
+    [ "$got" = "$APPLE_BUNDLE_ID" ] || die "CFBundleIdentifier arsip '$got' != '$APPLE_BUNDLE_ID'"
+
+    local exe
+    exe="$app/$(plist_get "$plist" CFBundleExecutable)"
+    [ -f "$exe" ] || die "executable tidak ada di arsip: $exe"
+    lipo -archs "$exe" 2>/dev/null | grep -qw arm64 || die "executable bukan arm64: $exe"
+
+    [ -f "$app/Assets.car" ] || die "Assets.car tidak ada: ikon aplikasi tidak terkompilasi (make xcode-assets)"
+    [ -n "$(plist_get "$plist" UILaunchStoryboardName)" ] ||
+        print_warning "UILaunchStoryboardName kosong: iPadOS menjalankan aplikasi dalam mode kompatibilitas"
+
+    codesign --verify --strict --deep "$app" 2>/dev/null ||
+        die "tanda tangan arsip tidak valid: codesign --verify --strict --deep '$app'"
+    codesign -dv "$app" 2>&1 | grep -q "TeamIdentifier=$APPLE_TEAM_ID" ||
+        die "arsip tidak ditandatangani oleh tim $APPLE_TEAM_ID (ad-hoc?)"
+}
+
+do_export() {
+    xcode_auth_args
+    local options="$WORK_DIR/ExportOptions.plist"
+    cat > "$options" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>ApplicationProperties</key>
-    <dict>
-        <key>ApplicationPath</key>
-        <string>Applications/$APP_NAME.app</string>
-        <key>CFBundleIdentifier</key>
-        <string>$APPLE_BUNDLE_ID</string>
-        <key>CFBundleShortVersionString</key>
-        <string>$VERSION</string>
-        <key>CFBundleVersion</key>
-        <string>$BUILD_NUMBER</string>
-        <key>SigningIdentity</key>
-        <string>${CUSTOM_IDENTITY:-Apple Development}</string>
-        <key>Team</key>
-        <string>$APPLE_TEAM_ID</string>
-    </dict>
-    <key>ArchiveVersion</key>
-    <integer>2</integer>
-    <key>CreationDate</key>
-    <date>$date_str</date>
-    <key>Name</key>
-    <string>$APP_NAME</string>
-    <key>SchemeName</key>
-    <string>$APP_NAME</string>
+    <key>method</key>
+    <string>app-store-connect</string>
+    <key>destination</key>
+    <string>export</string>
+    <key>signingStyle</key>
+    <string>automatic</string>
+    <key>teamID</key>
+    <string>$APPLE_TEAM_ID</string>
+    <key>uploadSymbols</key>
+    <true/>
+    <key>manageAppVersionAndBuildNumber</key>
+    <false/>
 </dict>
 </plist>
 EOF
-    
-    print_success "🎉 .xcarchive created successfully at: $archive_dir"
-    echo "ℹ️  You can double-click this archive to open Xcode Organizer (Window > Organizer) and distribute to App Store Connect."
+    rm -rf "$EXPORT_DIR"
+    run_logged export xcodebuild -exportArchive \
+        -archivePath "$ARCHIVE_PATH" \
+        -exportOptionsPlist "$options" \
+        -exportPath "$EXPORT_DIR" \
+        -allowProvisioningUpdates \
+        ${XC_AUTH[@]+"${XC_AUTH[@]}"}
+
+    IPA_PATH="$(find "$EXPORT_DIR" -maxdepth 1 -name '*.ipa' | head -n1)"
+    [ -n "$IPA_PATH" ] || die "ekspor tidak menghasilkan .ipa (lihat $LOG_DIR/export.log)"
+
+    mkdir -p "$DIST_IOS_DIR"
+    DIST_IPA="$DIST_IOS_DIR/$APP_NAME-$VERSION-$BUILD_NUMBER.ipa"
+    cp -f "$IPA_PATH" "$DIST_IPA"
+    print_success "ipa: $DIST_IPA ($(du -h "$IPA_PATH" | cut -f1))"
 }
 
-do_ipa() {
-    build_app_bundle "$IOS_ARM_TARGET" "false"
-    local app_bundle="$DIST_IOS_DIR/$APP_NAME.app"
-    
-    local payload_dir="$DIST_IOS_DIR/Payload"
-    local ipa_output="$DIST_IOS_DIR/$APP_NAME-$VERSION.ipa"
-    
-    print_status "Packaging .ipa payload..."
-    rm -rf "$payload_dir" "$ipa_output"
-    mkdir -p "$payload_dir"
-    
-    cp -R "$app_bundle" "$payload_dir/$APP_NAME.app"
-    
-    print_status "Compressing into $ipa_output..."
-    (cd "$DIST_IOS_DIR" && zip -qry "$APP_NAME-$VERSION.ipa" Payload)
-    rm -rf "$payload_dir"
-    
-    print_success "🎉 .ipa generated successfully at: $ipa_output"
-    
-    # Also create .xcarchive for convenience
-    do_archive >/dev/null 2>&1 || true
-}
-
-do_publish() {
-    print_status "Preparing IPA for App Store Connect / TestFlight publication..."
-    do_ipa
-    
-    local ipa_file="$DIST_IOS_DIR/$APP_NAME-$VERSION.ipa"
-    if [ ! -f "$ipa_file" ]; then
-        print_error "IPA file not found at $ipa_file"
-        exit 1
-    fi
-    
-    if [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ]; then
-        print_error "Missing APPLE_ID or APPLE_PASSWORD credentials in .env file."
-        exit 1
-    fi
-    
-    local team_arg=()
-    if [ -n "$APPLE_TEAM_ID" ]; then
-        team_arg=(--team-id "$APPLE_TEAM_ID")
-    fi
-    
-    print_status "Validating IPA with App Store Connect..."
-    xcrun altool --validate-app \
-        -f "$ipa_file" \
-        -t ios \
-        -u "$APPLE_ID" \
-        -p "$APPLE_PASSWORD" \
-        "${team_arg[@]}" || {
-            print_warning "Validation returned warnings/errors. Proceeding with upload if possible..."
-        }
-        
-    print_status "Uploading IPA to TestFlight / App Store Connect..."
-    xcrun altool --upload-app \
-        -f "$ipa_file" \
-        -t ios \
-        -u "$APPLE_ID" \
-        -p "$APPLE_PASSWORD" \
-        "${team_arg[@]}"
-        
-    print_success "🚀 IPA uploaded successfully to TestFlight / App Store Connect!"
-}
-
-# --- 10. Main Dispatcher ---
-main() {
-    echo -e "${CYAN}${BOLD}🚀 DUCAD iPad Build Pipeline (${ACTION})${NC}"
-    echo "=============================================="
-    
-    case $ACTION in
-        install-deps)
-            install_dependencies
+altool_auth_args() {
+    # Diisi ke array global AL_AUTH. Rahasia tidak pernah masuk argv:
+    # sandi lewat @env:, kunci API lewat berkas.
+    AL_AUTH=()
+    case "$(auth_mode)" in
+        api-key)
+            # altool mencari AuthKey_<ID>.p8 di API_PRIVATE_KEYS_DIR.
+            local expected="AuthKey_$APPLE_API_KEY_ID.p8"
+            if [ "$(basename "$APPLE_API_KEY_PATH")" = "$expected" ]; then
+                API_PRIVATE_KEYS_DIR="$(cd "$(dirname "$APPLE_API_KEY_PATH")" && pwd)"
+            else
+                KEY_TMP_DIR="$(mktemp -d)"
+                chmod 700 "$KEY_TMP_DIR"
+                cp "$APPLE_API_KEY_PATH" "$KEY_TMP_DIR/$expected"
+                chmod 600 "$KEY_TMP_DIR/$expected"
+                API_PRIVATE_KEYS_DIR="$KEY_TMP_DIR"
+            fi
+            export API_PRIVATE_KEYS_DIR
+            AL_AUTH=(--apiKey "$APPLE_API_KEY_ID" --apiIssuer "$APPLE_API_ISSUER_ID")
             ;;
-        check)
-            do_check
-            ;;
-        clean)
-            do_clean
-            ;;
-        sim)
-            build_app_bundle "$IOS_SIM_TARGET" "true"
-            ;;
-        run-sim)
-            do_run_sim
-            ;;
-        device)
-            build_app_bundle "$IOS_ARM_TARGET" "false"
-            ;;
-        archive)
-            do_archive
-            ;;
-        ipa)
-            do_ipa
-            ;;
-        publish)
-            do_publish
-            ;;
-        *)
-            print_error "Unknown action: $ACTION"
-            show_help
-            exit 1
+        apple-id)
+            export APPLE_PASSWORD
+            AL_AUTH=(-u "$APPLE_ID" -p "@env:APPLE_PASSWORD")
             ;;
     esac
-    
-    echo ""
-    print_status "📦 Output directory ($DIST_IOS_DIR):"
-    if [ -d "$DIST_IOS_DIR" ]; then
-        find "$DIST_IOS_DIR" -maxdepth 2 \( -name "*.ipa" -o -name "*.app" -o -name "*.xcarchive" \) 2>/dev/null | while read -r item; do
-            size=$(du -sh "$item" 2>/dev/null | cut -f1)
-            echo "  📁 $item ($size)"
-        done
-    fi
-    echo ""
-    print_success "✨ Process completed!"
 }
 
-main "$@"
+cleanup() {
+    if [ -n "$KEY_TMP_DIR" ] && [ -d "$KEY_TMP_DIR" ]; then
+        rm -rf "$KEY_TMP_DIR"
+    fi
+}
+trap cleanup EXIT
+
+do_upload() {
+    [ "$(auth_mode)" != "none" ] || die "tidak ada kredensial unggah di .env"
+    xcrun --find altool >/dev/null 2>&1 ||
+        die "altool tidak ada di Xcode ini; unggah $IPA_PATH lewat Transporter.app, atau ganti jalur unggah ke 'xcodebuild -exportArchive' dengan destination=upload (docs/PLAN_IPAD.md)"
+    altool_auth_args
+
+    if [ "$DO_VALIDATE" = 1 ]; then
+        run_logged validate xcrun altool --validate-app -f "$IPA_PATH" -t ios "${AL_AUTH[@]}"
+        print_success "validasi App Store Connect lulus"
+    fi
+    run_logged upload xcrun altool --upload-app -f "$IPA_PATH" -t ios "${AL_AUTH[@]}"
+    print_success "terunggah: $APP_NAME $VERSION ($BUILD_NUMBER) → App Store Connect"
+}
+
+print_plan() {
+    echo "  aksi          : $ACTION$([ "$DRY_RUN" = 1 ] && echo ' (dry-run)')" >&2
+    echo "  versi         : $VERSION$([ -n "$NEW_VERSION_PENDING" ] && echo " (dinaikkan: $BUMP_KIND)")" >&2
+    echo "  build number  : $BUILD_NUMBER (terakhir: $LAST_BUILD)" >&2
+    echo "  bundle id     : ${APPLE_BUNDLE_ID:-<kosong>}" >&2
+    echo "  team id       : ${APPLE_TEAM_ID:-<kosong>}" >&2
+    echo "  autentikasi   : $(auth_mode)" >&2
+    echo "  .env          : ${ENV_FILE:-<tidak ada>}" >&2
+    echo "  folder kerja  : $WORK_DIR" >&2
+}
+
+do_release() {
+    # $1 = tahap terakhir: archive | ipa | publish
+    local last_stage="$1"
+    resolve_versions
+    print_plan
+    preflight
+    if [ "$DRY_RUN" = 1 ]; then
+        print_status "dry-run: tidak ada berkas yang ditulis, tidak ada yang dibangun"
+        return 0
+    fi
+    commit_versions
+
+    do_archive
+    [ "$last_stage" = "archive" ] && return 0
+    do_export
+    if [ "$last_stage" = "publish" ] && [ "$DO_UPLOAD" = 1 ]; then
+        do_upload
+        echo "" >&2
+        print_status "Build muncul di TestFlight setelah diproses Apple (biasanya 5–30 menit)."
+    fi
+    print_status "Commit build number yang baru: git add apple/ios/BUILD_NUMBER$([ -n "$NEW_VERSION_PENDING" ] && echo ' ../VERSION VERSION Cargo.toml Cargo.lock crates/ducad-app DUCAD.xcodeproj')"
+}
+
+# --- 10. Jalur pengembangan: bundle rakitan tangan ---------------------------
+# Hanya untuk simulator dan uji cepat di perangkat. Tidak memuat Assets.car
+# maupun LaunchScreen terkompilasi, jadi TIDAK boleh diunggah ke App Store.
+
+cargo_ios() {
+    # Variabel Xcode yang menunjuk SDK iOS merusak kompilasi proc-macro host.
+    unset SDKROOT CFLAGS CXXFLAGS LDFLAGS CC CXX
+    cargo "$@"
+}
+
+dev_bundle() {
+    local target="$1" is_sim="$2"
+    local subdir="release" flag="--release"
+    if [ "$BUILD_MODE" = "debug" ]; then subdir="debug"; flag=""; fi
+    local app="$DIST_IOS_DIR/$APP_NAME.app"
+    [ "$is_sim" = "true" ] && app="$DIST_IOS_DIR/$APP_NAME-Simulator.app"
+
+    VERSION="$(read_version)"
+    local build="${BUILD_NUMBER_OVERRIDE:-$(last_build_number)}"
+
+    print_status "cargo build $PKG_NAME → $target ($BUILD_MODE)"
+    # shellcheck disable=SC2086
+    cargo_ios build $flag -p "$PKG_NAME" --target "$target"
+    local bin="$EDITOR_DIR/target/$target/$subdir/$BIN_NAME"
+    [ -f "$bin" ] || die "binary tidak ditemukan: $bin"
+
+    rm -rf "$app"
+    mkdir -p "$app"
+    cp "$bin" "$app/$BIN_NAME"
+    chmod +x "$app/$BIN_NAME"
+
+    [ -f "$PLIST_TEMPLATE" ] || die "template Info.plist tidak ada: $PLIST_TEMPLATE"
+    cp "$PLIST_TEMPLATE" "$app/Info.plist"
+    plutil -replace CFBundleIdentifier -string "$APPLE_BUNDLE_ID" "$app/Info.plist"
+    plutil -replace CFBundleShortVersionString -string "$VERSION" "$app/Info.plist"
+    plutil -replace CFBundleVersion -string "$build" "$app/Info.plist"
+
+    local icon="$EDITOR_DIR/assets/icon_ipad.png"
+    [ -f "$icon" ] || icon="$EDITOR_DIR/assets/icon.png"
+    if [ -f "$icon" ]; then
+        sips -z 152 152 "$icon" --out "$app/AppIcon76x76@2x.png" >/dev/null 2>&1 || true
+        sips -z 167 167 "$icon" --out "$app/AppIcon83.5x83.5@2x.png" >/dev/null 2>&1 || true
+    fi
+
+    xattr -cr "$app" 2>/dev/null || true
+    find "$app" \( -name '.DS_Store' -o -name '._*' \) -delete 2>/dev/null || true
+
+    local identity="-"
+    if [ "$is_sim" != "true" ]; then
+        identity="$(security find-identity -v -p codesigning 2>/dev/null |
+            sed -n 's/.*"\(Apple Development[^"]*\)".*/\1/p' | head -n1)"
+        [ -n "$identity" ] || die "tidak ada sertifikat 'Apple Development' di keychain; pakai Xcode (skema $SCHEME) untuk memasang ke iPad"
+    fi
+    codesign --force --sign "$identity" --timestamp=none "$app" ||
+        die "codesign gagal untuk $app"
+    print_success "bundle pengembangan: $app"
+}
+
+do_run_sim() {
+    command -v xcrun >/dev/null 2>&1 || die "xcrun tidak ditemukan"
+    dev_bundle "$IOS_SIM_TARGET" "true"
+    local app="$DIST_IOS_DIR/$APP_NAME-Simulator.app"
+    local id="" uuid_re='[A-F0-9-]\{36\}'
+
+    if [ -n "$CUSTOM_SIM_NAME" ]; then
+        id="$(xcrun simctl list devices available | grep -F "$CUSTOM_SIM_NAME" | head -n1 | grep -o "$uuid_re" | head -n1 || true)"
+        [ -n "$id" ] || die "simulator '$CUSTOM_SIM_NAME' tidak ditemukan"
+    fi
+    [ -n "$id" ] || id="$(xcrun simctl list devices | grep -i 'iPad' | grep 'Booted' | head -n1 | grep -o "$uuid_re" | head -n1 || true)"
+    [ -n "$id" ] || id="$(xcrun simctl list devices available | grep -i 'iPad' | head -n1 | grep -o "$uuid_re" | head -n1 || true)"
+    [ -n "$id" ] || die "tidak ada simulator iPad; pasang lewat Xcode > Settings > Components"
+
+    xcrun simctl boot "$id" 2>/dev/null || true
+    open -a Simulator 2>/dev/null || true
+    xcrun simctl install "$id" "$app"
+    xcrun simctl launch "$id" "$APPLE_BUNDLE_ID"
+    print_success "DUCAD berjalan di simulator $id"
+}
+
+do_clean() {
+    rm -rf "$DIST_IOS_DIR" "$WORK_DIR" \
+        "$EDITOR_DIR/target/$IOS_ARM_TARGET" "$EDITOR_DIR/target/$IOS_SIM_TARGET"
+    print_success "artefak iOS dibersihkan"
+}
+
+# --- 11. Dispatcher -----------------------------------------------------------
+printf '%b%bDUCAD iPad — %s%b\n' "$CYAN" "$BOLD" "$ACTION" "$NC" >&2
+
+case "$ACTION" in
+    publish) do_release publish ;;
+    ipa)     DO_UPLOAD=0; do_release ipa ;;
+    archive) do_release archive ;;
+    doctor)
+        resolve_versions
+        print_plan
+        check_toolchain
+        check_identity
+        [ "$PREFLIGHT_FAILED" = 0 ] || exit 1
+        print_success "siap membangun dan mengunggah"
+        ;;
+    version)
+        resolve_versions
+        echo "$VERSION ($BUILD_NUMBER)"
+        ;;
+    device)  dev_bundle "$IOS_ARM_TARGET" "false" ;;
+    sim)     dev_bundle "$IOS_SIM_TARGET" "true" ;;
+    run-sim) do_run_sim ;;
+    check)   cargo_ios check --target "$IOS_ARM_TARGET" -p "$PKG_NAME" ;;
+    clean)   do_clean ;;
+    install-deps)
+        rustup target add "$IOS_ARM_TARGET" "$IOS_SIM_TARGET"
+        print_success "target Rust iOS terpasang"
+        ;;
+esac
