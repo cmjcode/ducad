@@ -46,10 +46,17 @@ pub fn is_mobile() -> bool {
 /// jendela sempit (uji tata letak tablet lewat mouse/trackpad). Jendela lebar
 /// bisa dipaksa dengan `DUCAD_TOUCH=1`, untuk meniru iPad lanskap.
 pub fn touch_first(screen_width: f32) -> bool {
+    IS_MOBILE || screen_width < 1050.0 || touch_forced()
+}
+
+fn touch_forced() -> bool {
     static FORCED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    IS_MOBILE
-        || screen_width < 1050.0
-        || *FORCED.get_or_init(|| std::env::var("DUCAD_TOUCH").is_ok_and(|v| v == "1"))
+    *FORCED.get_or_init(|| std::env::var("DUCAD_TOUCH").is_ok_and(|v| v == "1"))
+}
+
+/// Label boleh menyebut pintasan keyboard.
+pub fn key_hints() -> bool {
+    !IS_MOBILE && !touch_forced()
 }
 
 /// Nilai bawaan backdrop GPU Liquid Glass. Di tablet dimatikan: blur

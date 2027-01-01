@@ -243,6 +243,21 @@ impl ContextActionBar {
                     }
                 }
 
+                // Urutan tumpukan dan grup; tanpa ini hanya ada di ⌘[ ⌘] ⌘G.
+                let mut arrange = vec![
+                    (icons::ICON_FLIP_TO_FRONT.codepoint, t!("ctx-bring-forward"), ContextAction::BringForward),
+                    (icons::ICON_FLIP_TO_BACK.codepoint, t!("ctx-send-backward"), ContextAction::SendBackward),
+                ];
+                if selected_count >= 2 {
+                    arrange.push((icons::ICON_GROUP_WORK.codepoint, t!("ctx-group"), ContextAction::Group));
+                }
+                arrange.push((icons::ICON_WORKSPACES.codepoint, t!("ctx-ungroup"), ContextAction::Ungroup));
+                for (icon, tip, act) in arrange {
+                    if context_action_btn(ui, icon, "", TEXT_PRIMARY, icon_sz, &tip).clicked() {
+                        action = Some(act);
+                    }
+                }
+
                 // Transform presisi (posisi, ukuran, rotasi dalam mm/derajat).
                 if context_action_btn(ui, icons::ICON_TRANSFORM.codepoint, "Transform", TEXT_PRIMARY, icon_sz, "Transformasi presisi: X/Y, lebar/tinggi, rotasi").clicked() {
                     action = Some(ContextAction::TransformPrecise);

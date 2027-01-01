@@ -49,6 +49,7 @@ pub mod theme;
 pub mod tool_guides;
 pub mod tool_popups;
 pub mod touch;
+pub mod touch_keys;
 pub mod top_bar;
 pub mod vector;
 pub mod ui_lock;
@@ -167,6 +168,10 @@ pub use top_bar::{
     TopBarZoom, ZOOM_PRESETS, ZOOM_STEP, format_zoom_percent,
 };
 pub use layout::{layout_class, touch_target, ChromeLayout, LayoutClass};
+pub use touch_keys::{
+    alt_clicked, angle_held, extend_held, key_hint_text, release_hidden, show_touch_keys,
+    strip_key_hints, NudgeDir, StickyKeys, TouchKey,
+};
 pub use touch::{TapResponse, TouchDesignConfig, TouchDesignMode};
 pub use ui_lock::{chrome_enabled, set_ui_lock, tool_panel_enabled, ui_lock_flags, UiLockFlags};
 pub use viewcube::{ViewCube, ViewCubeAction};

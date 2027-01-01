@@ -921,7 +921,7 @@ impl DrawingSheetView {
                                 state.section_parent = Some(parent);
                                 state.section_points.push(model);
                                 // Shift = lanjutkan (potongan bertingkat); tanpa Shift selesai.
-                                let more = ui.input(|i| i.modifiers.shift);
+                                let more = crate::extend_held(ui.ctx());
                                 if state.section_points.len() >= 2 && !more {
                                     event = Some(DrawingSheetEvent::AddSection {
                                         parent,
@@ -1377,7 +1377,7 @@ impl DrawingSheetView {
         }
 
         // Menu konteks tampak: skala per tampak (P21.2).
-        if response.secondary_clicked() {
+        if crate::alt_clicked(&response) {
             state.menu_view = state.hovered_view;
             if let Some(plc) = state.menu_view.and_then(|k| sheet.view_placements.iter().find(|p| p.kind == k)) {
                 state.menu_custom_scale = plc.scale;

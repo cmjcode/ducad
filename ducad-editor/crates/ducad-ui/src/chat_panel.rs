@@ -1114,7 +1114,7 @@ impl ChatPanel {
                     );
                     if attach.clicked() {
                         event = Some(ChatPanelEvent::AttachImage);
-                    } else if attach.secondary_clicked() && state.attachments > 0 {
+                    } else if crate::alt_clicked(&attach) && state.attachments > 0 {
                         event = Some(ChatPanelEvent::ClearAttachments);
                     }
                     if state.busy {

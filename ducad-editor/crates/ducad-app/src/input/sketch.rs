@@ -1323,53 +1323,8 @@ impl DuCADApp {
 
             let cmd_held = ui.input(|i| i.modifiers.command);
             if self.is_sketching && (cmd_held || self.sketch_move_armed) {
-                if let Some(ids) = self.nudge_target_ids() {
-                    const NUDGE_STEP_MM: f64 = 1.0;
-                    let nudge = ui.input(|i| {
-                        if i.key_pressed(egui::Key::ArrowLeft) {
-                            Some(DVec2::new(-NUDGE_STEP_MM, 0.0))
-                        } else if i.key_pressed(egui::Key::ArrowRight) {
-                            Some(DVec2::new(NUDGE_STEP_MM, 0.0))
-                        } else if i.key_pressed(egui::Key::ArrowUp) {
-                            Some(DVec2::new(0.0, NUDGE_STEP_MM))
-                        } else if i.key_pressed(egui::Key::ArrowDown) {
-                            Some(DVec2::new(0.0, -NUDGE_STEP_MM))
-                        } else {
-                            None
-                        }
-                    });
-                    if let Some(delta) = nudge {
-                        // Tekanan panah berulang digabung ke satu langkah undo.
-                        let (tag, key) = ducad_sketch::commands::nudge_coalesce_key(&ids);
-                        self.execute_sketch_command(Box::new(
-                            TranslateEntities::new("Geser Sketch (Panah)", ids, delta)
-                                .with_coalesce_key(tag, key),
-                        ));
-                    }
-                }
-            }
-
-            if self.body_move_armed {
-                const NUDGE_STEP_MM: f32 = 1.0;
-                let nudge = ui.input(|i| {
-                    if i.key_pressed(egui::Key::ArrowLeft) {
-                        Some(Vec3::new(-NUDGE_STEP_MM, 0.0, 0.0))
-                    } else if i.key_pressed(egui::Key::ArrowRight) {
-                        Some(Vec3::new(NUDGE_STEP_MM, 0.0, 0.0))
-                    } else if i.key_pressed(egui::Key::ArrowUp) {
-                        Some(Vec3::new(0.0, NUDGE_STEP_MM, 0.0))
-                    } else if i.key_pressed(egui::Key::ArrowDown) {
-                        Some(Vec3::new(0.0, -NUDGE_STEP_MM, 0.0))
-                    } else if i.key_pressed(egui::Key::PageUp) {
-                        Some(Vec3::new(0.0, 0.0, NUDGE_STEP_MM))
-                    } else if i.key_pressed(egui::Key::PageDown) {
-                        Some(Vec3::new(0.0, 0.0, -NUDGE_STEP_MM))
-                    } else {
-                        None
-                    }
-                });
-                if let Some(delta) = nudge {
-                    self.translate_selected_body(delta);
+                if let Some(dir) = crate::touch_keys_ui::arrow_key_pressed(ui.ctx()) {
+                    self.nudge_selection(dir);
                 }
             }
 
@@ -1615,7 +1570,8 @@ impl DuCADApp {
                     self.sketch_move_target = None;
                     self.body_move_armed = false;
                     self.body_move_target = None;
-                    let shift_key = ui.input(|i| i.modifiers.shift);
+                    let shift_key = ui.input(|i| i.modifiers.shift)
+                        || ducad_ui::StickyKeys::of(ui.ctx()).extend;
                     let cmd = ui.input(|i| i.modifiers.command);
                     let is_multi = shift_key || cmd;
                     // Layar sentuh tidak punya Shift. Di mode sketsa, ketukan

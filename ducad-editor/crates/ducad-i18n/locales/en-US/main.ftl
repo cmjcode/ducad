@@ -2926,3 +2926,18 @@ unsaved-save = Save
 unsaved-discard = Discard changes
 file-open-unsupported = Unsupported file type: { $name }
 account-session-not-saved = The account session could not be saved; you will need to sign in again after closing the app: { $error }
+
+# Strip tombol layar sentuh
+touch-key-finish = Done
+touch-key-step-back = Step back
+touch-key-cancel = Cancel
+touch-key-delete-node = Delete node
+touch-key-extend = Multi-select
+touch-key-free-angle = Free angle
+touch-key-lock-angle = Lock angle
+status-prompt-select-touch = Select: tap an entity, tap again to deselect
+ctx-bring-forward = Bring forward
+ctx-send-backward = Send backward
+ctx-group = Group
+ctx-ungroup = Ungroup
+touch-key-stepped-section = Stepped section

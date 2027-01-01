@@ -649,7 +649,7 @@ fn square_btn(
                     .color(Color32::WHITE),
             );
             if let Some(sc) = shortcut {
-                if !sc.is_empty() {
+                if !sc.is_empty() && crate::ChromeLayout::of(ui.ctx()).key_hints {
                     Frame::NONE
                         .fill(Color32::from_rgba_premultiplied(50, 54, 65, 230))
                         .corner_radius(CornerRadius::same(4))

@@ -36,11 +36,13 @@ pub struct ChromeLayout {
     pub content: Rect,
     /// Sisi pendek minimum kontrol chrome (poin).
     pub touch: f32,
+    /// Tampilkan pintasan keyboard di label. Mati bila tidak ada keyboard.
+    pub key_hints: bool,
 }
 
 impl Default for ChromeLayout {
     fn default() -> Self {
-        Self { class: LayoutClass::Regular, content: Rect::EVERYTHING, touch: MIN_TOUCH_TARGET }
+        Self { class: LayoutClass::Regular, content: Rect::EVERYTHING, touch: MIN_TOUCH_TARGET, key_hints: true }
     }
 }
 
@@ -52,6 +54,7 @@ impl ChromeLayout {
             class: layout_class(window),
             content,
             touch: if large_targets { TOUCH_TARGET_IPAD } else { MIN_TOUCH_TARGET },
+            key_hints: true,
         }
     }
 
@@ -66,6 +69,10 @@ impl ChromeLayout {
 
     fn id() -> Id {
         Id::unique("ducad-chrome-layout")
+    }
+
+    pub fn large_targets(&self) -> bool {
+        self.touch > MIN_TOUCH_TARGET
     }
 
     /// Layar seukuran ponsel (potret atau lanskap).

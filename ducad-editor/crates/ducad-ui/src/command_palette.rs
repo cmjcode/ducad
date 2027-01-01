@@ -373,7 +373,8 @@ fn paint_row(
 
     // Sisi kanan dulu (keycap, lalu nama grup) supaya label tahu batasnya.
     let mut right = inner.right() - 10.0;
-    for key in split_keys(entry.hint).iter().rev() {
+    let hint = if crate::ChromeLayout::of(painter.ctx()).key_hints { entry.hint } else { "" };
+    for key in split_keys(hint).iter().rev() {
         right = paint_keycap(painter, pos2(right, inner.center().y), key, colors) - 4.0;
     }
     if show_group {

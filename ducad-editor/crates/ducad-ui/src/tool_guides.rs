@@ -315,7 +315,7 @@ impl ToolGuides {
         painter.text(
             pos_step,
             Align2::LEFT_TOP,
-            step_text,
+            crate::key_hint_text(painter.ctx(), step_text.to_owned()),
             FontId::proportional(12.0),
             step_color,
         );
@@ -323,6 +323,10 @@ impl ToolGuides {
 
     /// Footer tips navigasi & pintasan
     fn draw_footer(painter: &egui::Painter, card_rect: Rect, tip_text: &str) {
+        let needs_keyboard = ["Shift", "Enter", "Esc", "Tab"].iter().any(|k| tip_text.contains(k));
+        if needs_keyboard && !crate::ChromeLayout::of(painter.ctx()).key_hints {
+            return;
+        }
         let pos_tip = Pos2::new(card_rect.left() + 10.0, card_rect.bottom() - 14.0);
         painter.text(
             pos_tip,

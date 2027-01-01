@@ -1253,6 +1253,9 @@ Application Support/DUCAD) agar tutorial tampil seperti pertama kali.
 | B6.26 | Keyboard sistem muncul saat mengetik di chat dan dialog nama → kolom yang diketik tetap terlihat; keyboard ditutup → tata letak kembali | ☐ |
 | B6.27 | Split View 1/2 dan Stage Manager: ubah ukuran jendela pelan-pelan → tidak ada panel yang keluar layar, dokumen tidak berubah | ☐ |
 | B6.28 | ⚙ ▸ Ukuran Antarmuka 130% lalu 90% → semua panel ikut, ketukan tetap tepat; tutup paksa dan buka lagi → pilihan tersimpan | ☐ |
+| B6.29 | Tanpa keyboard: gambar jalur Pen terbuka → strip Selesai / Mundur satu titik / Batal / Kunci sudut tampil dan bekerja; Node Edit → Hapus node | ☐ |
+| B6.30 | Pilih satu body → strip Pilih banyak, Sudut bebas, dan panah 1 mm; nyalakan Pilih banyak lalu ketuk body lain → keduanya terpilih; batalkan seleksi → Pilih banyak mati | ☐ |
+| B6.31 | Tekan-lama pil diameter → ganti R/Ø; tekan-lama tombol rail → nama tool tampil | ☐ |
 
 ### B7. Android tablet (kalau ada perangkatnya)
 

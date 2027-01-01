@@ -84,6 +84,7 @@ pub mod sketch_modes;
 pub mod sketch_modes_fase1;
 pub mod text_edit;
 pub mod timeline;
+pub mod touch_keys_ui;
 pub mod types;
 pub mod ui;
 pub mod ui_lock;

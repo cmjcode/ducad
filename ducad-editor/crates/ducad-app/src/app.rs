@@ -1583,6 +1583,7 @@ impl DuCADApp {
             crate::platform::touch_first(screen.width()) || self.touch_config.is_finger_design();
         let window = (screen - self.mobile.insets).size();
         self.layout = ducad_ui::ChromeLayout::new(ctx.content_rect(), window, large_targets);
+        self.layout.key_hints = crate::platform::key_hints();
         self.layout.publish(ctx);
         let visuals = (self.theme, self.layout.touch);
         if self.applied_visuals != Some(visuals) {
@@ -4554,6 +4555,15 @@ impl eframe::App for DuCADApp {
 
         // Tepi atas bar paling bawah; bar node constraint ditumpuk di atasnya.
         let mut bottom_stack_top = screen_rect.max.y - 18.0;
+        // Bar yang selebar layar naik ke atas pil zoom, bukan menutupinya.
+        let area_rect = |id| ctx.memory(|m| m.area_rect(egui::Id::unique(id)));
+        if let (Some(bar), Some(pill)) =
+            (area_rect("ducad-context-action-bar-area"), area_rect("ducad-bottom-right-zoom-pill"))
+        {
+            if screen_center_x + bar.width() * 0.5 > pill.min.x - 8.0 {
+                bottom_stack_top = pill.min.y - 8.0;
+            }
+        }
         let context_bar_max_width = screen_rect.width() - 24.0;
 
         // Shapr3D-Style Floating Contextual Action Bar
@@ -4566,7 +4576,7 @@ impl eframe::App for DuCADApp {
         if !self.drawing_sheet_state.is_open && (has_sketch_sel || has_face_sel || has_body_sel) {
             let context_bar = egui::Area::new(egui::Id::unique("ducad-context-action-bar-area"))
                 .enabled(chrome_on)
-                .fixed_pos(egui::pos2(screen_center_x, screen_rect.max.y - 18.0))
+                .fixed_pos(egui::pos2(screen_center_x, bottom_stack_top))
                 .pivot(egui::Align2::CENTER_BOTTOM)
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
@@ -4876,12 +4886,13 @@ impl eframe::App for DuCADApp {
                     ducad_ui::theme::pill_frame()
                         .show(ui, |ui| ducad_ui::ConstraintStrip::show_row(ui, &valid, self.icon_size))
                         .inner
-                })
-                .inner;
-            if let Some(action) = picked {
+                });
+            if let Some(action) = picked.inner {
                 self.apply_node_constraint(action);
             }
+            bottom_stack_top = picked.response.rect.min.y - 8.0;
         }
+        self.show_touch_keys(&ctx, screen_center_x, bottom_stack_top, context_bar_max_width);
 
         // =========================================================================
         // RENAME POPUP (top-center HUD, muncul saat tombol Nama diklik)
@@ -4950,7 +4961,7 @@ impl eframe::App for DuCADApp {
         } else if !self.selected_bodies.is_empty() {
             format!("{} body terpilih", self.selected_bodies.len())
         } else {
-            self.status_text()
+            ducad_ui::key_hint_text(&ctx, self.status_text())
         };
         let m_summary = self.measurements.last().map(|m| m.label());
         let show_normal_to_sketch = self.tool != ToolKind::Select;
@@ -4990,7 +5001,7 @@ impl eframe::App for DuCADApp {
                 if CanvasHud::show_next_action(ui, hint_anchor, &next.text()) {
                     self.next_action_hidden = true;
                 }
-                messages_anchor.y += 26.0;
+                messages_anchor.y += if self.layout.large_targets() { 36.0 } else { 26.0 };
             }
             self.show_status_messages(ui, messages_anchor);
         }

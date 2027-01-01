@@ -555,7 +555,13 @@ impl DuCADApp {
         cursor: DVec2,
         tol: f64,
     ) {
-        let (shift, alt) = ui.input(|i| (i.modifiers.shift, i.modifiers.alt));
+        let is_pen = self.tool == ToolKind::PenBezier;
+        let shift = if is_pen {
+            ducad_ui::angle_held(ui.ctx())
+        } else {
+            ducad_ui::extend_held(ui.ctx())
+        };
+        let alt = ui.input(|i| i.modifiers.alt);
         let mods = VectorMods { shift, alt };
         let press = ui
             .input(|i| i.pointer.press_origin())
@@ -576,7 +582,6 @@ impl DuCADApp {
             events.push(VectorPointer::Up(cursor));
         }
 
-        let is_pen = self.tool == ToolKind::PenBezier;
         for ev in events {
             if is_pen {
                 self.pen_pointer(ev, mods, tol);

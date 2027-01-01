@@ -2926,3 +2926,18 @@ verify-status-draft-empty = Model ini belum punya check desain untuk dijadikan s
 verify-status-pick-unavailable = Memilih berkas tidak tersedia di sini.
 verify-focus-other-part = Baris ini milik berkas lain, bukan model yang terbuka.
 palette-verify = Verifikasi part (gerbang rilis)
+
+# Strip tombol layar sentuh
+touch-key-finish = Selesai
+touch-key-step-back = Mundur satu titik
+touch-key-cancel = Batal
+touch-key-delete-node = Hapus node
+touch-key-extend = Pilih banyak
+touch-key-free-angle = Sudut bebas
+touch-key-lock-angle = Kunci sudut
+status-prompt-select-touch = Pilih: ketuk entitas, ketuk lagi untuk melepas
+ctx-bring-forward = Majukan satu tingkat
+ctx-send-backward = Mundurkan satu tingkat
+ctx-group = Kelompokkan
+ctx-ungroup = Pisahkan kelompok
+touch-key-stepped-section = Potongan bertingkat

@@ -364,7 +364,7 @@ impl DuCADApp {
                 .inner
                 .on_hover_text(t!("dim-toggle-diameter-tip"));
             // Klik kanan: ganti tampilan R ↔ Ø untuk semua lingkaran.
-            if resp.secondary_clicked() {
+            if ducad_ui::alt_clicked(&resp) {
                 self.sketch_dims.show_diameter = !diameter;
             }
             if resp.tapped() && !is_editing {
@@ -690,7 +690,7 @@ impl DuCADApp {
                             .inner;
                         self.handle_dim_text_drag(&resp, rect, text_key, mid);
                         let resp = resp.on_hover_text(ducad_i18n::t!("dim-pill-hint"));
-                        if resp.secondary_clicked() {
+                        if ducad_ui::alt_clicked(&resp) {
                             toggle_driven = Some(c_idx);
                         }
                         // Dimensi driven tidak bisa diketik nilainya.
@@ -3796,7 +3796,7 @@ impl DuCADApp {
                         ui.ctx().request_repaint();
                     }
                     if resp.drag_stopped() {
-                        let shift = ui.input(|i| i.modifiers.shift);
+                        let shift = ducad_ui::angle_held(ui.ctx());
                         let effective_angle = if !shift {
                             (self.body_rotate_angle_deg / 5.0).round() * 5.0
                         } else {
@@ -3837,7 +3837,7 @@ impl DuCADApp {
                         ui.ctx().request_repaint();
                     }
                     if resp.drag_stopped() {
-                        let shift = ui.input(|i| i.modifiers.shift);
+                        let shift = ducad_ui::angle_held(ui.ctx());
                         let effective_angle = if !shift {
                             (self.body_rotate_angle_deg / 5.0).round() * 5.0
                         } else {
@@ -3878,7 +3878,7 @@ impl DuCADApp {
                         ui.ctx().request_repaint();
                     }
                     if resp.drag_stopped() {
-                        let shift = ui.input(|i| i.modifiers.shift);
+                        let shift = ducad_ui::angle_held(ui.ctx());
                         let effective_angle = if !shift {
                             (self.body_rotate_angle_deg / 5.0).round() * 5.0
                         } else {

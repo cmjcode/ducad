@@ -556,7 +556,7 @@ impl CanvasHud {
     #[inline]
     pub fn hud_commit_btn(ui: &mut Ui, label: impl AsRef<str>) -> egui::Response {
         let btn = egui::Button::new(
-            RichText::new(label.as_ref())
+            RichText::new(crate::key_hint_text(ui.ctx(), label.as_ref().to_owned()))
                 .size(10.5)
                 .strong()
                 .color(Color32::WHITE),
@@ -570,7 +570,7 @@ impl CanvasHud {
     #[inline]
     pub fn hud_cancel_btn(ui: &mut Ui, label: impl AsRef<str>) -> egui::Response {
         let btn = egui::Button::new(
-            RichText::new(label.as_ref())
+            RichText::new(crate::key_hint_text(ui.ctx(), label.as_ref().to_owned()))
                 .size(10.0)
                 .color(TEXT_SECONDARY),
         )
@@ -582,7 +582,7 @@ impl CanvasHud {
     /// Standard helper to render toggle / preset button in HUDs
     #[inline]
     pub fn hud_toggle_btn(ui: &mut Ui, label: impl AsRef<str>, is_active: bool) -> egui::Response {
-        let btn = egui::Button::new(RichText::new(label.as_ref()).size(10.0).strong().color(
+        let btn = egui::Button::new(RichText::new(crate::key_hint_text(ui.ctx(), label.as_ref().to_owned())).size(10.0).strong().color(
             if is_active {
                 Color32::WHITE
             } else {

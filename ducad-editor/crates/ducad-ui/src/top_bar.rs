@@ -297,29 +297,32 @@ impl TopBar {
                             ui.close();
                         }
                         if ui
-                            .button(format!(
+                            .button(crate::key_hint_text(ui.ctx(), format!(
                                 "{} {} (⌘O)",
                                 ICON_FILE_OPEN.codepoint,
                                 t!("menu-open")
-                            ))
+                            )))
                             .clicked()
                         {
                             event = Some(TopBarEvent::File(TopBarFileOp::Open));
                             ui.close();
                         }
                         if ui
-                            .button(format!("{} {} (⌘S)", ICON_SAVE.codepoint, t!("menu-save")))
+                            .button(crate::key_hint_text(
+                                ui.ctx(),
+                                format!("{} {} (⌘S)", ICON_SAVE.codepoint, t!("menu-save")),
+                            ))
                             .clicked()
                         {
                             event = Some(TopBarEvent::File(TopBarFileOp::Save));
                             ui.close();
                         }
                         if ui
-                            .button(format!(
+                            .button(crate::key_hint_text(ui.ctx(), format!(
                                 "{} {} (⌘+Shift+S)",
                                 ICON_SAVE.codepoint,
                                 t!("menu-save-as")
-                            ))
+                            )))
                             .clicked()
                         {
                             event = Some(TopBarEvent::File(TopBarFileOp::SaveAs));
@@ -367,13 +370,14 @@ impl TopBar {
                                     .color(TEXT_SECONDARY),
                             );
                             let max_h = ui.ctx().content_rect().height() * 0.6;
+                            let key_hints = crate::ChromeLayout::of(ui.ctx()).key_hints;
                             for group in &state.command_groups {
                                 ui.menu_button(format!("{} {}", group.icon, group.title), |ui| crate::theme::glass_menu(ui, |ui| {
                                     ui.set_min_width(260.0);
                                     egui::ScrollArea::vertical().max_height(max_h).show(ui, |ui| {
                                         for cmd in &group.items {
                                             let mut btn = egui::Button::new(cmd.label.as_str());
-                                            if !cmd.hint.is_empty() {
+                                            if key_hints && !cmd.hint.is_empty() {
                                                 btn = btn.shortcut_text(cmd.hint.as_str());
                                             }
                                             if ui.add(btn).clicked() {
@@ -392,7 +396,7 @@ impl TopBar {
                                         ICON_SEARCH.codepoint,
                                         t!("menu-command-palette")
                                     ))
-                                    .shortcut_text("⌘K"),
+                                    .shortcut_text(if key_hints { "⌘K" } else { "" }),
                                 )
                                 .clicked()
                             {
@@ -1109,11 +1113,11 @@ fn settings_menu_items(
             *event = Some(TopBarEvent::ToggleReduceTransparency);
         }
         if ui
-            .button(format!(
+            .button(crate::key_hint_text(ui.ctx(), format!(
                 "{} {} (⌘K / ⌘⇧P)",
                 ICON_SEARCH.codepoint,
                 t!("menu-command-palette")
-             ))
+            )))
             .clicked()
         {
             *event = Some(TopBarEvent::OpenCommandPalette);

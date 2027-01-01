@@ -22,6 +22,14 @@ fn gallery() {
     ] {
         let mut rig = Rig::with_screen(DuCADApp::new_for_test(), screen(w, h));
         rig.snapshot(&format!("{name}-solid"));
+        let kind = ducad_ui::PrimitiveKind::Box;
+        rig.app.create_primitive(kind, [40.0, 30.0, 20.0], [0.0; 3], true);
+        rig.app.selected_bodies = rig.app.model.geometry.iter().map(|(b, _)| b).collect();
+        rig.app.is_sketching = false;
+        rig.settle();
+        rig.settle();
+        rig.snapshot(&format!("{name}-body"));
+        rig.app.selected_bodies.clear();
         rig.app.set_sketch_plane_by_index(0);
         rig.app.set_tool(crate::types::ToolKind::Line);
         rig.settle();
@@ -116,4 +124,19 @@ fn the_guide_card_sits_beside_the_rail_on_tablets() {
     let card = ducad_ui::ToolGuides::last_card_rect(&rig.ctx).unwrap();
     assert!(!card.intersects(rig.area("ducad-left-toolbar-area")), "{card:?}");
     assert!(rig.app.layout.content.contains_rect(card), "{card:?}");
+}
+
+#[test]
+fn bottom_bars_do_not_cover_the_zoom_pill() {
+    let mut rig = Rig::with_screen(DuCADApp::new_for_test(), screen(834.0, 1194.0));
+    let kind = ducad_ui::PrimitiveKind::Box;
+    rig.app.create_primitive(kind, [40.0, 30.0, 20.0], [0.0; 3], true);
+    rig.app.is_sketching = false;
+    rig.app.selected_bodies = rig.app.model.geometry.iter().map(|(b, _)| b).collect();
+    rig.settle();
+    rig.settle();
+    let pill = rig.area("ducad-bottom-right-zoom-pill");
+    let (bar, keys) = (rig.area("ducad-context-action-bar-area"), rig.area("ducad-touch-keys"));
+    assert!(!bar.intersects(pill), "{bar:?} {pill:?}");
+    assert!(!keys.intersects(bar) && !keys.intersects(pill), "{keys:?}");
 }

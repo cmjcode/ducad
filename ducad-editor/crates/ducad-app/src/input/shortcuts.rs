@@ -676,7 +676,13 @@ impl DuCADApp {
                 .closed_objects
                 .notice
                 .clone()
-                .unwrap_or_else(|| ducad_i18n::t!("status-prompt-select")),
+                .unwrap_or_else(|| {
+                    if crate::platform::key_hints() {
+                        ducad_i18n::t!("status-prompt-select")
+                    } else {
+                        ducad_i18n::t!("status-prompt-select-touch")
+                    }
+                }),
             ToolKind::Freehand => self
                 .closed_objects
                 .notice

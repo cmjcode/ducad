@@ -794,8 +794,7 @@ impl ItemsDrawer {
                                         event =
                                             Some(ItemsDrawerEvent::ToggleGroup(group_name.clone()));
                                     } else if group_card_clicked {
-                                        let extend =
-                                            ui.input(|i| i.modifiers.command || i.modifiers.shift);
+                                        let extend = crate::extend_held(ui.ctx());
                                         event = Some(ItemsDrawerEvent::SelectGroup {
                                             name: group_name.clone(),
                                             extend,
@@ -816,9 +815,7 @@ impl ItemsDrawer {
                                                     ),
                                                 );
                                             } else if card_clicked {
-                                                let extend = ui.input(|i| {
-                                                    i.modifiers.command || i.modifiers.shift
-                                                });
+                                                let extend = crate::extend_held(ui.ctx());
                                                 event = Some(ItemsDrawerEvent::SelectEntity2d {
                                                     id_raw: e.id_raw,
                                                     extend,
@@ -839,8 +836,7 @@ impl ItemsDrawer {
                                             e.id_raw,
                                         ));
                                     } else if card_clicked {
-                                        let extend =
-                                            ui.input(|i| i.modifiers.command || i.modifiers.shift);
+                                        let extend = crate::extend_held(ui.ctx());
                                         event = Some(ItemsDrawerEvent::SelectEntity2d {
                                             id_raw: e.id_raw,
                                             extend,
@@ -957,8 +953,7 @@ impl ItemsDrawer {
                                         event =
                                             Some(ItemsDrawerEvent::ToggleBodyVisibility(b.id_raw));
                                     } else if card_clicked {
-                                        let extend =
-                                            ui.input(|i| i.modifiers.command || i.modifiers.shift);
+                                        let extend = crate::extend_held(ui.ctx());
                                         event = Some(ItemsDrawerEvent::SelectBody {
                                             id_raw: b.id_raw,
                                             extend,
