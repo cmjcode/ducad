@@ -20,7 +20,7 @@
 #
 # Opsi:
 #   --bump <patch|minor|major>  Naikkan versi pemasaran (VERSION, Cargo.toml,
-#                               pbxproj, Info.plist.template) sebelum membangun
+#                               pbxproj) sebelum membangun
 #   --build-number <N>          Pakai build number ini (bawaan: terakhir + 1)
 #   --no-upload                 publish berhenti setelah .ipa tervalidasi
 #   --skip-validate             Lewati `altool --validate-app`
@@ -107,7 +107,7 @@ PBXPROJ="$XCODEPROJ/project.pbxproj"
 SCHEME="DUCAD-iOS"
 VERSION_FILE="$ROOT_DIR/VERSION"
 BUILD_FILE="$EDITOR_DIR/apple/ios/BUILD_NUMBER"
-PLIST_TEMPLATE="$EDITOR_DIR/crates/ducad-app/ios/Info.plist.template"
+PLIST_SOURCE="$EDITOR_DIR/apple/ios/Info.plist"
 DIST_IOS_DIR="$EDITOR_DIR/dist/ios"
 # Arsip & ekspor dikerjakan di volume APFS lokal: di exFAT/SMB macOS menulis
 # berkas AppleDouble `._*` ke dalam bundle dan codesign menolaknya
@@ -253,10 +253,6 @@ write_version() {
         "$EDITOR_DIR/crates/$PKG_NAME/Cargo.toml"
     NEW_VERSION="$new" perl -pi -e \
         's/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = $ENV{NEW_VERSION};/' "$PBXPROJ"
-    if [ -f "$PLIST_TEMPLATE" ]; then
-        NEW_VERSION="$new" perl -0pi -e \
-            's/(<key>CFBundleShortVersionString<\/key>\s*<string>)[^<]*/$1$ENV{NEW_VERSION}/' "$PLIST_TEMPLATE"
-    fi
     if command -v cargo >/dev/null 2>&1; then
         (cd "$EDITOR_DIR" && cargo update --workspace --offline --quiet) ||
             print_warning "Cargo.lock tidak diperbarui; jalankan 'cargo update --workspace'"
@@ -272,7 +268,8 @@ last_build_number() {
         esac
         last="$from_file"
     fi
-    # Benih: build number yang pernah dipakai skema lama (digit versi).
+    # Benih bila pencacah belum ada: build number di proyek Xcode.
+    [ -n "$from_file" ] && { echo "$last"; return 0; }
     from_pbx="$(sed -n 's/.*CURRENT_PROJECT_VERSION = \([0-9][0-9]*\);.*/\1/p' "$PBXPROJ" 2>/dev/null | sort -n | tail -1)"
     if [ -n "$from_pbx" ] && [ "$from_pbx" -gt "$last" ]; then
         last="$from_pbx"
@@ -338,16 +335,6 @@ check_toolchain() {
             print_status "memasang target Rust $IOS_ARM_TARGET..."
             rustup target add "$IOS_ARM_TARGET" || fail_check "gagal memasang target $IOS_ARM_TARGET"
         fi
-    fi
-
-    # .cargo/config.toml menautkan libclang_rt.ios.a dengan jalur absolut yang
-    # memuat versi clang; Xcode lain = jalur lain = gagal link yang membingungkan.
-    local rt
-    rt="$(sed -n 's/.*link-arg=\(.*libclang_rt\.ios\.a\).*/\1/p' "$EDITOR_DIR/.cargo/config.toml" 2>/dev/null | head -n1 || true)"
-    if [ -n "$rt" ] && [ ! -f "$rt" ]; then
-        local found=""
-        found="$(ls "$(xcode-select -p 2>/dev/null)"/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/*/lib/darwin/libclang_rt.ios.a 2>/dev/null | head -n1 || true)"
-        fail_check "libclang_rt.ios.a tidak ada di $rt (lihat .cargo/config.toml)${found:+; di Xcode ini: $found}"
     fi
 
     [ -f "$PBXPROJ" ] || fail_check "$XCODEPROJ tidak ditemukan (make xcode-project)"
@@ -434,6 +421,8 @@ do_archive() {
 
 plist_get() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null || true; }
 
+device_family() { pbx_setting TARGETED_DEVICE_FAMILY | tr ',' ' '; }
+
 verify_archive() {
     # Gagal di sini jauh lebih murah daripada ditolak App Store Connect
     # sepuluh menit kemudian.
@@ -455,6 +444,9 @@ verify_archive() {
     [ -f "$exe" ] || die "executable tidak ada di arsip: $exe"
     lipo -archs "$exe" 2>/dev/null | grep -qw arm64 || die "executable bukan arm64: $exe"
 
+    [ -f "$app/PrivacyInfo.xcprivacy" ] || die "PrivacyInfo.xcprivacy tidak ada di arsip"
+    got="$(plist_get "$plist" UIDeviceFamily | tr -dc '0-9 ' | xargs)"
+    [ "$got" = "$(device_family)" ] || die "UIDeviceFamily arsip '$got' != '$(device_family)' (TARGETED_DEVICE_FAMILY di pbxproj)"
     [ -f "$app/Assets.car" ] || die "Assets.car tidak ada: ikon aplikasi tidak terkompilasi (make xcode-assets)"
     [ -n "$(plist_get "$plist" UILaunchStoryboardName)" ] ||
         print_warning "UILaunchStoryboardName kosong: iPadOS menjalankan aplikasi dalam mode kompatibilitas"
@@ -584,7 +576,7 @@ do_release() {
         echo "" >&2
         print_status "Build muncul di TestFlight setelah diproses Apple (biasanya 5–30 menit)."
     fi
-    print_status "Commit build number yang baru: git add apple/ios/BUILD_NUMBER$([ -n "$NEW_VERSION_PENDING" ] && echo ' ../VERSION VERSION Cargo.toml Cargo.lock crates/ducad-app DUCAD.xcodeproj')"
+    print_status "Commit build number yang baru: git add apple/ios/BUILD_NUMBER$([ -n "$NEW_VERSION_PENDING" ] && echo ' ../VERSION VERSION Cargo.toml Cargo.lock crates/ducad-app/Cargo.toml DUCAD.xcodeproj')"
 }
 
 # --- 10. Jalur pengembangan: bundle rakitan tangan ---------------------------
@@ -618,11 +610,23 @@ dev_bundle() {
     cp "$bin" "$app/$BIN_NAME"
     chmod +x "$app/$BIN_NAME"
 
-    [ -f "$PLIST_TEMPLATE" ] || die "template Info.plist tidak ada: $PLIST_TEMPLATE"
-    cp "$PLIST_TEMPLATE" "$app/Info.plist"
-    plutil -replace CFBundleIdentifier -string "$APPLE_BUNDLE_ID" "$app/Info.plist"
-    plutil -replace CFBundleShortVersionString -string "$VERSION" "$app/Info.plist"
-    plutil -replace CFBundleVersion -string "$build" "$app/Info.plist"
+    # Plist yang sama dengan proyek Xcode; variabel $(...) dan kunci yang
+    # biasanya disisipkan Xcode diisi di sini.
+    sed -e 's/\$(DEVELOPMENT_LANGUAGE)/id/' -e "s/\$(EXECUTABLE_NAME)/$BIN_NAME/" \
+        -e "s/\$(PRODUCT_BUNDLE_IDENTIFIER)/$APPLE_BUNDLE_ID/" -e "s/\$(PRODUCT_NAME)/DUCAD/" \
+        -e 's/\$(PRODUCT_BUNDLE_PACKAGE_TYPE)/APPL/' -e "s/\$(MARKETING_VERSION)/$VERSION/" \
+        -e "s/\$(CURRENT_PROJECT_VERSION)/$build/" "$PLIST_SOURCE" > "$app/Info.plist"
+    if grep -q '\$(' "$app/Info.plist"; then die "variabel Xcode belum terisi di $app/Info.plist"; fi
+    local platform="iPhoneOS" family
+    [ "$is_sim" = "true" ] && platform="iPhoneSimulator"
+    plutil -insert MinimumOSVersion -string "$(pbx_setting IPHONEOS_DEPLOYMENT_TARGET)" "$app/Info.plist"
+    plutil -insert CFBundleSupportedPlatforms -json "[\"$platform\"]" "$app/Info.plist"
+    family="$(device_family | tr ' ' ',')"
+    plutil -insert UIDeviceFamily -json "[$family]" "$app/Info.plist"
+    cp "$EDITOR_DIR/apple/ios/PrivacyInfo.xcprivacy" "$app/"
+    xcrun ibtool --compile "$app/LaunchScreen.storyboardc" \
+        "$EDITOR_DIR/apple/ios/Base.lproj/LaunchScreen.storyboard" >/dev/null 2>&1 ||
+        print_warning "LaunchScreen tidak terkompilasi; layar simulator bisa tampil letterbox"
 
     local icon="$EDITOR_DIR/assets/icon_ipad.png"
     [ -f "$icon" ] || icon="$EDITOR_DIR/assets/icon.png"

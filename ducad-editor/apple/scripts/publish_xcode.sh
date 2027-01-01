@@ -3,9 +3,8 @@
 # DUCAD Xcode Archive & App Store Connect Publisher (CLI Helper)
 # ==============================================================================
 # Usage:
-#   ./apple/scripts/publish_xcode.sh ios [archive|upload]
 #   ./apple/scripts/publish_xcode.sh macos [archive|upload]
-#   ./apple/scripts/publish_xcode.sh all
+# iPad: ./build_ipad.sh archive | publish
 # ==============================================================================
 
 set -e
@@ -28,15 +27,15 @@ PROJECT_FILE="DUCAD.xcodeproj"
 DIST_DIR="$EDITOR_DIR/dist/xcode"
 mkdir -p "$DIST_DIR"
 
-PLATFORM="${1:-ios}"
+PLATFORM="${1:-macos}"
 ACTION="${2:-upload}"
 
 show_help() {
-    echo "Usage: $0 [ios|macos|all] [archive|upload]"
+    echo "Usage: $0 [macos] [archive|upload]"
     echo ""
     echo "Actions:"
     echo "  archive  - Build .xcarchive only (ready for Xcode Organizer)"
-    echo "  upload   - Build .xcarchive, export .ipa / .pkg, and upload to App Store Connect"
+    echo "  upload   - Build .xcarchive, export .pkg, and upload to App Store Connect"
     echo ""
 }
 
@@ -44,21 +43,6 @@ if [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
     show_help
     exit 0
 fi
-
-archive_ios() {
-    echo "📱 [Xcode Build] Archiving DUCAD-iOS (iPadOS)..."
-    local archive_path="$DIST_DIR/DUCAD-iOS.xcarchive"
-    rm -rf "$archive_path"
-    
-    xcodebuild archive \
-        -project "$PROJECT_FILE" \
-        -scheme "DUCAD-iOS" \
-        -destination "generic/platform=iOS" \
-        -archivePath "$archive_path" \
-        -configuration Release
-        
-    echo "✅ iOS Archive created at: $archive_path"
-}
 
 archive_macos() {
     echo "💻 [Xcode Build] Archiving DUCAD-macOS..."
@@ -75,39 +59,6 @@ archive_macos() {
     echo "✅ macOS Archive created at: $archive_path"
 }
 
-upload_ios() {
-    archive_ios
-    local archive_path="$DIST_DIR/DUCAD-iOS.xcarchive"
-    local ipa_dir="$DIST_DIR/ios-export"
-    mkdir -p "$ipa_dir"
-    
-    # Create standard exportOptions for App Store
-    cat << EOF > "$DIST_DIR/ExportOptions-iOS.plist"
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>method</key>
-    <string>app-store</string>
-    <key>uploadSymbols</key>
-    <true/>
-    <key>manageAppVersionAndBuildNumber</key>
-    <false/>
-</dict>
-</plist>
-EOF
-
-    echo "📤 Exporting & Uploading iOS IPA via xcodebuild..."
-    xcodebuild -exportArchive \
-        -archivePath "$archive_path" \
-        -exportOptionsPlist "$DIST_DIR/ExportOptions-iOS.plist" \
-        -exportPath "$ipa_dir" \
-        -allowProvisioningUpdates || {
-            echo "⚠️ xcodebuild auto-upload requires Xcode accounts. Archive is ready in Organizer: $archive_path"
-            echo "ℹ️  You can open Xcode -> Window -> Organizer -> Distribute App to upload with 1 click."
-        }
-}
-
 upload_macos() {
     archive_macos
     local archive_path="$DIST_DIR/DUCAD-macOS.xcarchive"
@@ -120,7 +71,7 @@ upload_macos() {
 <plist version="1.0">
 <dict>
     <key>method</key>
-    <string>app-store</string>
+    <string>app-store-connect</string>
     <key>uploadSymbols</key>
     <true/>
 </dict>
@@ -139,23 +90,12 @@ EOF
 }
 
 case "$PLATFORM" in
-    ios)
-        if [ "$ACTION" = "archive" ]; then
-            archive_ios
-        else
-            upload_ios
-        fi
-        ;;
     macos)
         if [ "$ACTION" = "archive" ]; then
             archive_macos
         else
             upload_macos
         fi
-        ;;
-    all)
-        upload_ios
-        upload_macos
         ;;
     *)
         echo "Unknown platform: $PLATFORM"

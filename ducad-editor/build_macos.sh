@@ -55,10 +55,11 @@ else
 fi
 export VERSION
 
-# Build number diambil dari VERSION dengan menghilangkan titik dan leading zero
+# Build number = MAYOR*1000000 + MINOR*1000 + PATCH (monoton terhadap semver;
+# sama dengan scripts/release-tag.sh dan apple/scripts/generate_project.py).
 if [ -z "$BUILD_NUMBER" ]; then
-    BUILD_NUMBER=$(echo "$VERSION" | tr -d '.' | sed 's/^0*//')
-    [ -z "$BUILD_NUMBER" ] && BUILD_NUMBER="1"
+    IFS=. read -r _maj _min _pat <<< "${VERSION%%-*}"
+    BUILD_NUMBER=$((_maj * 1000000 + _min * 1000 + _pat))
 fi
 export BUILD_NUMBER
 
@@ -223,31 +224,6 @@ if new_content != content:
     with open(path, 'w', encoding='utf-8') as f:
         f.write(new_content)
     print('  - Updated apple/scripts/generate_project.py MARKETING_VERSION to {version} and CURRENT_PROJECT_VERSION to {build_number}')
-"
-    fi
-
-    # 5. Update crates/ducad-app/ios/Info.plist.template
-    local ios_tpl="$EDITOR_DIR/crates/ducad-app/ios/Info.plist.template"
-    if [ -f "$ios_tpl" ]; then
-        python3 -c "
-import re
-path = '$ios_tpl'
-with open(path, 'r', encoding='utf-8') as f:
-    content = f.read()
-new_content = re.sub(
-    r'(<key>CFBundleShortVersionString</key>\s*<string>)[^<]+(</string>)',
-    r'\g<1>$VERSION\g<2>',
-    content
-)
-new_content = re.sub(
-    r'(<key>CFBundleVersion</key>\s*<string>)[^<]+(</string>)',
-    r'\g<1>$BUILD_NUMBER\g<2>',
-    new_content
-)
-if new_content != content:
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(new_content)
-    print('  - Updated crates/ducad-app/ios/Info.plist.template CFBundleShortVersionString to $VERSION and CFBundleVersion to $BUILD_NUMBER')
 "
     fi
 

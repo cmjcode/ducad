@@ -505,7 +505,7 @@ fn team_id(app: &Path) -> Option<String> {
 
 /// Paket CI berisi satu folder (`ducad-<versi>-<platform>/`); isi folder
 /// itulah yang dipasang. Arsip tanpa folder pembungkus dipakai apa adanya.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[cfg_attr(target_vendor = "apple", allow(dead_code))]
 fn package_root(extracted: &Path) -> Result<PathBuf, UpdateError> {
     let entries: Vec<PathBuf> = fs::read_dir(extracted)?.flatten().map(|e| e.path()).collect();
     match entries.as_slice() {
@@ -519,7 +519,7 @@ fn package_root(extracted: &Path) -> Result<PathBuf, UpdateError> {
 /// lalu yang baru di-rename ke tempatnya. Bila satu langkah gagal, berkas
 /// yang sudah ditukar dikembalikan. `keep_backups`: biarkan `.ducad-old`
 /// (Windows: executable yang berjalan tidak bisa dihapus).
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[cfg_attr(target_vendor = "apple", allow(dead_code))]
 fn replace_files(
     src_dir: &Path,
     dest_dir: &Path,
@@ -614,6 +614,7 @@ impl Drop for WorkDir {
     }
 }
 
+#[cfg_attr(target_os = "ios", allow(dead_code))]
 fn hidden_name(name: &OsStr, suffix: &str) -> OsString {
     let mut out = OsString::from(".");
     out.push(name);

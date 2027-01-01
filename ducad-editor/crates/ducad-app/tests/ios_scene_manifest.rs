@@ -3,9 +3,9 @@
 //! App yang dibangun dengan iOS 27 SDK gagal launch bila `Info.plist` tidak
 //! mendeklarasikan `UIApplicationSceneManifest`, dan UIKit mencari kelas
 //! delegate lewat `UISceneDelegateClassName` saat runtime — salah ketik nama
-//! kelas baru ketahuan di perangkat. Tes ini memastikan setiap Info.plist iOS
-//! memuat manifest dan menunjuk nama kelas yang sama dengan yang didefinisikan
-//! `apple_ios.rs`.
+//! kelas baru ketahuan di perangkat. Tes ini memastikan `apple/ios/Info.plist`
+//! (dipakai proyek Xcode maupun bundle simulator `build_ipad.sh`) memuat
+//! manifest dan menunjuk nama kelas yang didefinisikan `apple_ios.rs`.
 
 use std::path::Path;
 
@@ -48,13 +48,8 @@ fn assert_manifest(path: &Path, class_name: &str) {
 }
 
 #[test]
-fn ios_info_plists_declare_scene_manifest_with_matching_delegate() {
+fn ios_info_plist_declares_scene_manifest_with_matching_delegate() {
     let class_name = scene_delegate_class_name();
     let editor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     assert_manifest(&editor.join("apple/ios/Info.plist"), &class_name);
-    assert_manifest(
-        &editor.join("crates/ducad-app/ios/Info.plist.template"),
-        &class_name,
-    );
-    assert_manifest(&editor.join("build_ipad.sh"), &class_name);
 }

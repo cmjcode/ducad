@@ -49,7 +49,7 @@ help:
 	@echo "  build-macos        Build macOS binary"
 	@echo "  bundle-macos       Create .app & .dmg (codesign/notarize optional)"
 	@echo "  pkg-macos-store    Create signed .pkg (App Store / distribution)"
-	@echo "  build-ipad         Build iPadOS target / XCFramework"
+	@echo "  build-ipad         Build .app iPadOS (pengembangan)"
 	@echo "  android-check      cargo check untuk aarch64-linux-android"
 	@echo "  android-so         Build libducad_android.so ke android/app/src/main/jniLibs"
 	@echo "  android-apk        android-so + gradle assembleDebug (APK tablet)"
@@ -381,7 +381,7 @@ notarize-check:
 	fi
 
 # --- Xcode Integration Targets ---
-.PHONY: xcode-project xcode-assets xcode-archive-ios xcode-archive-macos xcode-publish-ios xcode-publish-macos xcode-publish-all
+.PHONY: xcode-check xcode-project xcode-assets xcode-archive-ios xcode-archive-macos xcode-publish-ios xcode-publish-macos xcode-publish-all
 
 xcode-assets:
 	@chmod +x apple/scripts/generate_assets.sh
@@ -390,25 +390,26 @@ xcode-assets:
 xcode-project: xcode-assets
 	@python3 apple/scripts/generate_project.py
 
-xcode-archive-ios: xcode-project
-	@chmod +x apple/scripts/publish_xcode.sh
-	@./apple/scripts/publish_xcode.sh ios archive
+# Target arsip/unggah memakai DUCAD.xcodeproj yang di-commit, tidak
+# menulis ulang proyeknya. `xcode-check` menjaga keduanya tetap sama.
+xcode-check:
+	@python3 apple/scripts/generate_project.py --check
 
-xcode-archive-macos: xcode-project
+xcode-archive-ios:
+	@./build_ipad.sh archive
+
+xcode-archive-macos:
 	@chmod +x apple/scripts/publish_xcode.sh
 	@./apple/scripts/publish_xcode.sh macos archive
 
-xcode-publish-ios: xcode-project
-	@chmod +x apple/scripts/publish_xcode.sh
-	@./apple/scripts/publish_xcode.sh ios upload
+xcode-publish-ios:
+	@./build_ipad.sh publish
 
-xcode-publish-macos: xcode-project
+xcode-publish-macos:
 	@chmod +x apple/scripts/publish_xcode.sh
 	@./apple/scripts/publish_xcode.sh macos upload
 
-xcode-publish-all: xcode-project
-	@chmod +x apple/scripts/publish_xcode.sh
-	@./apple/scripts/publish_xcode.sh all
+xcode-publish-all: xcode-publish-ios xcode-publish-macos
 
 ############################################
 # Agent tools (ducad-cli + server MCP ducad-mcp)

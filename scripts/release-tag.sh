@@ -108,7 +108,11 @@ echo "==> $CARGO_TOML: version = \"$VERSION\""
 # Xcode: Info.plist macOS & iOS membaca $(MARKETING_VERSION) dan
 # $(CURRENT_PROJECT_VERSION), jadi cukup set keduanya di semua konfigurasi.
 CUR_BUILD="$(sed -n 's/.*CURRENT_PROJECT_VERSION = \([0-9]*\);.*/\1/p' "$PBXPROJ" | sort -n | tail -1)"
-BUILD="${BUILD:-$(echo "${VERSION%%-*}" | tr -d . | sed 's/^0*//')}"
+# MAYOR*1000000 + MINOR*1000 + PATCH, sama dengan build_macos.sh dan
+# generate_project.py. Skema lama (digit versi digabung) tidak monoton:
+# 0.11.10 -> 1110 tetapi 0.12.0 -> 120.
+IFS=. read -r B_MAJ B_MIN B_PAT <<<"${VERSION%%-*}"
+BUILD="${BUILD:-$((B_MAJ * 1000000 + B_MIN * 1000 + B_PAT))}"
 if ! [[ "$BUILD" =~ ^[0-9]+$ ]] || (( BUILD <= ${CUR_BUILD:-0} )); then
   echo "build number $BUILD tidak lebih besar dari $CUR_BUILD — set BUILD=<n> manual" >&2
   exit 1

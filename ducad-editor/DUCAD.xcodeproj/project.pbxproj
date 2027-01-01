@@ -10,6 +10,7 @@
 		300000000000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* Assets.xcassets */; };
 		300000000000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* Assets.xcassets */; };
 		300000000000000000000003 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006 /* LaunchScreen.storyboard */; };
+		300000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +20,7 @@
 		200000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		200000000000000000000005 /* DUCAD-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "DUCAD-iOS.entitlements"; sourceTree = "<group>"; };
 		200000000000000000000006 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		20000000000000000000000C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		200000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		200000000000000000000008 /* DUCAD.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DUCAD.entitlements; sourceTree = "<group>"; };
 		200000000000000000000009 /* build_cargo.sh */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.script.sh; path = build_cargo.sh; sourceTree = "<group>"; };
@@ -78,8 +80,17 @@
 				100000000000000000000008 /* Base.lproj */,
 				200000000000000000000004 /* Info.plist */,
 				200000000000000000000005 /* DUCAD-iOS.entitlements */,
+				20000000000000000000000C /* PrivacyInfo.xcprivacy */,
 			);
 			path = ios;
+			sourceTree = "<group>";
+		};
+		100000000000000000000008 /* Base.lproj */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000006 /* LaunchScreen.storyboard */,
+			);
+			path = Base.lproj;
 			sourceTree = "<group>";
 		};
 		100000000000000000000006 /* macos */ = {
@@ -99,14 +110,6 @@
 				20000000000000000000000B /* publish_xcode.sh */,
 			);
 			path = scripts;
-			sourceTree = "<group>";
-		};
-		100000000000000000000008 /* Base.lproj */ = {
-			isa = PBXGroup;
-			children = (
-				200000000000000000000006 /* LaunchScreen.storyboard */,
-			);
-			path = Base.lproj;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -157,6 +160,7 @@
 				TargetAttributes = {
 					400000000000000000000001 = {
 						CreatedOnToolsVersion = 16.0;
+						DevelopmentTeam = YD4J5Z6A4G;
 						ProvisioningStyle = Automatic;
 					};
 					400000000000000000000002 = {
@@ -192,6 +196,7 @@
 			files = (
 				300000000000000000000001 /* Assets.xcassets in Resources */,
 				300000000000000000000003 /* LaunchScreen.storyboard in Resources */,
+				300000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -295,7 +300,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = "apple/ios/DUCAD-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 112;
+				CURRENT_PROJECT_VERSION = 11002;
 				DEVELOPMENT_TEAM = YD4J5Z6A4G;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = apple/ios/Info.plist;
@@ -326,7 +331,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = "apple/ios/DUCAD-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 112;
+				CURRENT_PROJECT_VERSION = 11002;
 				DEVELOPMENT_TEAM = YD4J5Z6A4G;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = apple/ios/Info.plist;
@@ -359,7 +364,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 112;
+				CURRENT_PROJECT_VERSION = 11002;
 				DEVELOPMENT_TEAM = YD4J5Z6A4G;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -391,7 +396,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 112;
+				CURRENT_PROJECT_VERSION = 11002;
 				DEVELOPMENT_TEAM = YD4J5Z6A4G;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -444,6 +449,7 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
 	};
 	rootObject = 100000000000000000000001 /* Project object */;
 }

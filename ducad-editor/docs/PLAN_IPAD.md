@@ -1,6 +1,6 @@
 # Rencana Peningkatan DUCAD di iPad dan iPhone
 
-**Status:** usulan, belum dikerjakan kecuali WP0 bagian A (script rilis).
+**Status:** sedang dikerjakan; lihat tabel Kemajuan.
 **Dasar audit:** pembacaan statis kode pada commit `372b85c0` (v0.11.2), 2027-01-01.
 **Pembaca:** pelaksana (manusia atau model) yang belum pernah melihat percakapan
 audit. Dokumen ini berdiri sendiri.
@@ -19,6 +19,18 @@ diberi label bukti:
 
 Rujukan `berkas:baris` relatif terhadap `ducad-editor/` dan akan bergeser;
 cari nama fungsi bila barisnya tidak cocok.
+
+---
+
+## Kemajuan
+
+| Paket | Status kode | Yang masih terbuka |
+|---|---|---|
+| WP0 | A, B2–B6 selesai | B1: satu build sungguhan ke TestFlight (butuh Xcode dan kredensial). Lane CI iOS: terapkan `docs/ci/ios-lane.patch` dengan akun yang punya scope `workflow` (`git apply ducad-editor/docs/ci/ios-lane.patch` dari root repo) |
+
+Type-check iOS dijalankan dengan `cargo clippy --target aarch64-apple-ios -p
+ducad-app -- -D warnings`. Penautan, signing, dan perilaku di perangkat belum
+pernah diuji.
 
 ---
 

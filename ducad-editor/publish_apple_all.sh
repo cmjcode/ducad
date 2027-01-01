@@ -78,12 +78,6 @@ else
 fi
 export VERSION
 
-if [ -z "$BUILD_NUMBER" ]; then
-    BUILD_NUMBER=$(echo "$VERSION" | tr -d '.' | sed 's/^0*//')
-    [ -z "$BUILD_NUMBER" ] && BUILD_NUMBER="1"
-fi
-export BUILD_NUMBER
-
 show_help() {
     echo "Usage: ./publish_apple_all.sh [OPTIONS]"
     echo ""
@@ -106,10 +100,10 @@ for arg in "$@"; do
     esac
 done
 
+# build_ipad.sh memeriksa kredensialnya sendiri (kunci API atau Apple ID);
+# unggahan macOS di bawah masih memakai Apple ID.
 if [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ]; then
-    print_error "Kredensial Apple (APPLE_ID / APPLE_PASSWORD) belum terisi di file .env."
-    echo "Silakan atur variabel APPLE_ID dan APPLE_PASSWORD di file .env untuk mengaktifkan otomatisasi upload."
-    exit 1
+    print_warning "APPLE_ID / APPLE_PASSWORD kosong di .env: paket macOS dibangun tetapi tidak diunggah."
 fi
 
 # --- PHASE 1: iPadOS Publish ---
@@ -136,7 +130,7 @@ echo ""
 
 # --- Upload macOS PKG jika belum terunggah ---
 MACOS_PKG="dist/macos/$APP_NAME-$VERSION.pkg"
-if [ -f "$MACOS_PKG" ] && command -v xcrun &>/dev/null; then
+if [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -f "$MACOS_PKG" ] && command -v xcrun &>/dev/null; then
     team_arg=()
     if [ -n "$APPLE_TEAM_ID" ]; then
         team_arg=(--team-id "$APPLE_TEAM_ID")
@@ -157,7 +151,7 @@ echo ""
 echo -e "${GREEN}${BOLD}🎉 UNIVERSAL PUBLISH COMPLETED!${NC}"
 echo "=========================================================="
 echo "Semua paket binary untuk Universal Purchase telah selesai dibuat:"
-echo "  📱 iPadOS: dist/ios/$APP_NAME-$VERSION.ipa"
+echo "  📱 iPadOS: dist/ios/$APP_NAME-$VERSION-<build>.ipa"
 echo "  💻 macOS:  dist/macos/$APP_NAME-$VERSION.pkg"
 echo ""
 echo "ℹ️  Kedua paket siap / telah terunggah ke App Store Connect di bawah halaman aplikasi yang sama."

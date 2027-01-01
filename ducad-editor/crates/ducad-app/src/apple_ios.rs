@@ -176,8 +176,7 @@ fn root_view_controller(mtm: MainThreadMarker) -> Option<Retained<UIViewControll
 // ---------------------------------------------------------------------------
 
 /// Nama kelas ObjC delegate scene; HARUS sama dengan nilai
-/// `UISceneDelegateClassName` di `apple/ios/Info.plist` dan
-/// `crates/ducad-app/ios/Info.plist.template` (dijaga tes `ios_scene_manifest`).
+/// `UISceneDelegateClassName` di `apple/ios/Info.plist` (dijaga tes `ios_scene_manifest`).
 pub const SCENE_DELEGATE_CLASS_NAME: &str = "DucadWindowSceneDelegate";
 
 define_class!(

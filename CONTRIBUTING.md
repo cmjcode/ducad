@@ -76,6 +76,11 @@ Skema `Op` di `crates/ducad-engine/schema/ops.schema.json`; perbarui dengan
 `DUCAD_UPDATE_SCHEMA=1 cargo test -p ducad-engine schema_file`. Hash emas
 gambar kerja: `DUCAD_UPDATE_GOLDEN=1 cargo test -p ducad-engine --test drawing_golden`.
 
+Di macOS simpan clone di volume APFS. Di exFAT/SMB macOS menabur berkas `._*`
+yang membuat git mengeluh ("non-monotonic index"), ditemukan Cargo sebagai
+target tes, dan ditolak `codesign`. Bila terpaksa: `dot_clean -m .`, dan arahkan
+`CARGO_TARGET_DIR` ke volume APFS.
+
 ## Menambah operasi baru
 
 1. Fungsi kernel + tes di `ducad-kernel`.

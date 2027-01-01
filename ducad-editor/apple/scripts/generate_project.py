@@ -5,11 +5,12 @@ Generates a complete, standard DUCAD.xcodeproj for iOS (iPadOS) and macOS App St
 """
 
 import os
+import re
 import sys
+import tempfile
 
-def main():
-    editor_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    xcode_dir = os.path.join(editor_dir, "DUCAD.xcodeproj")
+def generate(editor_dir, xcode_dir):
+    """Tulis project.pbxproj dan kedua skema ke `xcode_dir`."""
     schemes_dir = os.path.join(xcode_dir, "xcshareddata", "xcschemes")
     os.makedirs(schemes_dir, exist_ok=True)
 
@@ -30,7 +31,6 @@ def main():
         cargo_path = os.path.join(editor_dir, "Cargo.toml")
         if os.path.exists(cargo_path):
             try:
-                import re
                 with open(cargo_path, "r", encoding="utf-8") as cf:
                     m = re.search(r'\[workspace\.package\][\s\S]*?version\s*=\s*"([^"]+)"', cf.read())
                     if m:
@@ -38,8 +38,11 @@ def main():
             except Exception:
                 pass
 
-    import re
-    build_number = re.sub(r'[^0-9]', '', version.replace('.', '')).lstrip('0') or '1'
+    # MAYOR*1000000 + MINOR*1000 + PATCH: monoton terhadap semver, sama dengan
+    # scripts/release-tag.sh dan build_macos.sh. iPad memakai pencacah sendiri
+    # (apple/ios/BUILD_NUMBER) yang diberikan build_ipad.sh ke xcodebuild.
+    major, minor, patch = (int(x) for x in version.split("-")[0].split("."))
+    build_number = str(major * 1_000_000 + minor * 1_000 + patch)
 
     # UUIDs
     # Project & Roots
@@ -64,11 +67,13 @@ def main():
     ref_build_cargo_sh = "200000000000000000000009"
     ref_generate_assets_sh = "20000000000000000000000A"
     ref_publish_xcode_sh = "20000000000000000000000B"
+    ref_ios_privacy = "20000000000000000000000C"
 
     # Build Files (for Resources / Frameworks)
     bf_ios_xcassets = "300000000000000000000001"
     bf_macos_xcassets = "300000000000000000000002"
     bf_ios_launch = "300000000000000000000003"
+    bf_ios_privacy = "300000000000000000000004"
 
     # Native Targets
     target_ios_uuid = "400000000000000000000001"
@@ -108,6 +113,7 @@ def main():
 		{bf_ios_xcassets} /* Assets.xcassets in Resources */ = {{isa = PBXBuildFile; fileRef = {ref_xcassets} /* Assets.xcassets */; }};
 		{bf_macos_xcassets} /* Assets.xcassets in Resources */ = {{isa = PBXBuildFile; fileRef = {ref_xcassets} /* Assets.xcassets */; }};
 		{bf_ios_launch} /* LaunchScreen.storyboard in Resources */ = {{isa = PBXBuildFile; fileRef = {ref_launch_storyboard} /* LaunchScreen.storyboard */; }};
+		{bf_ios_privacy} /* PrivacyInfo.xcprivacy in Resources */ = {{isa = PBXBuildFile; fileRef = {ref_ios_privacy} /* PrivacyInfo.xcprivacy */; }};
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -117,6 +123,7 @@ def main():
 		{ref_ios_plist} /* Info.plist */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; }};
 		{ref_ios_entitlements} /* DUCAD-iOS.entitlements */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "DUCAD-iOS.entitlements"; sourceTree = "<group>"; }};
 		{ref_launch_storyboard} /* LaunchScreen.storyboard */ = {{isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; }};
+		{ref_ios_privacy} /* PrivacyInfo.xcprivacy */ = {{isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; }};
 		{ref_macos_plist} /* Info.plist */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; }};
 		{ref_macos_entitlements} /* DUCAD.entitlements */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DUCAD.entitlements; sourceTree = "<group>"; }};
 		{ref_build_cargo_sh} /* build_cargo.sh */ = {{isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.script.sh; path = build_cargo.sh; sourceTree = "<group>"; }};
@@ -176,6 +183,7 @@ def main():
 				{lproj_group_uuid} /* Base.lproj */,
 				{ref_ios_plist} /* Info.plist */,
 				{ref_ios_entitlements} /* DUCAD-iOS.entitlements */,
+				{ref_ios_privacy} /* PrivacyInfo.xcprivacy */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -291,6 +299,7 @@ def main():
 			files = (
 				{bf_ios_xcassets} /* Assets.xcassets in Resources */,
 				{bf_ios_launch} /* LaunchScreen.storyboard in Resources */,
+				{bf_ios_privacy} /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		}};
@@ -319,6 +328,7 @@ def main():
 			outputFileListPaths = (
 			);
 			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -338,6 +348,7 @@ def main():
 			outputFileListPaths = (
 			);
 			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -389,12 +400,15 @@ def main():
 			buildSettings = {{
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = "apple/ios/DUCAD-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = {build_number};
 				DEVELOPMENT_TEAM = YD4J5Z6A4G;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = "apple/ios/Info.plist";
+				INFOPLIST_FILE = apple/ios/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DUCAD;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.graphics-design";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -404,9 +418,11 @@ def main():
 				PRODUCT_BUNDLE_IDENTIFIER = id.ducad.studio;
 				PRODUCT_NAME = DUCAD;
 				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 2;
 			}};
 			name = Debug;
 		}};
@@ -415,12 +431,15 @@ def main():
 			buildSettings = {{
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = "apple/ios/DUCAD-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = {build_number};
 				DEVELOPMENT_TEAM = YD4J5Z6A4G;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = "apple/ios/Info.plist";
+				INFOPLIST_FILE = apple/ios/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DUCAD;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.graphics-design";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -430,9 +449,11 @@ def main():
 				PRODUCT_BUNDLE_IDENTIFIER = id.ducad.studio;
 				PRODUCT_NAME = DUCAD;
 				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 2;
 			}};
 			name = Release;
 		}};
@@ -441,7 +462,9 @@ def main():
 			buildSettings = {{
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = apple/macos/DUCAD.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = {build_number};
@@ -449,6 +472,8 @@ def main():
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = apple/macos/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DUCAD;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.graphics-design";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -458,6 +483,9 @@ def main():
 				PRODUCT_BUNDLE_IDENTIFIER = id.ducad.studio;
 				PRODUCT_NAME = DUCAD;
 				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 			}};
 			name = Debug;
 		}};
@@ -466,7 +494,9 @@ def main():
 			buildSettings = {{
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = apple/macos/DUCAD.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = {build_number};
@@ -474,6 +504,8 @@ def main():
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = apple/macos/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DUCAD;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.graphics-design";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -483,6 +515,9 @@ def main():
 				PRODUCT_BUNDLE_IDENTIFIER = id.ducad.studio;
 				PRODUCT_NAME = DUCAD;
 				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 			}};
 			name = Release;
 		}};
@@ -698,5 +733,38 @@ def main():
         f.write(scheme_macos_content)
     print(f"[SUCCESS] Wrote {scheme_macos_path}")
 
+def normalized(path):
+    """Isi berkas tanpa nilai versi, untuk membandingkan struktur proyek."""
+    with open(path, "r", encoding="utf-8") as f:
+        text = f.read()
+    return re.sub(r"(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = [^;]*;", r"\1 = X;", text)
+
+
+def check(editor_dir, xcode_dir):
+    """Gagal bila DUCAD.xcodeproj di repo berbeda dari keluaran generator."""
+    stale = []
+    with tempfile.TemporaryDirectory() as tmp:
+        generate(editor_dir, tmp)
+        for rel in (
+            "project.pbxproj",
+            "xcshareddata/xcschemes/DUCAD-iOS.xcscheme",
+            "xcshareddata/xcschemes/DUCAD-macOS.xcscheme",
+        ):
+            if normalized(os.path.join(tmp, rel)) != normalized(os.path.join(xcode_dir, rel)):
+                stale.append(rel)
+    for rel in stale:
+        print(f"[ERROR] DUCAD.xcodeproj/{rel} berbeda dari generate_project.py", file=sys.stderr)
+    return 1 if stale else 0
+
+
+def main():
+    editor_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    xcode_dir = os.path.join(editor_dir, "DUCAD.xcodeproj")
+    if "--check" in sys.argv[1:]:
+        return check(editor_dir, xcode_dir)
+    generate(editor_dir, xcode_dir)
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
