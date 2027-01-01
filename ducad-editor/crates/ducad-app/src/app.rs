@@ -252,6 +252,13 @@ pub struct DuCADApp {
     /// pada app tanpa GPU yang dipakai tes).
     pub glass_gpu_ready: bool,
     pub icon_size: f32,
+    /// Tata letak chrome frame ini (`sync_layout`).
+    pub layout: ducad_ui::ChromeLayout,
+    /// Tema dan target sentuh yang terakhir diterapkan ke gaya egui.
+    applied_visuals: Option<(ThemeMode, f32)>,
+    /// Skala antarmuka pilihan pengguna (1.0 = 100%).
+    pub ui_scale: f32,
+    applied_ui_scale: f32,
     pub palette: CommandPalette,
     /// Seret (tekan-geser-lepas) sedang membuat entitas dua titik; titik
     /// kedua dikunci saat pointer dilepas.
@@ -727,6 +734,10 @@ impl DuCADApp {
             reduce_transparency: false,
             glass_gpu_ready: true,
             icon_size: ducad_ui::ICON_SIZE_DEFAULT,
+            layout: ducad_ui::ChromeLayout::default(),
+            applied_visuals: None,
+            ui_scale: 1.0,
+            applied_ui_scale: 1.0,
             palette: CommandPalette::default(),
             drag_create_active: false,
             drag_dwell: None,
@@ -961,6 +972,7 @@ impl DuCADApp {
         app.prefs = crate::cloud_ui::PrefsState::load(&app.prefs_path);
         let local_prefs = app.prefs.prefs.clone();
         app.apply_user_prefs(&local_prefs);
+        app.apply_device_prefs();
         app.cloud_on_login();
         app.init_mobile(cc);
         // Instans ini hasil "Mulai ulang" setelah pembaruan: dokumen sudah
@@ -1103,6 +1115,10 @@ impl DuCADApp {
             reduce_transparency: false,
             glass_gpu_ready: false,
             icon_size: ducad_ui::ICON_SIZE_DEFAULT,
+            layout: ducad_ui::ChromeLayout::default(),
+            applied_visuals: None,
+            ui_scale: 1.0,
+            applied_ui_scale: 1.0,
             palette: CommandPalette::default(),
             drag_create_active: false,
             drag_dwell: None,
@@ -1540,6 +1556,46 @@ impl DuCADApp {
         }
     }
 
+    /// Tulis inset jendela (safe area + keyboard sistem) ke masukan egui, yang
+    /// lalu menjaga semua jendela dan popup di dalam `content_rect`.
+    fn apply_window_insets(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let zoom = ctx.zoom_factor();
+        let os = crate::platform::safe_area();
+        if os != Default::default() || cfg!(target_os = "ios") {
+            self.mobile.insets = os / zoom;
+        } else if let Some(given) = raw.safe_area_insets {
+            self.mobile.insets = given.0;
+        }
+        let mut insets = self.mobile.insets;
+        insets.bottom = insets.bottom.max(crate::platform::keyboard_inset() / zoom);
+        raw.safe_area_insets = Some(egui::SafeAreaInsets(insets));
+    }
+
+    /// Hitung tata letak frame ini dan terapkan tema, target sentuh, serta
+    /// skala yang berubah. Satu-satunya tempat gaya egui diterapkan.
+    fn sync_layout(&mut self, ctx: &egui::Context) {
+        if self.applied_ui_scale != self.ui_scale {
+            self.applied_ui_scale = self.ui_scale;
+            ctx.set_zoom_factor(self.ui_scale);
+        }
+        let screen = ctx.viewport_rect();
+        let large_targets =
+            crate::platform::touch_first(screen.width()) || self.touch_config.is_finger_design();
+        let window = (screen - self.mobile.insets).size();
+        self.layout = ducad_ui::ChromeLayout::new(ctx.content_rect(), window, large_targets);
+        self.layout.publish(ctx);
+        let visuals = (self.theme, self.layout.touch);
+        if self.applied_visuals != Some(visuals) {
+            self.applied_visuals = Some(visuals);
+            ducad_ui::apply_with_touch(ctx, self.theme, self.layout.touch);
+        }
+    }
+
+    /// Tepi bawah laci dan panel kanan: tepat di atas pil zoom.
+    pub fn drawer_bottom(&self, screen_rect: egui::Rect) -> f32 {
+        screen_rect.max.y - 62.0 - (self.layout.touch - 34.0).max(0.0)
+    }
+
     /// Batas vertikal rail alat kiri: di bawah pita header dan, bila masih
     /// cukup tinggi untuk seluruh rail, di atas kartu panduan tool di pojok
     /// kiri bawah. Di layar yang terlalu pendek kartu dibiarkan tertumpuk
@@ -1552,7 +1608,8 @@ impl DuCADApp {
     ) -> egui::Rect {
         let mut bounds = screen_rect;
         bounds.min.y = bounds.min.y.max(header_band.max.y + 8.0);
-        if let Some(card) = ducad_ui::ToolGuides::active_card_rect(ctx) {
+        let beside_rail = |card: &egui::Rect| card.left() > screen_rect.min.x + self.layout.touch;
+        if let Some(card) = ducad_ui::ToolGuides::active_card_rect(ctx).filter(|c| !beside_rail(c)) {
             let rail_h = self.left_toolbar_height_estimate();
             if card.top() - 8.0 - bounds.min.y >= rail_h {
                 bounds.max.y = bounds.max.y.min(card.top() - 8.0);
@@ -1564,7 +1621,7 @@ impl DuCADApp {
     /// Perkiraan tinggi rail kiri: jumlah tombol × (sisi + jarak) + separator
     /// + margin frame. Cukup akurat untuk keputusan "muat atau tidak".
     pub fn left_toolbar_height_estimate(&self) -> f32 {
-        let side = ducad_ui::rail_button_side(self.icon_size);
+        let side = ducad_ui::rail_button_side(self.icon_size, self.layout.touch);
         let count = if self.app_mode == crate::mode::AppMode::Vector {
             11
         } else if self.is_sketching {
@@ -2017,6 +2074,7 @@ impl eframe::App for DuCADApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_mobile(&ctx);
+        self.sync_layout(&ctx);
 
         // Keadaan Liquid Glass untuk frame ini. Kaca menyampel scene 3D, jadi
         // dimatikan saat lembar gambar 2D menutupi viewport (panel di atasnya
@@ -2177,11 +2235,10 @@ impl eframe::App for DuCADApp {
         // kaca), sedangkan chrome mengambang (top bar, drawer) digeser ke
         // kiri sebesar lebar yang dipesan sidebar.
         self.chat_frame(ui);
-        let mut screen_rect = ui.available_rect_before_wrap();
-        screen_rect.max.x -= ducad_ui::ChatPanel::reserved_width(&ctx, &self.chat.panel);
-        // Safe area iPad (status bar / notch): chrome mengambang diturunkan,
+        // Chrome mengambang tinggal di dalam safe area dan di atas keyboard;
         // kanvas 3D tetap selebar layar di baliknya.
-        let safe_top = crate::platform::safe_area_top();
+        let mut screen_rect = self.layout.content;
+        screen_rect.max.x -= ducad_ui::ChatPanel::reserved_width(&ctx, &self.chat.panel);
 
         // Pita header: tempat top bar berada (atau seharusnya berada bila
         // disembunyikan). Diumumkan SEBELUM viewport karena HUD per tool
@@ -2189,11 +2246,11 @@ impl eframe::App for DuCADApp {
         // memusatkan diri pada pita ini — bukan pada y tetap yang di iPad
         // (safe area) menumpuk dengan tombol top bar.
         let topbar_margin_right = 12.0;
-        let topbar_x = 12.0;
+        let topbar_x = screen_rect.min.x + 12.0;
         let topbar_w = (screen_rect.max.x - topbar_x - topbar_margin_right).max(200.0);
         let header_band = egui::Rect::from_min_size(
-            egui::pos2(topbar_x, 10.0 + safe_top),
-            egui::vec2(topbar_w, TopBar::bar_height(self.icon_size) + 10.0),
+            egui::pos2(topbar_x, screen_rect.min.y + 10.0),
+            egui::vec2(topbar_w, TopBar::bar_height(self.icon_size, self.layout.touch) + 10.0),
         );
         CanvasHud::set_header_band(&ctx, header_band);
 
@@ -2267,6 +2324,7 @@ impl eframe::App for DuCADApp {
             plane_menu_open: self.plane_menu_open,
             items_button_rect: egui::Rect::NOTHING,
             icon_size: self.icon_size,
+            ui_scale: self.ui_scale,
             account: self.account.clone(),
             account_avatar: self.avatar.texture().cloned(),
             is_authenticating: matches!(self.auth_status, ducad_cloud::AuthStatus::Authenticating { .. }),
@@ -2299,6 +2357,7 @@ impl eframe::App for DuCADApp {
         }
 
         let mut topbar_rect: Option<egui::Rect> = None;
+        let mut left_rail: Option<egui::Rect> = None;
         if !self.drawing_sheet_state.is_open {
           if !hide_topbar {
             let topbar_resp = egui::Area::new(egui::Id::unique("ducad-topbar-area"))
@@ -2322,6 +2381,10 @@ impl eframe::App for DuCADApp {
                                 self.language = lang;
                                 ducad_i18n::set_language(lang);
                                 self.user_prefs_changed();
+                            }
+                            TopBarEvent::SetUiScale(scale) => {
+                                self.ui_scale = scale;
+                                self.device_prefs_changed();
                             }
                             TopBarEvent::SetIconSize(sz) => {
                                 self.icon_size = sz;
@@ -2353,7 +2416,6 @@ impl eframe::App for DuCADApp {
                             },
                             TopBarEvent::ToggleTheme => {
                                 self.theme = self.theme.toggled();
-                                ducad_ui::apply_theme(&ctx, self.theme);
                             }
                             TopBarEvent::ToggleLiquidGlass => {
                                 self.liquid_glass = !self.liquid_glass;
@@ -2415,13 +2477,13 @@ impl eframe::App for DuCADApp {
                             }
                             TopBarEvent::SetTouchDesignMode(m) => {
                                 self.touch_config.set_mode(m);
-                                ducad_ui::apply_with_touch(&ctx, self.theme, self.touch_config.touch_target_size);
+                                self.device_prefs_changed();
                                 self.model_status = Some(format!("Mode Sentuh aktif: {}", m.label()));
                             }
                             TopBarEvent::CycleTouchDesignMode => {
                                 let next = self.touch_config.mode.next();
                                 self.touch_config.set_mode(next);
-                                ducad_ui::apply_with_touch(&ctx, self.theme, self.touch_config.touch_target_size);
+                                self.device_prefs_changed();
                                 self.model_status = Some(format!("Mode Sentuh aktif: {}", next.label()));
                             }
                             TopBarEvent::ToggleChecksPanel => {
@@ -2569,9 +2631,10 @@ impl eframe::App for DuCADApp {
             // dan di atas kartu panduan tool (pojok kiri bawah) — di layar iPad
             // yang pendek, tombol paling bawah (Datum, Loft) dulu menumpuk kartu.
             let rail_bounds = self.rail_bounds(&ctx, screen_rect, header_band);
+            self.left_toolbar.max_length = rail_bounds.height() - 16.0;
             let left_toolbar_resp = egui::Area::new(egui::Id::unique("ducad-left-toolbar-area"))
                 .enabled(chrome_on)
-                .fixed_pos(egui::pos2(12.0, rail_bounds.center().y))
+                .fixed_pos(egui::pos2(screen_rect.min.x + 12.0, rail_bounds.center().y))
                 .pivot(egui::Align2::LEFT_CENTER)
                 .constrain_to(rail_bounds)
                 .default_size(egui::vec2(60.0, 460.0))
@@ -2618,6 +2681,7 @@ impl eframe::App for DuCADApp {
                 ducad_ui::OnboardingTarget::LeftToolbar,
                 left_toolbar_resp.response.rect,
             );
+            left_rail = Some(left_toolbar_resp.response.rect);
         }
 
         let entities_2d: Vec<Entity2dItemInfo> = self
@@ -2763,7 +2827,7 @@ impl eframe::App for DuCADApp {
         // 1. Folder / Items Drawer (Pojok Kanan Bawah, tepat di atas pil zoom
         //    mengambang: 16 px margin + 34 px tinggi pil + 12 px celah)
         let mut folder_top_y = None;
-        let folder_bottom_y = screen_rect.max.y - 62.0;
+        let folder_bottom_y = self.drawer_bottom(screen_rect);
         if self.items_drawer_open {
             let folder_pos = egui::pos2(drawer_right_x, folder_bottom_y);
 
@@ -3881,7 +3945,7 @@ impl eframe::App for DuCADApp {
             right_bounds.min.y = right_bounds.min.y.max(header_band.max.y + 8.0);
             let rail_pos = egui::pos2(screen_rect.max.x - RIGHT_RAIL_MARGIN, right_bounds.center().y);
             let icon_sz = self.icon_size.clamp(12.0, 18.0);
-            let btn_side = ducad_ui::rail_button_side(icon_sz);
+            let btn_side = ducad_ui::rail_button_side(icon_sz, self.layout.touch);
             egui::Area::new(egui::Id::unique("ducad-right-rail"))
                 .enabled(chrome_on)
                 .fixed_pos(rail_pos)
@@ -3896,6 +3960,7 @@ impl eframe::App for DuCADApp {
                         ui.spacing_mut().interact_size.y = btn_side;
                         ui.set_width(btn_side);
                         ui.spacing_mut().item_spacing = egui::vec2(0.0, 2.5);
+                        ducad_ui::rail_scroll(ui, false, right_bounds.height() - 16.0, |ui| {
 
                         // Tombol Undo/Redo di puncak rail: cermin ⌘Z / ⌘⇧Z agar
                         // pengguna sentuh/iPad tidak bergantung pada keyboard.
@@ -4060,6 +4125,7 @@ impl eframe::App for DuCADApp {
                                 }
                             }
                         }
+                        });
                     });
                 });
 
@@ -4067,7 +4133,7 @@ impl eframe::App for DuCADApp {
             //    berisi −, persentase, + . Drawer menumpuk di atasnya (`folder_bottom_y`).
             {
                 let pill_pos = egui::pos2(screen_rect.max.x - 16.0, screen_rect.max.y - 16.0);
-                let pill_h = (icon_sz + 18.0).max(34.0);
+                let pill_h = (icon_sz + 18.0).max(34.0).max(self.layout.touch);
                 egui::Area::new(egui::Id::unique("ducad-bottom-right-zoom-pill"))
                     .enabled(camera_on)
                     .fixed_pos(pill_pos)
@@ -4159,9 +4225,9 @@ impl eframe::App for DuCADApp {
                     });
             }
 
-            let topbar_bottom_y = topbar_rect.map(|r| r.max.y).unwrap_or(10.0 + safe_top);
+            let topbar_bottom_y = topbar_rect.map(|r| r.max.y).unwrap_or(screen_rect.min.y + 10.0);
             let viewcube_margin_top = 16.0;
-            let viewcube_y = (topbar_bottom_y + viewcube_margin_top + 42.0).max(102.0 + safe_top);
+            let viewcube_y = (topbar_bottom_y + viewcube_margin_top + 42.0).max(screen_rect.min.y + 102.0);
             let viewcube_x = screen_rect.max.x - topbar_margin_right - 42.0;
             let viewcube_pos = egui::pos2(viewcube_x, viewcube_y);
             let viewcube_resp = egui::Area::new(egui::Id::unique("ducad-viewcube-area"))
@@ -4892,9 +4958,13 @@ impl eframe::App for DuCADApp {
         if !self.drawing_sheet_state.is_open {
             // Kiri atas kanvas, di bawah pita header (juga saat top bar
             // disembunyikan oleh HUD, supaya teks status tidak menabrak HUD).
-            let status_anchor = topbar_rect
+            let mut status_anchor = topbar_rect
                 .map(|r| egui::pos2(r.min.x + 12.0, r.max.y + 8.0))
                 .unwrap_or_else(|| egui::pos2(header_band.min.x + 12.0, header_band.max.y + 8.0));
+            // Di layar pendek rail kiri mulai tepat di bawah header.
+            if let Some(rail) = left_rail.filter(|r| r.min.y < status_anchor.y + 76.0) {
+                status_anchor.x = status_anchor.x.max(rail.max.x + 12.0);
+            }
             if let Some(ev) = CanvasHud::show_status_pill(
                 ui,
                 status_anchor,
@@ -4913,9 +4983,10 @@ impl eframe::App for DuCADApp {
                 }
             }
             // Satu tindakan berikutnya, di bawah pil status (Step 5).
-            let mut messages_anchor = status_anchor + egui::vec2(0.0, 28.0);
+            let row = if show_normal_to_sketch { self.layout.touch.max(28.0) } else { 28.0 };
+            let mut messages_anchor = status_anchor + egui::vec2(0.0, row);
             if let Some(next) = self.next_action() {
-                let hint_anchor = status_anchor + egui::vec2(0.0, 28.0);
+                let hint_anchor = messages_anchor;
                 if CanvasHud::show_next_action(ui, hint_anchor, &next.text()) {
                     self.next_action_hidden = true;
                 }
@@ -4959,7 +5030,7 @@ impl eframe::App for DuCADApp {
             }
             if let Some(sheet) = &mut self.drawing_sheet_doc {
                 let sheet_rect = egui::Rect::from_min_max(
-                    screen_rect.min + egui::vec2(0.0, safe_top),
+                    screen_rect.min,
                     screen_rect.max,
                 );
                 egui::Area::new(egui::Id::unique("ducad-drawing-sheet-overlay"))
@@ -5009,7 +5080,7 @@ impl eframe::App for DuCADApp {
 
         // Layar "Proyek baru dari brief": layar penuh di atas kanvas.
         let brief_rect = egui::Rect::from_min_max(
-            screen_rect.min + egui::vec2(0.0, safe_top),
+            screen_rect.min,
             screen_rect.max,
         );
         self.brief_studio_frame(&ctx, brief_rect);
@@ -5031,6 +5102,7 @@ impl eframe::App for DuCADApp {
     /// Ketukan pada keypad ringkas (iPad) diubah jadi ketikan sebelum egui
     /// melihatnya, supaya `TextEdit` yang fokus tidak kehilangan fokus.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        self.apply_window_insets(ctx, raw_input);
         self.mobile.keyboard.filter_input(raw_input);
         self.route_touches(ctx, raw_input);
     }
@@ -5374,7 +5446,7 @@ impl DuCADApp {
     /// Jarak tepi kanan layar ke tepi kanan popup/drawer: margin rail + lebar rail
     /// (tombol + inner margin bingkai 4 px per sisi) + celah 8 px.
     pub(crate) fn drawer_right_inset(&self) -> f32 {
-        RIGHT_RAIL_MARGIN + ducad_ui::rail_button_side(self.icon_size) + 8.0 + 8.0
+        RIGHT_RAIL_MARGIN + ducad_ui::rail_button_side(self.icon_size, self.layout.touch) + 8.0 + 8.0
     }
 }
 
@@ -5560,7 +5632,7 @@ mod tests {
             for _ in 0..2 {
                 let mut output = ctx.run_ui(Default::default(), |ctx| {
                     let rail_pos = egui::pos2(screen_rect.max.x - RIGHT_RAIL_MARGIN, screen_rect.center().y);
-                    let btn_side = ducad_ui::rail_button_side(18.0);
+                    let btn_side = ducad_ui::rail_button_side(18.0, 28.0);
                     egui::Area::new(egui::Id::unique("test-right-rail"))
                         .fixed_pos(rail_pos)
                         .pivot(egui::Align2::RIGHT_CENTER)

@@ -90,6 +90,8 @@ pub struct LeftToolbar {
     pub is_vector_mode: bool,
     pub point_menu_open: bool,
     pub icon_size: f32,
+    /// Panjang maksimum isi rail sebelum bisa digulir (poin).
+    pub max_length: f32,
 }
 
 impl Default for LeftToolbar {
@@ -99,6 +101,7 @@ impl Default for LeftToolbar {
             is_vector_mode: false,
             point_menu_open: false,
             icon_size: crate::theme::ICON_SIZE_DEFAULT,
+            max_length: 4096.0,
         }
     }
 }
@@ -113,14 +116,23 @@ impl LeftToolbar {
     pub fn show(&mut self, ui: &mut Ui, current_tool: ToolbarTool) -> Option<ToolbarEvent> {
         let mut event = None;
         let icon_sz = self.icon_size.clamp(12.0, 18.0);
-        let btn_width = (icon_sz + 14.0).max(30.0);
+        let horizontal =
+            crate::layout::ChromeLayout::of(ui.ctx()).class == crate::layout::LayoutClass::Compact;
+        let btn_width = rail_button_side(icon_sz, crate::layout::touch_target(ui.ctx()));
 
         toolbar_frame()
             .show(ui, |ui| {
                 ui.spacing_mut().interact_size.y = btn_width;
-                ui.set_width(btn_width);
-                ui.spacing_mut().item_spacing = Vec2::new(0.0, 2.5);
+                if horizontal {
+                    ui.set_height(btn_width);
+                    ui.spacing_mut().item_spacing = Vec2::new(2.5, 0.0);
+                } else {
+                    ui.set_width(btn_width);
+                    ui.spacing_mut().item_spacing = Vec2::new(0.0, 2.5);
+                }
 
+                let max_len = self.max_length;
+                rail_scroll(ui, horizontal, max_len, |ui| {
                 // 1. Tool List: Selalu ada "Pilih"
                 let select_active = current_tool == ToolbarTool::Select;
                 let sel_title = t!("tool-select");
@@ -479,9 +491,40 @@ impl LeftToolbar {
                     }
                 }
             }
-        });
+                });
+            });
 
         event
+    }
+}
+
+/// Isi rail alat: kolom (atau baris bila `horizontal`) yang bisa digulir bila
+/// lebih panjang dari `max_length`, supaya tidak ada tombol di luar layar.
+pub fn rail_scroll<R>(
+    ui: &mut Ui,
+    horizontal: bool,
+    max_length: f32,
+    body: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    use egui::scroll_area::ScrollBarVisibility::AlwaysHidden;
+    // Ruang yang dilaporkan `Area` mengikuti ukuran frame sebelumnya, jadi
+    // batasnya harus dipaksa dengan `min_scrolled_*`.
+    if horizontal {
+        egui::ScrollArea::horizontal()
+            .id_salt("rail")
+            .max_width(max_length)
+            .min_scrolled_width(max_length)
+            .scroll_bar_visibility(AlwaysHidden)
+            .show(ui, |ui| ui.horizontal(body).inner)
+            .inner
+    } else {
+        egui::ScrollArea::vertical()
+            .id_salt("rail")
+            .max_height(max_length)
+            .min_scrolled_height(max_length)
+            .scroll_bar_visibility(AlwaysHidden)
+            .show(ui, |ui| ui.vertical(body).inner)
+            .inner
     }
 }
 
@@ -495,8 +538,11 @@ fn publish_tool_rect(ui: &Ui, tool: ToolbarTool, rect: egui::Rect) {
 }
 
 /// Sisi tombol persegi rail (toolbar kiri maupun rail kanan) untuk ukuran ikon tertentu.
-pub fn rail_button_side(icon_size: f32) -> f32 {
-    (icon_size.clamp(12.0, 18.0) + 14.0).max(30.0)
+pub fn rail_button_side(icon_size: f32, touch: f32) -> f32 {
+    let side = (icon_size.clamp(12.0, 18.0) + 14.0).max(30.0);
+    // Target desktop 28 px lebih kecil dari tombol terkecil, jadi hanya target
+    // sentuh yang memperbesarnya.
+    side.max(touch)
 }
 
 /// Tombol persegi bergaya toolbar kiri untuk rail vertikal lain (mis. rail kanan),
@@ -549,7 +595,7 @@ fn square_btn(
     custom_bg: Option<Color32>,
     custom_fg: Option<Color32>,
 ) -> egui::Response {
-    let btn_side = (icon_size + 14.0).max(30.0);
+    let btn_side = rail_button_side(icon_size, crate::layout::touch_target(ui.ctx()));
     let size = Vec2::splat(btn_side);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
 

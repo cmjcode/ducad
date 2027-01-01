@@ -9,7 +9,7 @@
 //! (tool-tool sketsa 2D) tetap tinggal di `LeftToolbar`.
 
 use crate::theme::{
-    glass_frame, ACCENT_BLUE, ACCENT_GREEN, BG_HOVER_DARK, BG_POPUP_DARK, BORDER_SUBTLE, MIN_TOUCH_TARGET, TEXT_PRIMARY,
+    glass_frame, ACCENT_BLUE, ACCENT_GREEN, BG_HOVER_DARK, BG_POPUP_DARK, BORDER_SUBTLE, TEXT_PRIMARY,
     TEXT_SECONDARY,
 };
 use crate::touch::{TouchDesignConfig, TouchDesignMode};
@@ -100,6 +100,8 @@ pub enum TopBarEvent {
     SetUnit(LengthUnit),
     SetLanguage(Language),
     SetIconSize(f32),
+    /// Skala seluruh antarmuka (1.0 = 100%).
+    SetUiScale(f32),
     ToggleItemsDrawer,
     OpenSearch,
     EnterSketching,
@@ -158,6 +160,7 @@ pub struct TopBarState {
     pub zoom_percent: f32,
     pub current_unit: LengthUnit,
     pub icon_size: f32,
+    pub ui_scale: f32,
     /// True saat Sketch Mode aktif — mengontrol apakah tombol Sketch Plane
     /// (dan popup pemilih bidangnya) ditampilkan sama sekali.
     pub is_sketching: bool,
@@ -213,8 +216,8 @@ impl TopBar {
     /// Tinggi baris isi top bar (di dalam margin frame) untuk `icon_size`.
     /// Dipakai juga kepala sidebar Chat AI supaya barisnya sama tinggi dan
     /// ikonnya sejajar dengan tombol top bar di sebelah kirinya.
-    pub fn bar_height(icon_size: f32) -> f32 {
-        (icon_size.clamp(12.0, 18.0) + 14.0).max(30.0)
+    pub fn bar_height(icon_size: f32, touch: f32) -> f32 {
+        (icon_size.clamp(12.0, 18.0) + 14.0).max(30.0).max(touch)
     }
 
     /// Render modern top bar. Mengembalikan `Option<TopBarEvent>`.
@@ -237,13 +240,12 @@ impl TopBar {
             // tinggi minimum semua tombol egui — sehingga tanpa kunci ini seluruh
             // tombol header dan tinggi bar ikut melompat tiap klik toggle mode.
             // Target sentuh besar tetap berlaku untuk UI lain di luar header.
-            ui.spacing_mut().interact_size.y = MIN_TOUCH_TARGET;
+            ui.spacing_mut().interact_size.y = crate::layout::touch_target(ui.ctx());
 
-            // Tinggi header sengaja TIDAK diikat ke `touch_config.touch_target_size`:
-            // tombol header memakai `icon_size` (lihat `header_icon_btn`), jadi mengikat
-            // bar ke touch target hanya bikin tingginya melompat 36/40/44 px tiap mode
-            // sentuh di-cycle tanpa memperbesar area sentuh satu tombol pun.
-            let bar_h = Self::bar_height(icon_sz);
+            // Tinggi header mengikuti `ChromeLayout::touch`, bukan
+            // `touch_config.touch_target_size`, supaya tidak melompat saat
+            // mode sentuh diganti dari tombol di header ini sendiri.
+            let bar_h = Self::bar_height(icon_sz, crate::layout::touch_target(ui.ctx()));
             ui.set_height(bar_h);
             // `horizontal_centered` (bukan `horizontal`) supaya baris tombol dipusatkan
             // vertikal di dalam `bar_h`. `set_height` di atas mengunci max height ui,
@@ -262,7 +264,8 @@ impl TopBar {
                     RichText::new(ICON_MENU.codepoint)
                         .size(icon_sz)
                         .color(TEXT_PRIMARY),
-                ));
+                )
+                .min_size(Vec2::splat(crate::layout::touch_or(ui.ctx(), 0.0))));
                 let menu_anchor = egui::Rect::from_min_max(
                     egui::pos2(bar_outer_rect.left(), menu_btn.rect.top()),
                     egui::pos2(menu_btn.rect.right(), bar_outer_rect.bottom()),
@@ -437,6 +440,7 @@ impl TopBar {
                     } else {
                         t!("topbar-unsaved-tooltip")
                     };
+                    ui.style_mut().interaction.selectable_labels = false;
                     ui.label(
                         RichText::new(ICON_CLOUD.codepoint)
                             .size(icon_sz)
@@ -740,9 +744,14 @@ impl TopBar {
                     }
                 } else {
                     ui.add_space(2.0);
-                    ui.menu_button(
-                        RichText::new(ICON_CATEGORY.codepoint).size(icon_sz).color(TEXT_PRIMARY),
-                        |ui| crate::theme::glass_menu(ui, |ui| {
+                    let side = crate::layout::touch_or(ui.ctx(), 0.0);
+                    egui::containers::menu::MenuButton::from_button(
+                        egui::Button::new(
+                            RichText::new(ICON_CATEGORY.codepoint).size(icon_sz).color(TEXT_PRIMARY),
+                        )
+                        .min_size(Vec2::splat(side)),
+                    )
+                    .ui(ui, |ui| crate::theme::glass_menu(ui, |ui| {
                             ui.set_min_width(170.0);
                             let m_title = t!("hud-show-dimensions");
                             let m_chk = if state.is_measure_active { "✔ " } else { "  " };
@@ -770,7 +779,7 @@ impl TopBar {
                                 }
                             }
                         }),
-                    ).response.on_hover_text("Menu Alat Tambahan (Ukuran, Zebra, Gambar 2D, Assembly)");
+                    ).0.on_hover_text("Menu Alat Tambahan (Ukuran, Zebra, Gambar 2D, Assembly)");
                 }
 
                 // Ujung kanan kelompok tombol kiri: awal celah tengah yang bisa
@@ -908,10 +917,12 @@ impl TopBar {
                     }
                     ui.min_rect().left()
                 }).inner;
-                Self::publish_free_center_width(
-                    ui.ctx(),
-                    (right_cluster_start - left_cluster_end).max(0.0),
-                );
+                // HUD dipusatkan di pita, sedangkan kelompok kanan lebih lebar:
+                // yang menentukan muat tidaknya adalah sisi yang lebih sempit.
+                let center = crate::CanvasHud::header_band(ui.ctx())
+                    .map_or((left_cluster_end + right_cluster_start) * 0.5, |b| b.center().x);
+                let half = (center - left_cluster_end).min(right_cluster_start - center);
+                Self::publish_free_center_width(ui.ctx(), (half * 2.0).max(0.0));
             });
         });
 
@@ -1164,6 +1175,24 @@ fn settings_menu_items(
                 }
             }),
         );
+        ui.menu_button(
+            format!(
+                "{} {} ({:.0}%)",
+                egui_icons::icons::ICON_FORMAT_SIZE.codepoint,
+                t!("settings-ui-scale"),
+                state.ui_scale * 100.0
+            ),
+            |ui| crate::theme::glass_menu(ui, |ui| {
+                for percent in [90, 100, 110, 120, 130] {
+                    let scale = percent as f32 / 100.0;
+                    let selected = (state.ui_scale - scale).abs() < 0.01;
+                    if ui.selectable_label(selected, format!("{percent}%")).clicked() {
+                        *event = Some(TopBarEvent::SetUiScale(scale));
+                        ui.close();
+                    }
+                }
+            }),
+        );
         ui.separator();
         ui.menu_button(
             format!(
@@ -1250,10 +1279,11 @@ fn header_icon_btn(
         (Color32::TRANSPARENT, active_fg.unwrap_or(TEXT_PRIMARY))
     };
 
+    let min_w = crate::layout::touch_or(ui.ctx(), icon_size + 8.0);
     let btn = egui::Button::new(RichText::new(icon).size(icon_size).color(icon_color))
         .fill(bg)
         .corner_radius(CornerRadius::same(5))
-        .min_size(Vec2::new(icon_size + 8.0, icon_size + 6.0));
+        .min_size(Vec2::new(min_w, icon_size + 6.0));
     let response = ui.add(btn);
 
     response.on_hover_ui(|ui| {
@@ -1315,6 +1345,7 @@ mod tests {
             zoom_percent: 100.0,
             current_unit: LengthUnit::Millimeters,
             icon_size: crate::theme::ICON_SIZE_DEFAULT,
+            ui_scale: 1.0,
             is_sketching: false,
             items_drawer_open: false,
             section_view_active: false,

@@ -1249,6 +1249,10 @@ Application Support/DUCAD) agar tutorial tampil seperti pertama kali.
 | B6.22 | Tool Line aktif, cubit sepuluh kali → zoom 1:1 mengikuti jari, tidak ada garis atau entri undo baru | ☐ |
 | B6.23 | Mode hibrida: letakkan telapak lalu gambar dengan Pencil → hanya goresan Pencil; angkat Pencil → telapak tidak menambah titik | ☐ |
 | B6.24 | Ketuk dua jari = urungkan, tiga jari = ulangi; tekan badan Pencil Pro → palet perintah | ☐ |
+| B6.25 | Putar iPad ke empat orientasi → header, kedua rail, pil zoom, ViewCube tidak tertutup bilah status, sudut layar, atau indikator home | ☐ |
+| B6.26 | Keyboard sistem muncul saat mengetik di chat dan dialog nama → kolom yang diketik tetap terlihat; keyboard ditutup → tata letak kembali | ☐ |
+| B6.27 | Split View 1/2 dan Stage Manager: ubah ukuran jendela pelan-pelan → tidak ada panel yang keluar layar, dokumen tidak berubah | ☐ |
+| B6.28 | ⚙ ▸ Ukuran Antarmuka 130% lalu 90% → semua panel ikut, ketukan tetap tepat; tutup paksa dan buka lagi → pilihan tersimpan | ☐ |
 
 ### B7. Android tablet (kalau ada perangkatnya)
 

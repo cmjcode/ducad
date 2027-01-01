@@ -37,11 +37,21 @@ pub struct UserPrefs {
     pub icon_size: Option<f32>,
 }
 
+/// Preferensi yang bergantung pada perangkatnya; tidak disinkronkan ke akun.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DevicePrefs {
+    pub touch: Option<ducad_ui::TouchDesignConfig>,
+    /// Skala antarmuka (1.0 = 100%).
+    pub ui_scale: Option<f32>,
+}
+
 /// Isi `prefs.json`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PrefsState {
     pub prefs: UserPrefs,
+    pub device: DevicePrefs,
     /// Revisi server yang terakhir diterapkan/diunggah perangkat ini.
     pub synced_revision: i64,
     /// Ada perubahan lokal yang belum terunggah.
@@ -484,6 +494,24 @@ impl DuCADApp {
         }
     }
 
+    /// Panggil setelah mode sentuh, saklar Pencil, atau skala antarmuka diubah.
+    pub fn device_prefs_changed(&mut self) {
+        let now = DevicePrefs { touch: Some(self.touch_config), ui_scale: Some(self.ui_scale) };
+        if now != self.prefs.device {
+            self.prefs.device = now;
+            self.prefs.save(&self.prefs_path);
+        }
+    }
+
+    pub fn apply_device_prefs(&mut self) {
+        if let Some(touch) = self.prefs.device.touch {
+            self.touch_config = touch;
+        }
+        if let Some(scale) = self.prefs.device.ui_scale.filter(|s| s.is_finite()) {
+            self.ui_scale = scale.clamp(0.8, 1.5);
+        }
+    }
+
     /// Panggil setelah pengguna mengubah bahasa/satuan/ukuran ikon.
     pub fn user_prefs_changed(&mut self) {
         let now = self.current_user_prefs();
@@ -680,6 +708,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ducad-prefs-{}", std::process::id()));
         let path = dir.join("prefs.json");
         let s = PrefsState {
+            device: DevicePrefs { touch: Some(Default::default()), ui_scale: Some(1.1) },
             prefs: UserPrefs {
                 language: Some(ducad_i18n::Language::default()),
                 unit: Some(LengthUnit::Millimeters),

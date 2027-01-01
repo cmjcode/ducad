@@ -39,12 +39,13 @@ use objc2::{
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{
     NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSSet, NSString,
-    NSURL,
+    NSURL, NSValue,
 };
 use objc2_ui_kit::{
     UIActivityViewController, UIApplication, UIApplicationDidReceiveMemoryWarningNotification,
     UICoordinateSpace, UIDocumentPickerDelegate, UIDocumentPickerViewController,
-    UIGestureRecognizerState, UIHoverGestureRecognizer, UIOpenURLContext, UIPencilInteraction,
+    UIGestureRecognizerState, UIHoverGestureRecognizer, UIKeyboardFrameEndUserInfoKey,
+    UIKeyboardWillChangeFrameNotification, UIOpenURLContext, UIPencilInteraction,
     UIPencilInteractionDelegate, UIPencilInteractionPhase, UIPencilInteractionSqueeze,
     UIDevice, UIUserInterfaceIdiom, UIScene, UISceneConnectionOptions, UISceneDelegate,
     UISceneSession, UISelectionFeedbackGenerator, UIView, UIViewController, UIWindow,
@@ -64,18 +65,81 @@ thread_local! {
     static ROOT_VIEW: RefCell<Option<Retained<UIView>>> = const { RefCell::new(None) };
 }
 
-/// Inset safe area atas view winit (poin). Nol bila view belum terdaftar
+/// Inset safe area view winit (poin UIKit). Nol bila view belum terdaftar
 /// (dipanggil sebelum `install_pencil_bridge`) atau bukan di thread utama.
-pub fn safe_area_top() -> f32 {
+pub fn safe_area() -> egui::epaint::MarginF32 {
     if MainThreadMarker::new().is_none() {
-        return 0.0;
+        return Default::default();
     }
     ROOT_VIEW.with(|v| {
         v.borrow()
             .as_ref()
-            .map(|view| view.safeAreaInsets().top as f32)
-            .unwrap_or(0.0)
+            .map(|view| {
+                let i = view.safeAreaInsets();
+                egui::epaint::MarginF32 {
+                    left: i.left as f32,
+                    right: i.right as f32,
+                    top: i.top as f32,
+                    bottom: i.bottom as f32,
+                }
+            })
+            .unwrap_or_default()
     })
+}
+
+/// Amati keyboard sistem supaya chrome naik di atasnya. Keyboard mengambang
+/// iPad (lebih sempit dari jendela) tidak menggeser apa pun.
+pub fn install_keyboard_observer() {
+    if MainThreadMarker::new().is_none() {
+        return;
+    }
+    let block = block2::RcBlock::new(|note: NonNull<NSNotification>| {
+        // SAFETY: UIKit memberi notifikasi yang hidup selama block berjalan.
+        let note = unsafe { note.as_ref() };
+        // SAFETY: konstanta UIKit yang valid.
+        let key = unsafe { UIKeyboardFrameEndUserInfoKey };
+        let frame = note
+            .userInfo()
+            .and_then(|info| info.objectForKey(key))
+            .and_then(|v| v.downcast::<NSValue>().ok())
+            // SAFETY: nilai kunci ini didokumentasikan sebagai `CGRect`.
+            .map(|v| unsafe { v.rectValue() });
+        let Some(frame) = frame else {
+            return;
+        };
+        ROOT_VIEW.with(|v| {
+            let view = v.borrow();
+            let Some(view) = view.as_ref() else {
+                return;
+            };
+            let frame = view.convertRect_fromView(frame, None);
+            let bounds = view.bounds();
+            let docked = frame.size.width >= bounds.size.width * 0.9;
+            let covered = bounds.size.height - frame.origin.y;
+            crate::platform::set_keyboard_inset(if docked { covered as f32 } else { 0.0 });
+        });
+        request_repaint();
+    });
+    // SAFETY: nama notifikasi adalah konstanta UIKit yang valid; block hidup
+    // selama observer disimpan di `OBSERVERS`.
+    let token = unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(UIKeyboardWillChangeFrameNotification),
+            None,
+            None,
+            &block,
+        )
+    };
+    OBSERVERS.with(|o| o.borrow_mut().push(token));
+}
+
+/// Minta frame egui baru dari callback UIKit.
+fn request_repaint() {
+    PENCIL.with(|p| {
+        if let Some(handles) = p.borrow().as_ref() {
+            handles.bridge.ivars().ctx.request_repaint();
+        }
+    });
 }
 
 struct PencilHandles {
@@ -151,11 +215,7 @@ fn queue_url_contexts(contexts: &NSSet<UIOpenURLContext>) {
             }
         }
     }
-    PENCIL.with(|p| {
-        if let Some(handles) = p.borrow().as_ref() {
-            handles.bridge.ivars().ctx.request_repaint();
-        }
-    });
+    request_repaint();
 }
 
 define_class!(
@@ -224,6 +284,9 @@ fn root_view_controller(mtm: MainThreadMarker) -> Option<Retained<UIViewControll
 /// `UISceneDelegateClassName` di `apple/ios/Info.plist` (dijaga tes `ios_scene_manifest`).
 pub const SCENE_DELEGATE_CLASS_NAME: &str = "DucadWindowSceneDelegate";
 
+/// Jendela terkecil di Stage Manager: seukuran tata letak ringkas iPhone.
+const MIN_SCENE_SIZE: CGSize = CGSize { width: 360.0, height: 500.0 };
+
 define_class!(
     // SAFETY: NSObject tidak punya syarat subclass; tidak mengimplementasikan Drop.
     // UIKit sendiri yang meng-alloc/init kelas ini (`[[Cls alloc] init]`) saat
@@ -247,6 +310,9 @@ define_class!(
             let Some(window_scene) = scene.downcast_ref::<UIWindowScene>() else {
                 return;
             };
+            if let Some(limits) = window_scene.sizeRestrictions() {
+                limits.setMinimumSize(MIN_SCENE_SIZE);
+            }
             // Jendela yang sudah dibuat winit sebelum scene terhubung (bila
             // ada) ditempelkan di sini; yang dibuat sesudahnya lewat
             // `attach_window_to_scene`. Jendela tersembunyi dibiarkan —

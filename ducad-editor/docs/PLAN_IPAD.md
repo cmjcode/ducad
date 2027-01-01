@@ -29,6 +29,7 @@ cari nama fungsi bila barisnya tidak cocok.
 | WP0 | A, B2–B6 selesai | B1: satu build sungguhan ke TestFlight (butuh Xcode dan kredensial). Lane CI iOS: terapkan `docs/ci/ios-lane.patch` dengan akun yang punya scope `workflow` (`git apply ducad-editor/docs/ci/ios-lane.patch` dari root repo) |
 | WP1 | selesai | Uji perangkat B6.9–B6.12, B6.18–B6.21. Ditunda: picker foto (`PHPickerViewController`), penyuntingan di tempat (1.4 tahap 2). "Simpan ke Files" memakai tombol bawaan share sheet |
 | WP2 | selesai | Uji perangkat B6.1, B6.3, B6.5, B6.13, B6.22–B6.24. 2.3 dikerjakan berbeda: winit iOS sudah melaporkan `force` untuk setiap sentuhan Pencil (termasuk 0), jadi `force.is_some()` cukup dan pengamat `UIGestureRecognizer` tidak diperlukan. Gerbangnya `input/touch_router.rs`, dijalankan di `raw_input_hook` |
+| WP4 | selesai | Uji perangkat B6.2, B6.4, B6.8, B6.25–B6.28. Keyboard sistem mengecilkan area isi sehingga semua panel bergeser bersama. Skala antarmuka dan mode sentuh disimpan per perangkat, tidak disinkronkan. Ukuran minimum jendela 360 × 500 (bukan 768 × 600) supaya Slide Over tetap bisa; tata letak sempitnya dikerjakan di WP8 |
 
 Type-check iOS dijalankan dengan `cargo clippy --target aarch64-apple-ios -p
 ducad-app -- -D warnings`. Penautan, signing, dan perilaku di perangkat belum

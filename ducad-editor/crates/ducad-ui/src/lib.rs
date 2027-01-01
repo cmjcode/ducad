@@ -39,6 +39,7 @@ pub mod feature_tree_drawer;
 pub mod history_drawer;
 pub mod sketch_hud;
 pub mod items_drawer;
+pub mod layout;
 pub mod left_toolbar;
 pub mod onboarding;
 pub mod lighting_drawer;
@@ -118,7 +119,7 @@ pub use items_drawer::{
     VectorDrawerContext,
 };
 pub use left_toolbar::{
-    rail_button_side, rail_square_btn, rail_square_btn_enabled, LeftToolbar, ToolbarEvent,
+    rail_button_side, rail_scroll, rail_square_btn, rail_square_btn_enabled, LeftToolbar, ToolbarEvent,
     ToolbarTool,
 };
 pub use lighting_drawer::{
@@ -165,6 +166,7 @@ pub use top_bar::{
     TopBar, TopBarCommand, TopBarCommandGroup, TopBarEvent, TopBarFileOp, TopBarState,
     TopBarZoom, ZOOM_PRESETS, ZOOM_STEP, format_zoom_percent,
 };
+pub use layout::{layout_class, touch_target, ChromeLayout, LayoutClass};
 pub use touch::{TapResponse, TouchDesignConfig, TouchDesignMode};
 pub use ui_lock::{chrome_enabled, set_ui_lock, tool_panel_enabled, ui_lock_flags, UiLockFlags};
 pub use viewcube::{ViewCube, ViewCubeAction};

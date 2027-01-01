@@ -608,7 +608,10 @@ impl CanvasHud {
         } else {
             TEXT_PRIMARY
         }))
-        .min_size(Vec2::new(min_w, 20.0))
+        .min_size(Vec2::new(
+            crate::layout::touch_or(ui.ctx(), min_w),
+            crate::layout::touch_or(ui.ctx(), 20.0),
+        ))
         .corner_radius(CornerRadius::same(10))
         .fill(if is_active {
             ACCENT_BLUE
@@ -672,10 +675,11 @@ impl CanvasHud {
             None => (canvas_rect.center().x, 30.0, canvas_rect.width().max(120.0)),
         };
         let actual_w = width.min(max_w);
+        let hud_h = crate::layout::touch_or(ctx, Self::HEADER_HUD_HEIGHT);
         Self::publish_active_header_hud(ctx, actual_w);
         let banner_rect = egui::Rect::from_center_size(
             Pos2::new(center_x, center_y),
-            Vec2::new(actual_w, Self::HEADER_HUD_HEIGHT),
+            Vec2::new(actual_w, hud_h),
         );
 
         // Panel inspeksi (section, zebra, …) = chrome; HUD tool adalah hal yang
@@ -687,7 +691,7 @@ impl CanvasHud {
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 ui.set_width(actual_w);
-                ui.set_height(Self::HEADER_HUD_HEIGHT);
+                ui.set_height(hud_h);
 
                 // Spacing standar kompak untuk semua elemen HUD
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
@@ -1298,13 +1302,25 @@ impl CanvasHud {
             .order(egui::Order::Middle)
             .show(ui.ctx(), |ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
+                // Sisakan tempat untuk ViewCube di kanan; teks panjang dilipat.
+                let content = crate::layout::ChromeLayout::of(ui.ctx()).content;
+                let max_w = (content.right() - anchor.x - 120.0).clamp(160.0, 900.0);
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(ICON_LIGHTBULB_ON.codepoint)
                             .size(13.0)
                             .color(ACCENT_ORANGE),
                     );
-                    ui.label(RichText::new(text).size(11.5).color(TEXT_SECONDARY));
+                    let galley = egui::WidgetText::from(
+                        RichText::new(text).size(11.5).color(TEXT_SECONDARY),
+                    )
+                    .into_galley(
+                        ui,
+                        Some(egui::TextWrapMode::Wrap),
+                        max_w - 48.0,
+                        egui::FontSelection::Default,
+                    );
+                    ui.label(galley);
                     if ui
                         .add(
                             egui::Button::new(

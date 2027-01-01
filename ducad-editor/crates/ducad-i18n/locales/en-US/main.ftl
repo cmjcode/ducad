@@ -2706,6 +2706,7 @@ settings-icon-standard = 18 px (Standard)
 settings-ui-scale = UI Scale
 settings-toolbar-labels = Show Toolbar Labels
 settings-reduce-motion = Reduce Motion
+settings-ui-scale = Interface Size
 settings-touch-menu = Touch / Pencil Mode ({ $mode })
 settings-touch-header = Touchscreen & Stylus Interaction:
 unit-mm-label = Millimeters (mm)

@@ -17,6 +17,9 @@ pub(crate) struct Rig {
     pub(crate) screen: egui::Rect,
     /// Jarak waktu antar frame (detik).
     pub(crate) dt: f64,
+    /// Safe area jendela tiruan.
+    pub(crate) insets: egui::epaint::MarginF32,
+    snapshot: Option<Snapshot>,
 }
 
 impl Rig {
@@ -33,6 +36,8 @@ impl Rig {
             screen,
             // Jeda besar: ketukan beruntun tidak terbaca sebagai klik ganda.
             dt: 0.2,
+            insets: Default::default(),
+            snapshot: std::env::var_os(SNAPSHOT_DIR_ENV).map(|_| Snapshot::default()),
         };
         // Font & gaya asli: lebar HUD harus sama dengan di aplikasi.
         ducad_ui::apply_theme(&r.ctx, ducad_ui::ThemeMode::Dark);
@@ -46,12 +51,23 @@ impl Rig {
             screen_rect: Some(self.screen),
             time: Some(self.time),
             events,
+            safe_area_insets: Some(egui::SafeAreaInsets(self.insets)),
             ..Default::default()
         };
         self.app.raw_input_hook(&self.ctx, &mut input);
         let (app, frame) = (&mut self.app, &mut self.frame);
         let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
-        out.textures_delta.clear();
+        let textures = std::mem::take(&mut out.textures_delta);
+        match &mut self.snapshot {
+            Some(snap) => {
+                snap.textures.append(textures);
+                snap.shapes = std::mem::take(&mut out.shapes);
+            }
+            None => {
+                let mut textures = textures;
+                textures.clear();
+            }
+        }
     }
 
     pub(crate) fn settle(&mut self) {
@@ -100,5 +116,110 @@ impl Rig {
                 self.click(r.min + r.size() * f);
             }
         }
+    }
+}
+
+/// Folder tujuan gambar [`Rig::snapshot`]; tanpa variabel ini tidak ada
+/// gambar yang dibuat dan tes berjalan tanpa GPU.
+const SNAPSHOT_DIR_ENV: &str = "DUCAD_SNAPSHOT_DIR";
+
+#[derive(Default)]
+struct Snapshot {
+    textures: egui::TexturesDelta,
+    shapes: Vec<egui::epaint::ClippedShape>,
+}
+
+impl Drop for Snapshot {
+    fn drop(&mut self) {
+        self.textures.clear();
+    }
+}
+
+impl Rig {
+    /// Simpan frame terakhir sebagai PNG untuk ditinjau mata. Scene 3D tidak
+    /// ikut (butuh renderer aplikasi); hanya UI di atas latar polos.
+    pub(crate) fn snapshot(&mut self, name: &str) {
+        use eframe::egui_wgpu::{self, wgpu, RendererOptions, ScreenDescriptor};
+        let Some(dir) = std::env::var_os(SNAPSHOT_DIR_ENV) else {
+            return;
+        };
+        let Some(snap) = &self.snapshot else {
+            return;
+        };
+        let scale = 2.0;
+        let (w, h) = ((self.screen.width() * scale) as u32, (self.screen.height() * scale) as u32);
+        let instance = wgpu::Instance::default();
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+        let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let mut renderer = egui_wgpu::Renderer::new(&device, format, RendererOptions::default());
+        for (id, deltas) in &snap.textures.set {
+            for delta in deltas {
+                renderer.update_texture(&device, &queue, *id, delta);
+            }
+        }
+        let mut jobs = self.ctx.tessellate(snap.shapes.clone(), 1.0);
+        jobs.retain(|j| matches!(j.primitive, egui::epaint::Primitive::Mesh(_)));
+        let screen = ScreenDescriptor { size_in_pixels: [w, h], pixels_per_point: scale };
+        let size = wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 };
+        let target = device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = target.create_view(&Default::default());
+        let mut enc = device.create_command_encoder(&Default::default());
+        renderer.update_buffers(&device, &queue, &mut enc, &jobs, &screen);
+        {
+            let pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color { r: 0.07, g: 0.08, b: 0.1, a: 1.0 }),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            renderer.render(&mut pass.forget_lifetime(), &jobs, &screen);
+        }
+        let stride = (w * 4).next_multiple_of(256);
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: u64::from(stride * h),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        enc.copy_texture_to_buffer(
+            target.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(stride),
+                    rows_per_image: None,
+                },
+            },
+            size,
+        );
+        queue.submit([enc.finish()]);
+        buffer.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
+        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let data = buffer.slice(..).get_mapped_range().unwrap();
+        let pixels: Vec<u8> = data
+            .chunks(stride as usize)
+            .flat_map(|row| row[..(w * 4) as usize].iter().copied())
+            .collect();
+        let path = std::path::Path::new(&dir).join(format!("{name}.png"));
+        std::fs::create_dir_all(&dir).unwrap();
+        image::save_buffer(path, &pixels, w, h, image::ColorType::Rgba8).unwrap();
     }
 }

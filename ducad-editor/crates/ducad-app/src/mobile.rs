@@ -51,6 +51,8 @@ pub struct MobileState {
     pub pending_open: Option<(OpenPurpose, Receiver<Option<PathBuf>>)>,
     /// Berkas ekspor yang akan ditawarkan ke share sheet begitu tertulis.
     pub pending_share: Option<(PathBuf, Instant)>,
+    /// Safe area jendela (poin egui), tanpa keyboard.
+    pub insets: egui::epaint::MarginF32,
     pub pencil_rx: Option<Receiver<PencilEvent>>,
     /// Posisi hover Pencil (poin egui) sebelum ujung menyentuh layar.
     pub pencil_hover: Option<egui::Pos2>,
@@ -158,6 +160,7 @@ impl DuCADApp {
             // UIScene jendela seperti itu tidak pernah tampil di layar.
             crate::apple_ios::attach_window_to_scene(cc);
             crate::apple_ios::install_memory_warning_observer();
+            crate::apple_ios::install_keyboard_observer();
             let (tx, rx) = std::sync::mpsc::channel();
             if crate::apple_ios::install_pencil_bridge(cc, cc.egui_ctx.clone(), tx) {
                 self.mobile.pencil_rx = Some(rx);
@@ -355,7 +358,11 @@ impl DuCADApp {
         }
         for ev in events {
             match ev {
-                PencilEvent::Hover(pos) => self.mobile.pencil_hover = Some(pos),
+                // UIKit melapor dalam poin layar; egui bisa diskalakan.
+                PencilEvent::Hover(pos) => {
+                    let zoom = self.mobile.ctx.zoom_factor();
+                    self.mobile.pencil_hover = Some((pos.to_vec2() / zoom).to_pos2());
+                }
                 PencilEvent::HoverEnded => self.mobile.pencil_hover = None,
                 PencilEvent::DoubleTap => self.pencil_double_tap(),
                 PencilEvent::Squeeze => self.palette.toggle(),

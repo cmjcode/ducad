@@ -62,6 +62,10 @@ chrono = { workspace = true }
 usvg = { version = "0.51", default-features = false }
 resvg = { version = "0.51" }
 
+# Merender UI ke PNG untuk ditinjau (`test_rig.rs`).
+[dev-dependencies]
+pollster = "1.0"
+
 # `rfd` (dialog file native) TIDAK COMPILE di iOS — tidak ada backend
 # UIKit sama sekali (dibuktikan lewat probe crate terpisah saat Fase 6).
 # Digeser jadi target-specific supaya `cargo build --target aarch64-apple-

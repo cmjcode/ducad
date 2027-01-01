@@ -307,6 +307,7 @@ impl DuCADApp {
             BodyToolPanel::RotateBody => (ducad_i18n::t!("rotate-body-title"), egui_icons::icons::ICON_ROTATE_RIGHT.codepoint),
         };
         let datums: Vec<String> = self.datum_planes.iter().map(|d| d.name.clone()).collect();
+        let bottom = self.drawer_bottom(screen_rect);
         let mut custom_h = self.body_tools.custom_height;
         let state = &mut self.body_tools;
         let (ev, closed) = ducad_ui::render_bottom_right_panel_custom(
@@ -316,7 +317,7 @@ impl DuCADApp {
             icon,
             ducad_ui::theme::ACCENT_BLUE,
             screen_rect,
-            screen_rect.max.y - 62.0,
+            bottom,
             (screen_rect.height() - 140.0).max(300.0),
             &mut custom_h,
             300.0,

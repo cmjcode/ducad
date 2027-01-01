@@ -43,9 +43,13 @@ pub fn is_mobile() -> bool {
 }
 
 /// Sentuh sebagai input utama: selalu di tablet, atau di desktop bila
-/// jendela sempit (uji tata letak tablet lewat mouse/trackpad).
+/// jendela sempit (uji tata letak tablet lewat mouse/trackpad). Jendela lebar
+/// bisa dipaksa dengan `DUCAD_TOUCH=1`, untuk meniru iPad lanskap.
 pub fn touch_first(screen_width: f32) -> bool {
-    IS_MOBILE || screen_width < 1050.0
+    static FORCED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    IS_MOBILE
+        || screen_width < 1050.0
+        || *FORCED.get_or_init(|| std::env::var("DUCAD_TOUCH").is_ok_and(|v| v == "1"))
 }
 
 /// Nilai bawaan backdrop GPU Liquid Glass. Di tablet dimatikan: blur
@@ -104,17 +108,42 @@ pub fn autosave_origin_path() -> PathBuf {
     data_dir().join("autosave.origin")
 }
 
-/// Tinggi safe area atas (poin) — status bar / notch iPad. Nol di desktop
-/// dan Android (di sana winit sudah menyisakan system bar).
-pub fn safe_area_top() -> f32 {
+/// Inset safe area tiruan untuk menguji tata letak di desktop:
+/// `atas,kiri,bawah,kanan` dalam poin, mis. `59,0,34,0`.
+pub const SAFE_AREA_ENV: &str = "DUCAD_SAFE_AREA";
+
+/// Inset safe area jendela (poin): notch, sudut membulat, indikator home.
+/// Nol di desktop dan Android (di sana winit sudah menyisakan system bar).
+pub fn safe_area() -> egui::epaint::MarginF32 {
     #[cfg(target_os = "ios")]
     {
-        crate::apple_ios::safe_area_top()
+        crate::apple_ios::safe_area()
     }
     #[cfg(not(target_os = "ios"))]
     {
-        0.0
+        static FAKE: std::sync::OnceLock<egui::epaint::MarginF32> = std::sync::OnceLock::new();
+        *FAKE.get_or_init(|| {
+            std::env::var(SAFE_AREA_ENV).ok().and_then(|v| parse_insets(&v)).unwrap_or_default()
+        })
     }
+}
+
+/// `atas,kiri,bawah,kanan` → inset.
+pub fn parse_insets(text: &str) -> Option<egui::epaint::MarginF32> {
+    let v: Vec<f32> = text.split(',').map(|n| n.trim().parse().ok()).collect::<Option<_>>()?;
+    let [top, left, bottom, right] = v.try_into().ok()?;
+    Some(egui::epaint::MarginF32 { left, right, top, bottom })
+}
+
+static KEYBOARD_INSET: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Tinggi keyboard sistem yang menutupi bagian bawah jendela (poin).
+pub fn keyboard_inset() -> f32 {
+    f32::from_bits(KEYBOARD_INSET.load(Ordering::Relaxed))
+}
+
+pub fn set_keyboard_inset(height: f32) {
+    KEYBOARD_INSET.store(height.max(0.0).to_bits(), Ordering::Relaxed);
 }
 
 static INCOMING_FILES: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
@@ -187,6 +216,14 @@ mod tests {
             assert!(touch_first(800.0));
             assert!(!touch_first(1600.0));
         }
+    }
+
+    #[test]
+    fn fake_insets_are_parsed_strictly() {
+        let m = parse_insets("59, 1, 34, 2").unwrap();
+        assert_eq!((m.top, m.left, m.bottom, m.right), (59.0, 1.0, 34.0, 2.0));
+        assert!(parse_insets("59,0,34").is_none());
+        assert!(parse_insets("a,0,34,0").is_none());
     }
 
     #[test]

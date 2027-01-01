@@ -563,7 +563,6 @@ impl DuCADApp {
             }
             PaletteAction::ToggleTheme => {
                 self.theme = self.theme.toggled();
-                ducad_ui::apply_theme(ctx, self.theme);
             }
             PaletteAction::ToggleLiquidGlass => {
                 self.liquid_glass = !self.liquid_glass;
@@ -596,14 +595,16 @@ impl DuCADApp {
             }
             PaletteAction::SetTouchDesignMode(m) => {
                 self.touch_config.set_mode(m);
-                ducad_ui::apply_with_touch(ctx, self.theme, self.touch_config.touch_target_size);
+                self.device_prefs_changed();
                 self.model_status = Some(format!("Mode Sentuh aktif: {}", m.label()));
             }
             PaletteAction::TogglePalmRejection => {
                 self.touch_config.palm_rejection = !self.touch_config.palm_rejection;
+                self.device_prefs_changed();
             }
             PaletteAction::TogglePencilPressure => {
                 self.touch_config.pressure_enabled = !self.touch_config.pressure_enabled;
+                self.device_prefs_changed();
             }
             PaletteAction::OpenAssist => self.open_assist_dialog(),
             PaletteAction::OpenChat => self.open_chat(),

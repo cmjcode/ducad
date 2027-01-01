@@ -14,7 +14,7 @@ use egui_icons::icons::{
     ICON_WARNING,
 };
 use crate::constraint_strip::{ConstraintAction, ConstraintStrip};
-use crate::theme::{pill_frame, ACCENT_BLUE, ACCENT_ORANGE, MIN_TOUCH_TARGET, TEXT_PRIMARY, TEXT_SECONDARY};
+use crate::theme::{pill_frame, ACCENT_BLUE, ACCENT_ORANGE, TEXT_PRIMARY, TEXT_SECONDARY};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContextAction {
@@ -117,7 +117,7 @@ impl ContextActionBar {
         let icon_sz = icon_size.clamp(12.0, 18.0);
 
         pill_frame().show(ui, |ui| {
-            ui.spacing_mut().interact_size.y = MIN_TOUCH_TARGET;
+            ui.spacing_mut().interact_size.y = crate::layout::touch_target(ui.ctx());
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             ui.horizontal(|ui| {
                 // Header ringkas info seleksi
@@ -306,7 +306,7 @@ impl ContextActionBar {
             if wrap {
                 ui.set_max_width(max_width);
             }
-            ui.spacing_mut().interact_size.y = MIN_TOUCH_TARGET;
+            ui.spacing_mut().interact_size.y = crate::layout::touch_target(ui.ctx());
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
             let row = |ui: &mut Ui| {
                 // Header ringkas info seleksi
@@ -444,7 +444,7 @@ impl ContextActionBar {
         let icon_sz = icon_size.clamp(12.0, 18.0);
 
         pill_frame().show(ui, |ui| {
-            ui.spacing_mut().interact_size.y = MIN_TOUCH_TARGET;
+            ui.spacing_mut().interact_size.y = crate::layout::touch_target(ui.ctx());
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             ui.horizontal(|ui| {
                 ui.label(
@@ -539,7 +539,7 @@ impl ContextActionBar {
         let icon_sz = icon_size.clamp(12.0, 18.0);
 
         pill_frame().show(ui, |ui| {
-            ui.spacing_mut().interact_size.y = MIN_TOUCH_TARGET;
+            ui.spacing_mut().interact_size.y = crate::layout::touch_target(ui.ctx());
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             ui.horizontal(|ui| {
                 ui.label(
@@ -602,7 +602,7 @@ impl ContextActionBar {
         let icon_sz = icon_size.clamp(12.0, 18.0);
 
         pill_frame().show(ui, |ui| {
-            ui.spacing_mut().interact_size.y = MIN_TOUCH_TARGET;
+            ui.spacing_mut().interact_size.y = crate::layout::touch_target(ui.ctx());
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
             ui.horizontal(|ui| {
                 ui.label(

@@ -159,7 +159,6 @@ impl DuCADApp {
             ui.label(t!("menu-theme"));
             if ui.button(self.theme.label()).clicked() {
                 self.theme = self.theme.toggled();
-                ducad_ui::apply_theme(ui.ctx(), self.theme);
             }
 
             ui.separator();

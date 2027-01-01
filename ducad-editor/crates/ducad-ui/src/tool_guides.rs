@@ -31,6 +31,16 @@ impl ToolGuides {
     /// Jarak kartu panduan dari tepi kiri & bawah kanvas.
     pub const CORNER_MARGIN: f32 = 16.0;
 
+    /// Tempat kartu: pojok kiri bawah kanvas, di dalam safe area. Dengan
+    /// target sentuh besar rail kiri setinggi layar, jadi kartu di sebelahnya.
+    fn card_rect(ctx: &egui::Context, canvas: Rect, size: Vec2) -> Rect {
+        let layout = crate::layout::ChromeLayout::of(ctx);
+        let area = canvas.intersect(layout.content);
+        let rail = if layout.touch > crate::theme::MIN_TOUCH_TARGET { layout.touch + 16.0 } else { 0.0 };
+        let left = area.left() + Self::CORNER_MARGIN + rail;
+        Rect::from_min_size(Pos2::new(left, area.bottom() - Self::CORNER_MARGIN - size.y), size)
+    }
+
     fn card_rect_id() -> egui::Id {
         egui::Id::unique("ducad-tool-guide-card-rect")
     }
@@ -52,6 +62,11 @@ impl ToolGuides {
             .map(|(_, r)| r)
     }
 
+    /// Rect kartu terakhir, dari frame mana pun (dibaca tes di luar frame).
+    pub fn last_card_rect(ctx: &egui::Context) -> Option<Rect> {
+        ctx.data(|d| d.get_temp::<(u64, Rect)>(Self::card_rect_id())).map(|(_, r)| r)
+    }
+
     /// Render kartu tutorial animasi untuk tool yang sedang aktif di pojok kiri bawah kanvas.
     pub fn render_tool_guide(
         ui: &mut Ui,
@@ -68,19 +83,7 @@ impl ToolGuides {
 
         ui.ctx().request_repaint();
 
-        // Posisi kartu: tepat di pojok kiri bawah kanvas.
-        let card_width = 310.0;
-        let card_height = 148.0;
-        let margin_bottom = Self::CORNER_MARGIN;
-        let margin_left = Self::CORNER_MARGIN;
-
-        let card_rect = Rect::from_min_size(
-            Pos2::new(
-                canvas_rect.left() + margin_left,
-                canvas_rect.bottom() - card_height - margin_bottom,
-            ),
-            Vec2::new(card_width, card_height),
-        );
+        let card_rect = Self::card_rect(ui.ctx(), canvas_rect, Vec2::new(310.0, 148.0));
         Self::publish_card_rect(ui.ctx(), card_rect);
 
         let painter = ui.painter_at(card_rect);
@@ -137,13 +140,7 @@ impl ToolGuides {
     /// `points` = jumlah titik yang sudah diklik.
     pub fn render_sheet_guide(ui: &mut Ui, canvas_rect: Rect, guide: SheetGuide, points: usize, time: f64) {
         ui.ctx().request_repaint();
-        let card_rect = Rect::from_min_size(
-            Pos2::new(
-                canvas_rect.left() + Self::CORNER_MARGIN,
-                canvas_rect.bottom() - 148.0 - Self::CORNER_MARGIN,
-            ),
-            Vec2::new(310.0, 148.0),
-        );
+        let card_rect = Self::card_rect(ui.ctx(), canvas_rect, Vec2::new(310.0, 148.0));
         Self::publish_card_rect(ui.ctx(), card_rect);
         let painter = ui.painter_at(card_rect);
         crate::theme::glass_frame()
@@ -241,19 +238,7 @@ impl ToolGuides {
     ) {
         ui.ctx().request_repaint();
 
-        let card_width = 320.0;
-        let card_height = 152.0;
-        // Tepat di pojok kiri bawah.
-        let margin_bottom = Self::CORNER_MARGIN;
-        let margin_left = Self::CORNER_MARGIN;
-
-        let card_rect = Rect::from_min_size(
-            Pos2::new(
-                canvas_rect.left() + margin_left,
-                canvas_rect.bottom() - card_height - margin_bottom,
-            ),
-            Vec2::new(card_width, card_height),
-        );
+        let card_rect = Self::card_rect(ui.ctx(), canvas_rect, Vec2::new(320.0, 152.0));
         Self::publish_card_rect(ui.ctx(), card_rect);
 
         let painter = ui.painter_at(card_rect);
@@ -293,13 +278,7 @@ impl ToolGuides {
     /// Kartu panduan teks untuk tool sumbu/titik datum (Paritas 1.2/1.3):
     /// judul = mode, langkah = apa yang harus dipilih berikutnya.
     pub fn render_datum_text_guide(ui: &mut Ui, canvas_rect: Rect, title: &str, step: &str) {
-        let card_rect = Rect::from_min_size(
-            Pos2::new(
-                canvas_rect.left() + Self::CORNER_MARGIN,
-                canvas_rect.bottom() - 90.0 - Self::CORNER_MARGIN,
-            ),
-            Vec2::new(320.0, 90.0),
-        );
+        let card_rect = Self::card_rect(ui.ctx(), canvas_rect, Vec2::new(320.0, 90.0));
         Self::publish_card_rect(ui.ctx(), card_rect);
         let painter = ui.painter_at(card_rect);
         crate::theme::glass_frame()

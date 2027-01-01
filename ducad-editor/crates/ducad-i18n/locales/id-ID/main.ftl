@@ -2718,6 +2718,7 @@ settings-icon-standard = 18 px (Standar)
 settings-ui-scale = Skala UI
 settings-toolbar-labels = Tampilkan Label Toolbar
 settings-reduce-motion = Kurangi Gerak
+settings-ui-scale = Ukuran Antarmuka
 settings-touch-menu = Mode Sentuh / Pencil ({ $mode })
 settings-touch-header = Interaksi Layar Sentuh & Stylus:
 unit-mm-label = Milimeter (mm)

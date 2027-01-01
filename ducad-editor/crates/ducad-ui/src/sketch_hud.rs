@@ -7,7 +7,7 @@ use ducad_i18n::t;
 use egui::{Color32, CornerRadius, RichText, Ui, Vec2};
 use egui_icons::icons::ICON_JOIN;
 
-use crate::theme::{pill_frame, ACCENT_BLUE, MIN_TOUCH_TARGET};
+use crate::theme::{pill_frame, ACCENT_BLUE};
 
 /// Alat tinta yang ditampilkan di HUD.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,7 +40,7 @@ impl SketchHud {
     pub fn show(ui: &mut Ui, ink: Option<InkHudState>) -> Option<SketchHudEvent> {
         let mut event = None;
         pill_frame().show(ui, |ui| {
-            ui.spacing_mut().interact_size.y = MIN_TOUCH_TARGET;
+            ui.spacing_mut().interact_size.y = crate::layout::touch_target(ui.ctx());
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 0.0);
             ui.horizontal(|ui| {
                 if let Some(ink) = ink {

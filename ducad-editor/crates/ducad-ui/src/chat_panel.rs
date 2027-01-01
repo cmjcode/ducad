@@ -813,10 +813,10 @@ impl ChatPanel {
                     ui.set_height(content_h);
                     // Satu baris kepala: pemilih model di kiri, ikon bulat
                     // (chat baru, riwayat, pengaturan, tutup) di kanan. Tingginya
-                    // dikunci ke `header_row_h()` supaya sejajar dengan baris tombol
+                    // dikunci ke `header_row_h(crate::layout::touch_target(ui.ctx()))` supaya sejajar dengan baris tombol
                     // top bar yang berdiri di sebelah kirinya.
                     ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), header_row_h()),
+                        egui::vec2(ui.available_width(), header_row_h(crate::layout::touch_target(ui.ctx()))),
                         egui::Layout::left_to_right(egui::Align::Center),
                         |ui| {
                             if state.targets.len() > 1 && !state.busy {
@@ -1247,8 +1247,8 @@ const CHROME_MARGIN_Y: f32 = 10.0;
 /// pada ukuran ikon bawaan, 32 px) sehingga, dengan frame dan margin dalam
 /// yang sama, ikon kepala sidebar berdiri sejajar dengan tombol top bar di
 /// sebelah kirinya. Pernah dikunci 30 px sehingga 2 px lebih pendek.
-fn header_row_h() -> f32 {
-    crate::top_bar::TopBar::bar_height(crate::theme::ICON_SIZE_DEFAULT)
+fn header_row_h(touch: f32) -> f32 {
+    crate::top_bar::TopBar::bar_height(crate::theme::ICON_SIZE_DEFAULT, touch)
 }
 
 /// Kaca sidebar: material, sudut, DAN margin dalam yang sama persis dengan
@@ -1284,10 +1284,10 @@ mod tests {
         assert_eq!(CHROME_MARGIN_X, 12.0);
         assert_eq!(CHROME_MARGIN_Y, 10.0);
         assert_eq!(
-            header_row_h(),
-            crate::top_bar::TopBar::bar_height(crate::theme::ICON_SIZE_DEFAULT)
+            header_row_h(28.0),
+            crate::top_bar::TopBar::bar_height(crate::theme::ICON_SIZE_DEFAULT, 28.0)
         );
-        assert_eq!(header_row_h(), 32.0);
+        assert_eq!(header_row_h(28.0), 32.0);
     }
 
     #[test]
