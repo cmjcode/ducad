@@ -184,6 +184,7 @@ objc2-ui-kit = { version = "0.3", features = [
     # `scene:willConnectToSession:options:` butuh tipe sesi + opsinya.
     "UISceneSession",
     "UISceneOptions",
+    "UIOpenURLContext",
     "UIDocumentPickerViewController",
     "UIActivityViewController",
     "UIPopoverPresentationController",

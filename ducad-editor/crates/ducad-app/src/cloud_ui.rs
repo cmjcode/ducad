@@ -467,6 +467,23 @@ impl DuCADApp {
         }
     }
 
+    pub(crate) fn upload_avatar_path(&mut self, path: &Path) {
+        if let Some(acc) = self.account.clone() {
+            self.avatar.start_upload(&self.mobile.ctx, &self.server_url, &acc, path);
+        }
+    }
+
+    /// Simpan sesi akun; kegagalan ditampilkan, karena tanpa berkas sesi
+    /// pengguna harus masuk lagi di setiap peluncuran.
+    pub(crate) fn persist_account(&mut self, acc: &DucadAccount) {
+        if let Err(e) = ducad_cloud::save_account(acc) {
+            log::error!("sesi akun tidak tersimpan: {e}");
+            let err = e.to_string();
+            self.model_status =
+                Some(ducad_i18n::t!("account-session-not-saved", error = err.as_str()));
+        }
+    }
+
     /// Panggil setelah pengguna mengubah bahasa/satuan/ukuran ikon.
     pub fn user_prefs_changed(&mut self) {
         let now = self.current_user_prefs();
@@ -515,7 +532,7 @@ impl DuCADApp {
         if let Some(acc) = done.account {
             // Logout di tengah jalan: jangan hidupkan lagi sesi yang dibuang.
             if self.account.is_some() {
-                let _ = ducad_cloud::save_account(&acc);
+                self.persist_account(&acc);
                 self.account = Some(acc);
             }
         }

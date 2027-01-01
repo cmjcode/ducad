@@ -46,10 +46,7 @@ pub fn sized_avatar_url(url: &str) -> String {
 
 /// Folder cache avatar (`~/.ducad/avatar`), sejajar dengan `session.json`.
 pub fn avatar_cache_dir() -> PathBuf {
-    dirs::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".ducad")
-        .join("avatar")
+    crate::auth::data_dir().join("avatar")
 }
 
 /// Berkas cache untuk satu URL foto. Hash FNV-1a ditulis tangan agar nama

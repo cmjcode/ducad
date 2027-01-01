@@ -67,7 +67,11 @@ impl DuCADApp {
     pub fn ui_lock(&self) -> UiLock {
         let deleting_account =
             self.account_drawer_open && self.account.is_some() && self.cloud.confirm_account_delete;
-        if self.alert_modal.is_open || self.recovery.open || deleting_account {
+        if self.alert_modal.is_open
+            || self.recovery.open
+            || self.save_flow.dialog_open()
+            || deleting_account
+        {
             return UiLock::Dialog;
         }
         // Layar penuh di atas kanvas: popup kanvas di baliknya tidak terlihat.

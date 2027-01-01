@@ -66,6 +66,7 @@ fn load_icon() -> IconData {
 }
 
 fn main() -> eframe::Result {
+    ducad_app::platform::publish_data_dir();
     // Log ke stderr + ~/.ducad/logs/ducad.log, dan catat panik (ADR 0009).
     ducad_app::logging::init();
 

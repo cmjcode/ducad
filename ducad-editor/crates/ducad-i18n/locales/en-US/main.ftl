@@ -548,6 +548,7 @@ file-dxf-filter = AutoCAD DXF
 file-saved-to = Saved to { $name }
 file-save-failed = Failed to save: { $error }
 file-opened = Opened: { $name }
+file-opened-copy = Opened: { $name } (copied to the DUCAD folder; the original is unchanged)
 file-open-failed = Failed to open: { $error }
 file-oplog-replay-failed = The parametric history could not be rebuilt; bodies were adopted as frozen geometry
 file-act-open = Open File
@@ -2908,3 +2909,15 @@ verify-status-draft-empty = This model has no design checks to draft a spec from
 verify-status-pick-unavailable = Choosing files is not available here.
 verify-focus-other-part = This row belongs to a file, not to the open model.
 palette-verify = Verify part (release gate)
+
+# Save & replace document
+save-name-title = Save As
+save-name-help = Saved in Files > On My iPad > DUCAD. A name already in use gets a number.
+save-name-save = Save
+save-cancel = Cancel
+unsaved-title = Save changes first?
+unsaved-help = This document has unsaved changes.
+unsaved-save = Save
+unsaved-discard = Discard changes
+file-open-unsupported = Unsupported file type: { $name }
+account-session-not-saved = The account session could not be saved; you will need to sign in again after closing the app: { $error }

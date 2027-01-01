@@ -234,8 +234,12 @@ impl Default for ChatSettings {
 }
 
 impl ChatSettings {
-    /// `$HOME/.ducad/ai-chat.json`.
+    /// `ai-chat.json` di `DUCAD_DATA_DIR` bila diset (iPad), selain itu
+    /// `$HOME/.ducad`.
     pub fn default_path() -> PathBuf {
+        if let Some(dir) = std::env::var_os("DUCAD_DATA_DIR") {
+            return PathBuf::from(dir).join("ai-chat.json");
+        }
         match std::env::var_os("HOME") {
             Some(h) => PathBuf::from(h).join(".ducad").join("ai-chat.json"),
             None => PathBuf::from("ai-chat.json"),

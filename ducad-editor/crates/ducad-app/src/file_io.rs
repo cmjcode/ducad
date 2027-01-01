@@ -5,6 +5,8 @@ use crate::model::{BodyGeometry, ModelDoc};
 use crate::types::ToolKind;
 
 impl DuCADApp {
+    /// Hanya desktop; kode bersama memakai `request_open`, yang di tablet
+    /// menampilkan picker asinkron.
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     pub fn pick_open_path(&mut self, filter_name: &str, extensions: &[&str]) -> Option<PathBuf> {
         let mut dialog = rfd::FileDialog::new().add_filter(filter_name, extensions);
@@ -14,13 +16,6 @@ impl DuCADApp {
             }
         }
         dialog.pick_file()
-    }
-
-    /// Tablet tanpa picker sinkron: berkas terbaru di folder Dokumen.
-    /// Jalur utama di iPad adalah `request_open` (picker Files.app).
-    #[cfg(any(target_os = "ios", target_os = "android"))]
-    pub fn pick_open_path(&mut self, _filter_name: &str, extensions: &[&str]) -> Option<PathBuf> {
-        crate::mobile::newest_matching_file(&crate::platform::documents_dir(), extensions)
     }
 
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
@@ -53,7 +48,7 @@ impl DuCADApp {
     ) -> Option<PathBuf> {
         let docs = crate::platform::documents_dir();
         let _ = std::fs::create_dir_all(&docs);
-        let path = docs.join(default_name);
+        let path = crate::save_flow::export_path(&docs, self.current_file_path.as_deref(), default_name);
         if !extensions.iter().any(|e| e.eq_ignore_ascii_case("ducad")) {
             self.mobile.pending_share = Some((path.clone(), std::time::Instant::now()));
         }
@@ -107,6 +102,8 @@ impl DuCADApp {
                 self.current_file_path = Some(path);
                 self.onboarding.note_saved();
                 crate::mobile::clear_autosave();
+                self.mark_document_clean();
+                self.run_after_save();
             }
             Err(e) => {
                 let err_str = e.to_string();
@@ -124,6 +121,10 @@ impl DuCADApp {
     }
 
     pub fn save_native_as(&mut self) {
+        if crate::platform::is_mobile() {
+            self.open_save_name_dialog();
+            return;
+        }
         let filter_name = ducad_i18n::t!("file-doc-ducad");
         if let Some(path) = self.pick_save_path(&filter_name, &["ducad"], "model.ducad") {
             self.save_native_to(path);
@@ -241,7 +242,13 @@ impl DuCADApp {
                     .and_then(|n| n.to_str())
                     .unwrap_or("document")
                     .to_string();
-                self.file_status = Some(ducad_i18n::t!("file-opened", name = name.as_str()));
+                // Pengguna perlu tahu bahwa "Simpan" menulis ke salinan di
+                // DUCAD, bukan ke berkas asalnya.
+                self.file_status = Some(if crate::platform::take_file_copied() {
+                    ducad_i18n::t!("file-opened-copy", name = name.as_str())
+                } else {
+                    ducad_i18n::t!("file-opened", name = name.as_str())
+                });
                 // Riwayat (dan cabang) berkas ini dari sesi sebelumnya ikut
                 // kembali; entri "dibuka" ditambahkan di atasnya.
                 self.history_db
@@ -256,6 +263,7 @@ impl DuCADApp {
                     &act_desc,
                 );
                 self.set_tool(ToolKind::Select);
+                self.mark_document_clean();
             }
             Err(e) => {
                 let err_str = e.to_string();

@@ -508,11 +508,19 @@ impl DuCADApp {
     /// dikenali dari isinya; berkas lain atau > 5 MB ditolak dengan pesan.
     pub(crate) fn chat_attach_image(&mut self) {
         let Some(path) =
-            self.pick_open_path("Image", &["png", "jpg", "jpeg", "webp", "gif"])
+            self.request_open(
+                crate::mobile::OpenPurpose::ChatImage,
+                "Image",
+                &["png", "jpg", "jpeg", "webp", "gif"],
+            )
         else {
             return;
         };
-        match ducad_chat::ChatImage::from_path(&path) {
+        self.chat_attach_image_path(&path);
+    }
+
+    pub(crate) fn chat_attach_image_path(&mut self, path: &std::path::Path) {
+        match ducad_chat::ChatImage::from_path(path) {
             Ok(image) => {
                 self.chat.pending_images.push(image);
                 self.chat.panel.attachments = self.chat.pending_images.len();

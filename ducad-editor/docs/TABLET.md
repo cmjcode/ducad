@@ -30,7 +30,7 @@ make android-check | android-so | android-apk       # Android (cargo-ndk + Gradl
 | Area | Native memberi | Status di DUCAD |
 |---|---|---|
 | Keyboard lunak | `UITextField` / `EditText` | **Sudah ada lewat winit**: egui meminta IME saat `TextEdit` fokus → winit iOS `becomeFirstResponder` (`UIKeyInput`), Android `show_soft_input`. Perlu uji B6.8/B7.3. |
-| Files.app / SAF | document picker, iCloud, share sheet | **iPad: selesai** — `UIDocumentPickerViewController` (mode salin) untuk Buka/Impor, `UIActivityViewController` otomatis setelah ekspor. **Android: ditunda** — Buka memakai berkas terbaru di `Android/data/<paket>/files`; SAF butuh jembatan JNI (`ACTION_OPEN_DOCUMENT`). |
+| Files.app / SAF | document picker, iCloud, share sheet | **iPad: selesai** — `UIDocumentPickerViewController` untuk Buka/Impor; berkas `.ducad` dari luar (picker maupun "Buka di DUCAD" lewat `scene:openURLContexts:`) disalin ke folder Dokumen DUCAD tanpa menimpa, `UIActivityViewController` otomatis setelah ekspor. **Android: ditunda** — Buka memakai berkas terbaru di `Android/data/<paket>/files`; SAF butuh jembatan JNI (`ACTION_OPEN_DOCUMENT`). |
 | Siklus hidup | `didEnterBackground`, `onPause`, state restoration | **Selesai** — eframe `persistence` → `App::save` saat OS menidurkan app (+ tiap 20 s di tablet) menulis `autosave.ducad` di `data_dir`; dipulihkan saat start; dihapus saat simpan eksplisit. |
 | Peringatan memori | `didReceiveMemoryWarning`, `onTrimMemory` | **iPad: selesai** — observer `NSNotificationCenter` → `platform::signal_memory_warning` → `trim_memory` (cache tinta, pratinjau fillet, gambar egui, Liquid Glass). **Android: ditunda** (eframe membuang `Event::MemoryWarning`; perlu callback Kotlin). |
 | Apple Pencil | hover, ketuk ganda, squeeze, latensi rendah | **Selesai**: tekanan (sudah lewat winit), ketuk ganda (`UIPencilInteraction` → tool ↔ Pilih + haptik), hover (`UIHoverGestureRecognizer` → hit-test sebelum sentuh). Squeeze/barrel roll ditunda. |
@@ -45,7 +45,7 @@ make android-check | android-so | android-apk       # Android (cargo-ndk + Gradl
 
 | | Desktop | iPadOS | Android |
 |---|---|---|---|
-| `data_dir` (riwayat, preferensi, autosave) | `$HOME/.ducad` | `Library/Application Support/DUCAD` | `<internal files>/.ducad` (`HOME` di-set `android_main`) |
+| `data_dir` (riwayat, preferensi, autosave) | `$HOME/.ducad` | `Library/Application Support/DUCAD` (diteruskan ke crate lain lewat `DUCAD_DATA_DIR`) | `<internal files>/.ducad` (`HOME` di-set `android_main`) |
 | `documents_dir` | `$HOME/Documents` | Documents (Files.app "Di iPad Ini ▸ DUCAD") | `Android/data/id.ducad.studio/files` (`DUCAD_DOCUMENTS_DIR`) |
 
 ## Verifikasi

@@ -18,6 +18,7 @@ use eframe::egui_wgpu;
 use glam::{DVec2, Vec3};
 use slotmap::Key;
 
+use crate::save_flow::ReplaceAction;
 use crate::import_worker::ImportWorker;
 use crate::model::ModelDoc;
 use crate::types::{PickMode, PickedEdge, RoundHistory, SectionAxis, ToolKind};
@@ -359,6 +360,7 @@ pub struct DuCADApp {
     pub onboarding: crate::onboarding_ui::OnboardingCtl,
     /// Keadaan tablet (autosave, picker asinkron, Pencil); lihat `mobile.rs`.
     pub mobile: crate::mobile::MobileState,
+    pub save_flow: crate::save_flow::SaveFlow,
     /// Pembaruan otomatis dari GitHub Releases (desktop); lihat `update_ui.rs`.
     pub update: crate::update_ui::UpdateCtl,
     pub left_toolbar_content_sig: Option<bool>,
@@ -944,6 +946,7 @@ impl DuCADApp {
             server_url: ducad_cloud::detect_server_url(),
             onboarding: crate::onboarding_ui::OnboardingCtl::load(),
             mobile: Default::default(),
+            save_flow: Default::default(),
             update: crate::update_ui::UpdateCtl::load(&cc.egui_ctx),
             cloud: Default::default(),
             prefs: Default::default(),
@@ -1320,6 +1323,7 @@ impl DuCADApp {
             server_url: ducad_cloud::detect_server_url(),
             onboarding: crate::onboarding_ui::OnboardingCtl::disabled(),
             mobile: Default::default(),
+            save_flow: Default::default(),
             update: crate::update_ui::UpdateCtl::disabled(),
             cloud: Default::default(),
             prefs: Default::default(),
@@ -2048,9 +2052,9 @@ impl eframe::App for DuCADApp {
         // Foto profil akun: unggahan yang selesai membawa akun baru (token
         // mungkin diperbarui, `avatar_url` baru) — simpan dulu, baru muat.
         if let Some(acc) = self.avatar.poll_upload() {
-            let _ = ducad_cloud::save_account(&acc);
-            self.account = Some(acc);
             self.model_status = Some("Foto profil diperbarui.".to_string());
+            self.persist_account(&acc);
+            self.account = Some(acc);
         }
         self.avatar.update(&ctx, self.account.as_ref());
         self.poll_cloud(&ctx);
@@ -2062,11 +2066,11 @@ impl eframe::App for DuCADApp {
                 match res {
                     Ok(token_resp) => {
                         let acc = ducad_cloud::token_to_account(&token_resp);
-                        let _ = ducad_cloud::save_account(&acc);
                         let user_title = acc.display_title();
-                        self.account = Some(acc);
                         self.auth_status = ducad_cloud::AuthStatus::LoggedIn;
                         self.model_status = Some(format!("✨ Login berhasil! Selamat datang, {}.", user_title));
+                        self.persist_account(&acc);
+                        self.account = Some(acc);
                         self.auth_rx = None;
                         self.cloud_on_login();
                     }
@@ -2148,7 +2152,7 @@ impl eframe::App for DuCADApp {
             self.save_native();
         }
         if open_pressed {
-            self.open_native();
+            self.request_replace(ReplaceAction::OpenPicker);
         }
 
         let z_pressed = keys_on && ctx.input(|i| {
@@ -2300,7 +2304,7 @@ impl eframe::App for DuCADApp {
                     if let Some(top_event) = TopBar::show(ui, &mut topbar_state) {
                         match top_event {
                             TopBarEvent::HomeClicked => {
-                                self.new_document();
+                                self.request_replace(ReplaceAction::New);
                             }
                             TopBarEvent::Zoom(zoom) => self.apply_topbar_zoom(zoom),
                             TopBarEvent::SetUnit(u) => {
@@ -2319,9 +2323,9 @@ impl eframe::App for DuCADApp {
                                 self.user_prefs_changed();
                             }
                             TopBarEvent::File(op) => match op {
-                                TopBarFileOp::New => self.new_document(),
+                                TopBarFileOp::New => self.request_replace(ReplaceAction::New),
                                 TopBarFileOp::NewFromBrief => self.open_brief_studio(),
-                                TopBarFileOp::Open => self.open_native(),
+                                TopBarFileOp::Open => self.request_replace(ReplaceAction::OpenPicker),
                                 TopBarFileOp::Save => self.save_native(),
                                 TopBarFileOp::SaveAs => self.save_native_as(),
                                 TopBarFileOp::ImportStep => self.import_step(),
@@ -3108,9 +3112,12 @@ impl eframe::App for DuCADApp {
                         self.auth_rx = Some(rx);
                     }
                     ducad_ui::AccountDrawerEvent::UploadPhoto => {
-                        let picked = self.pick_open_path("Image", &["png", "jpg", "jpeg", "webp"]);
-                        if let (Some(path), Some(acc)) = (picked, self.account.clone()) {
-                            self.avatar.start_upload(&ctx, &self.server_url, &acc, &path);
+                        if let Some(path) = self.request_open(
+                            crate::mobile::OpenPurpose::AvatarImage,
+                            "Image",
+                            &["png", "jpg", "jpeg", "webp"],
+                        ) {
+                            self.upload_avatar_path(&path);
                         }
                     }
                     ducad_ui::AccountDrawerEvent::Logout => {
@@ -4455,6 +4462,7 @@ impl eframe::App for DuCADApp {
         self.show_body_tools(&ctx, screen_rect);
         self.show_direct_tools(&ctx);
         self.show_recovery(&ctx);
+        self.show_save_flow(&ctx);
         self.show_plastic_tools(&ctx);
         self.show_surface_tools(&ctx);
         self.show_inspect_tools(&ctx);

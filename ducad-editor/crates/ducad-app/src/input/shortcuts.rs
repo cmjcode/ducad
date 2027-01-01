@@ -624,8 +624,8 @@ impl DuCADApp {
             PaletteAction::ExtrudeSelection => self.extrude_from_palette(),
             PaletteAction::Parity(cmd) => self.run_parity_cmd(cmd, ctx),
             PaletteAction::File(op) => match op {
-                FileOp::New => self.new_document(),
-                FileOp::Open => self.open_native(),
+                FileOp::New => self.request_replace(crate::save_flow::ReplaceAction::New),
+                FileOp::Open => self.request_replace(crate::save_flow::ReplaceAction::OpenPicker),
                 FileOp::Save => self.save_native(),
                 FileOp::SaveAs => self.save_native_as(),
                 FileOp::ImportStep => self.import_step(),

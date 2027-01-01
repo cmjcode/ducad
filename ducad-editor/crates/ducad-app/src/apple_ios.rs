@@ -6,8 +6,9 @@
 //! - **Peringatan memori** (`UIApplicationDidReceiveMemoryWarning`) →
 //!   [`crate::platform::signal_memory_warning`]; eframe sendiri membuang
 //!   `Event::MemoryWarning` winit.
-//! - **Files.app**: `UIDocumentPickerViewController` (mode salin) untuk
-//!   membuka berkas dari iCloud Drive/penyedia lain, dan
+//! - **Files.app**: `UIDocumentPickerViewController` untuk membuka berkas
+//!   dari iCloud Drive/penyedia lain, `scene:openURLContexts:` untuk berkas
+//!   yang dibuka dari aplikasi lain ("Buka di DUCAD"), dan
 //!   `UIActivityViewController` (share sheet) untuk hasil ekspor.
 //! - **Apple Pencil**: ketuk ganda (`UIPencilInteraction`) dan hover
 //!   sebelum menyentuh (`UIHoverGestureRecognizer`, Pencil 2/Pro).
@@ -37,12 +38,13 @@ use objc2::{
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{
-    NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSString, NSURL,
+    NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSSet, NSString,
+    NSURL,
 };
 use objc2_ui_kit::{
     UIActivityViewController, UIApplication, UIApplicationDidReceiveMemoryWarningNotification,
     UICoordinateSpace, UIDocumentPickerDelegate, UIDocumentPickerViewController,
-    UIGestureRecognizerState, UIHoverGestureRecognizer, UIPencilInteraction,
+    UIGestureRecognizerState, UIHoverGestureRecognizer, UIOpenURLContext, UIPencilInteraction,
     UIPencilInteractionDelegate, UIScene, UISceneConnectionOptions, UISceneDelegate,
     UISceneSession, UISelectionFeedbackGenerator, UIView, UIViewController, UIWindow,
     UIWindowScene, UIWindowSceneDelegate,
@@ -76,7 +78,7 @@ pub fn safe_area_top() -> f32 {
 }
 
 struct PencilHandles {
-    _bridge: Retained<PencilBridge>,
+    bridge: Retained<PencilBridge>,
     _interaction: Retained<UIPencilInteraction>,
     _hover: Retained<UIHoverGestureRecognizer>,
 }
@@ -114,6 +116,45 @@ pub fn install_memory_warning_observer() {
 
 struct PickerIvars {
     tx: Sender<Option<PathBuf>>,
+    /// URL menunjuk berkas asli (bukan salinan sandbox).
+    in_place: bool,
+}
+
+/// Jalur yang aman dipakai setelah akses security-scoped berakhir: berkas di
+/// folder Dokumen DUCAD dipakai langsung, selain itu disalin ke sana.
+fn import_url(url: &NSURL) -> Option<PathBuf> {
+    let path = PathBuf::from(url.path()?.to_string());
+    // SAFETY: pasangan start/stop pada URL yang sama; `start` mengembalikan
+    // `false` untuk URL di dalam sandbox, yang tidak perlu dihentikan.
+    let scoped = unsafe { url.startAccessingSecurityScopedResource() };
+    let adopted =
+        crate::save_flow::adopt_into_documents(&path, &crate::platform::documents_dir());
+    if scoped {
+        unsafe { url.stopAccessingSecurityScopedResource() };
+    }
+    if adopted.as_ref().is_ok_and(|copy| *copy != path) {
+        crate::platform::note_file_copied();
+    }
+    adopted
+        .map_err(|e| log::error!("gagal menyalin {}: {e}", path.display()))
+        .ok()
+}
+
+/// Antrikan berkas dari `scene:openURLContexts:` untuk dibuka frame berikutnya.
+fn queue_url_contexts(contexts: &NSSet<UIOpenURLContext>) {
+    for context in contexts.iter() {
+        let url = context.URL();
+        if url.isFileURL() {
+            if let Some(path) = import_url(&url) {
+                crate::platform::push_incoming_file(path);
+            }
+        }
+    }
+    PENCIL.with(|p| {
+        if let Some(handles) = p.borrow().as_ref() {
+            handles.bridge.ivars().ctx.request_repaint();
+        }
+    });
 }
 
 define_class!(
@@ -129,10 +170,13 @@ define_class!(
     unsafe impl UIDocumentPickerDelegate for PickerDelegate {
         #[unsafe(method(documentPicker:didPickDocumentsAtURLs:))]
         fn did_pick(&self, _controller: &UIDocumentPickerViewController, urls: &NSArray<NSURL>) {
-            let path = urls
-                .firstObject()
-                .and_then(|url| url.path())
-                .map(|p| PathBuf::from(p.to_string()));
+            let path = urls.firstObject().and_then(|url| {
+                if self.ivars().in_place {
+                    import_url(&url)
+                } else {
+                    url.path().map(|p| PathBuf::from(p.to_string()))
+                }
+            });
             let _ = self.ivars().tx.send(path);
             finish_picker();
         }
@@ -146,8 +190,8 @@ define_class!(
 );
 
 impl PickerDelegate {
-    fn new(mtm: MainThreadMarker, tx: Sender<Option<PathBuf>>) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(PickerIvars { tx });
+    fn new(mtm: MainThreadMarker, in_place: bool, tx: Sender<Option<PathBuf>>) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(PickerIvars { tx, in_place });
         // SAFETY: init NSObject standar.
         unsafe { msg_send![super(this), init] }
     }
@@ -196,8 +240,9 @@ define_class!(
             &self,
             scene: &UIScene,
             _session: &UISceneSession,
-            _options: &UISceneConnectionOptions,
+            options: &UISceneConnectionOptions,
         ) {
+            queue_url_contexts(&options.URLContexts());
             let Some(window_scene) = scene.downcast_ref::<UIWindowScene>() else {
                 return;
             };
@@ -212,6 +257,11 @@ define_class!(
                     attach(&window, window_scene);
                 }
             }
+        }
+
+        #[unsafe(method(scene:openURLContexts:))]
+        fn open_urls(&self, _scene: &UIScene, contexts: &NSSet<UIOpenURLContext>) {
+            queue_url_contexts(contexts);
         }
     }
 
@@ -271,10 +321,10 @@ pub fn attach_window_to_scene(cc: &eframe::CreationContext<'_>) -> bool {
 }
 
 /// Tampilkan picker Files.app untuk ekstensi yang diberikan. Hasil (atau
-/// `None` saat dibatalkan) dikirim lewat `tx`; berkas disalin ke sandbox
-/// aplikasi (`asCopy`) sehingga tidak perlu security-scoped bookmark.
+/// `None` saat dibatalkan) dikirim lewat `tx`. Impor memakai salinan sandbox
+/// (`asCopy`); `in_place` menerima URL asli dan melewatkannya ke [`import_url`].
 /// Mengembalikan `false` bila picker tidak bisa ditampilkan.
-pub fn present_document_picker(extensions: &[&str], tx: Sender<Option<PathBuf>>) -> bool {
+pub fn present_document_picker(extensions: &[&str], in_place: bool, tx: Sender<Option<PathBuf>>) -> bool {
     let Some(mtm) = MainThreadMarker::new() else {
         return false;
     };
@@ -292,9 +342,9 @@ pub fn present_document_picker(extensions: &[&str], tx: Sender<Option<PathBuf>>)
     let picker = UIDocumentPickerViewController::initForOpeningContentTypes_asCopy(
         UIDocumentPickerViewController::alloc(mtm),
         &content_types,
-        true,
+        !in_place,
     );
-    let delegate = PickerDelegate::new(mtm, tx);
+    let delegate = PickerDelegate::new(mtm, in_place, tx);
     picker.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     root.presentViewController_animated_completion(&picker, true, None);
     ACTIVE_PICKER.with(|p| *p.borrow_mut() = Some((picker, delegate)));
@@ -465,7 +515,7 @@ pub fn install_pencil_bridge(
 
     PENCIL.with(|p| {
         *p.borrow_mut() = Some(PencilHandles {
-            _bridge: bridge,
+            bridge,
             _interaction: interaction,
             _hover: hover,
         })

@@ -27,6 +27,9 @@ pub enum OpenPurpose {
     VerifyPart,
     VerifySpec,
     VerifyBaseline,
+    AvatarImage,
+    ChatImage,
+    SvgInsert,
 }
 
 /// Event dari jembatan Apple Pencil (`apple_ios.rs`).
@@ -40,6 +43,8 @@ pub enum PencilEvent {
 /// Keadaan tablet yang hidup di `DuCADApp`.
 #[derive(Default)]
 pub struct MobileState {
+    /// Konteks egui aktif, untuk handler yang berjalan saat picker selesai.
+    pub ctx: egui::Context,
     /// Picker berkas yang sedang terbuka (iPad).
     pub pending_open: Option<(OpenPurpose, Receiver<Option<PathBuf>>)>,
     /// Berkas ekspor yang akan ditawarkan ke share sheet begitu tertulis.
@@ -240,11 +245,13 @@ impl DuCADApp {
 
     /// Dipanggil di awal tiap frame.
     pub fn poll_mobile(&mut self, ctx: &egui::Context) {
+        self.mobile.ctx = ctx.clone();
         if crate::platform::take_memory_warning() {
             self.trim_memory(ctx);
         }
         ctx.input(|i| self.mobile.observe_touch_events(&i.events, i.any_touches()));
         self.poll_file_picker();
+        self.poll_incoming_files();
         self.poll_pencil();
         self.poll_share();
     }
@@ -279,7 +286,10 @@ impl DuCADApp {
         {
             let _ = filter_name;
             let (tx, rx) = std::sync::mpsc::channel();
-            if crate::apple_ios::present_document_picker(extensions, tx) {
+            // Dokumen `.ducad` dibuka di tempat supaya berkas di folder
+            // DUCAD tidak terduplikasi; yang dari luar disalin ke sana.
+            let in_place = purpose == OpenPurpose::Native;
+            if crate::apple_ios::present_document_picker(extensions, in_place, tx) {
                 self.mobile.pending_open = Some((purpose, rx));
                 None
             } else {
@@ -323,6 +333,9 @@ impl DuCADApp {
             OpenPurpose::VerifyBaseline => {
                 self.set_verify_path(crate::verify_ui::VerifyFile::Baseline, path)
             }
+            OpenPurpose::AvatarImage => self.upload_avatar_path(&path),
+            OpenPurpose::ChatImage => self.chat_attach_image_path(&path),
+            OpenPurpose::SvgInsert => self.insert_picked_svg(&path),
         }
     }
 

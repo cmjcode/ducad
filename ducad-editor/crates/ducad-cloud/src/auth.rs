@@ -498,11 +498,19 @@ pub fn token_to_account(resp: &TokenResponse) -> DucadAccount {
     }
 }
 
+/// Folder data DUCAD: `DUCAD_DATA_DIR` bila diset (iPad), selain itu `~/.ducad`.
+pub(crate) fn data_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("DUCAD_DATA_DIR") {
+        return PathBuf::from(dir);
+    }
+    dirs::home_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(".ducad")
+}
+
 /// Mengambil path file penyimpanan sesi akun lokal (`~/.ducad/session.json`)
 pub fn session_file_path() -> PathBuf {
-    let dir = dirs::home_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".ducad");
+    let dir = data_dir();
     let _ = ensure_private_dir(&dir);
     dir.join("session.json")
 }

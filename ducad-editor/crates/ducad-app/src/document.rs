@@ -713,6 +713,7 @@ impl DuCADApp {
         self.file_status = Some("Dokumen baru".to_string());
         self.measurements.clear();
         self.set_tool(ToolKind::Select);
+        self.mark_document_clean();
     }
 
     /// Muat tiga sketsa bidang standar dari berkas, membuang seluruh sketsa

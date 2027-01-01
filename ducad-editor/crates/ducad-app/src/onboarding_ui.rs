@@ -119,7 +119,7 @@ pub struct OnboardingCtl {
     exported: Vec<&'static str>,
     undone: bool,
     /// Tutorial sudah memakai dokumennya sendiri (kosong atau hasil bab).
-    owns_doc: bool,
+    pub(crate) owns_doc: bool,
     /// Dokumen kerja sedang disisihkan di [`Self::stash_file`].
     stashed: Option<StashInfo>,
 }
@@ -397,7 +397,7 @@ impl DuCADApp {
         };
         let info = StashInfo {
             original_path: self.current_file_path.clone(),
-            dirty: self.model.doc.dirty,
+            dirty: self.has_unsaved_changes(),
         };
         let written = file
             .parent()
@@ -468,7 +468,7 @@ impl DuCADApp {
         self.new_document();
         self.adopt_replayed_session(session, "sample");
         self.model_undo = ducad_core::UndoStack::default();
-        self.model.doc.dirty = false;
+        self.mark_document_clean();
         self.onboarding.volume_dirty = true;
         self.leave_sketch_mode();
         Ok(())

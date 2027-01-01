@@ -15,10 +15,24 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 /// Nama env var yang diisi `ducad-android` dengan folder dokumen yang
 /// terlihat pengguna (`getExternalFilesDir`).
 pub const DOCUMENTS_DIR_ENV: &str = "DUCAD_DOCUMENTS_DIR";
+
+/// Folder data pengganti `$HOME/.ducad`, dibaca juga oleh `ducad-cloud`,
+/// `ducad-chat`, dan `ducad-assist` yang tidak boleh bergantung pada crate ini.
+pub const DATA_DIR_ENV: &str = "DUCAD_DATA_DIR";
+
+/// Beri tahu crate lain letak folder data. Di iOS `$HOME` adalah akar
+/// kontainer yang tidak bisa ditulis, jadi sesi akun dan pengaturan chat
+/// harus diarahkan ke Application Support. Dipanggil sebelum thread dibuat.
+pub fn publish_data_dir() {
+    if cfg!(target_os = "ios") && std::env::var_os(DATA_DIR_ENV).is_none() {
+        std::env::set_var(DATA_DIR_ENV, data_dir());
+    }
+}
 
 /// Benar bila dikompilasi untuk tablet (iPadOS/Android).
 pub const IS_MOBILE: bool = cfg!(any(target_os = "ios", target_os = "android"));
@@ -43,6 +57,9 @@ pub fn glass_gpu_default() -> bool {
 
 /// Folder data aplikasi (riwayat, preferensi, autosave).
 pub fn data_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os(DATA_DIR_ENV) {
+        return PathBuf::from(dir);
+    }
     #[cfg(target_os = "ios")]
     {
         crate::apple::apple_app_support_directory().join("DUCAD")
@@ -98,6 +115,30 @@ pub fn safe_area_top() -> f32 {
     {
         0.0
     }
+}
+
+static INCOMING_FILES: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Dipanggil OS saat pengguna memilih "Buka di DUCAD" di aplikasi lain.
+pub fn push_incoming_file(path: PathBuf) {
+    INCOMING_FILES.lock().unwrap_or_else(PoisonError::into_inner).push(path);
+}
+
+/// Ambil berkas yang menunggu dibuka.
+pub fn take_incoming_files() -> Vec<PathBuf> {
+    std::mem::take(&mut *INCOMING_FILES.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+static FILE_COPIED: AtomicBool = AtomicBool::new(false);
+
+/// Berkas dari luar baru saja disalin ke folder Dokumen DUCAD.
+pub fn note_file_copied() {
+    FILE_COPIED.store(true, Ordering::SeqCst);
+}
+
+/// Ambil (dan padamkan) tanda [`note_file_copied`].
+pub fn take_file_copied() -> bool {
+    FILE_COPIED.swap(false, Ordering::SeqCst)
 }
 
 static MEMORY_WARNING: AtomicBool = AtomicBool::new(false);

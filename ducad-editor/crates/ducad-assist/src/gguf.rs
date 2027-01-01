@@ -18,6 +18,9 @@ const EOS_TOKEN: &str = "<|im_end|>";
 
 /// Folder model default: `~/.ducad/models/`.
 pub fn models_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("DUCAD_DATA_DIR") {
+        return Some(PathBuf::from(dir).join("models"));
+    }
     std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".ducad").join("models"))
 }
 

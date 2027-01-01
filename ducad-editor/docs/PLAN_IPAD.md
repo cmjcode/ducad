@@ -27,6 +27,7 @@ cari nama fungsi bila barisnya tidak cocok.
 | Paket | Status kode | Yang masih terbuka |
 |---|---|---|
 | WP0 | A, B2–B6 selesai | B1: satu build sungguhan ke TestFlight (butuh Xcode dan kredensial). Lane CI iOS: terapkan `docs/ci/ios-lane.patch` dengan akun yang punya scope `workflow` (`git apply ducad-editor/docs/ci/ios-lane.patch` dari root repo) |
+| WP1 | selesai | Uji perangkat B6.9–B6.12, B6.18–B6.21. Ditunda: picker foto (`PHPickerViewController`), penyuntingan di tempat (1.4 tahap 2). "Simpan ke Files" memakai tombol bawaan share sheet |
 
 Type-check iOS dijalankan dengan `cargo clippy --target aarch64-apple-ios -p
 ducad-app -- -D warnings`. Penautan, signing, dan perilaku di perangkat belum
@@ -120,7 +121,7 @@ sangat mengganggu; **P2** kualitas.
 | # | P | Temuan | Bukti |
 |---|---|---|---|
 | D1 | P0 | "Simpan Sebagai" di iPad selalu `Documents/model.ducad`, tanpa tanya nama, tanpa cek tabrakan. Ekspor bernama tetap juga saling menimpa (`model.step`, `model.stl`, `render.png`). | **[kode]** `file_io.rs:48-60` (`pick_save_path` iOS), `:126-131` (`save_native_as`) |
-| D2 | P0 | Sesi akun, cache avatar, pengaturan chat, dan kunci API ditulis ke `$HOME/.ducad`, bukan `platform::data_dir()`. Di iOS `HOME` adalah akar kontainer. Galat simpan sesi dibuang (`let _ = save_account`). | **[kode]** `ducad-cloud/src/auth.rs:499-504`, `ducad-cloud/src/avatar.rs:49`, `ducad-chat/src/config.rs:236-242`, `ducad-chat/src/secrets.rs:72`, `ducad-assist/src/gguf.rs:21`, `ducad-engine/src/firm.rs:213`, `app.rs:2051,2065`. **[perangkat]** apakah tulisannya benar-benar gagal. |
+| D2 | P0 | Sesi akun, cache avatar, pengaturan chat, dan kunci API ditulis ke `$HOME/.ducad`, bukan `platform::data_dir()`. Di iOS `HOME` adalah akar kontainer. Galat simpan sesi dibuang (`let _ = save_account`). | **[kode]** `ducad-cloud/src/auth.rs:499-504`, `ducad-cloud/src/avatar.rs:49`, `ducad-chat/src/config.rs:236-242`, `ducad-assist/src/gguf.rs:21`, `ducad-engine/src/firm.rs:213`, `app.rs:2051,2065`. **[perangkat]** apakah tulisannya benar-benar gagal. |
 | D3 | P1 | Tiga tombol memanggil `pick_open_path`, yang di iOS mengembalikan berkas terbaru di Documents, bukan membuka picker: unggah avatar, lampiran gambar chat, sisip SVG. | **[kode]** `app.rs:3111`, `chat_ui.rs:511`, `svg_insert.rs:104`, `file_io.rs:21-24` |
 | D4 | P1 | Berkas dibuka sebagai salinan (`asCopy: true`), lalu jalur salinan itu menjadi `current_file_path`. "Simpan" memperbarui salinan, bukan berkas asli di Files/iCloud. | **[kode]** `apple_ios.rs:293-297`, `file_io.rs` (`open_native_path`) |
 | D5 | P1 | Tidak ada "Buka di DUCAD": `CFBundleDocumentTypes` dan deklarasi UTType `.ducad` tidak ada, `scene:openURLContexts:` tidak diimplementasikan. `LSSupportsOpeningDocumentsInPlace` diset tanpa tipe dokumen. | **[kode]** `apple/ios/Info.plist`, `apple_ios.rs:183-220` |
@@ -348,7 +349,7 @@ lane CI macOS: `rustup target add aarch64-apple-ios && cargo check --target aarc
   lama dan tidak ada di lokasi baru, pindahkan.
 - Ganti `let _ = ducad_cloud::save_account(..)` dengan penanganan galat yang
   menampilkan status.
-- Lanjutan (P2): kunci API di `ducad-chat/src/secrets.rs` pindah ke Keychain di iOS.
+- Kunci API sudah tersimpan di Keychain pada platform Apple (`ducad-chat/src/secrets.rs`); tidak ada yang perlu dipindah.
 - Tes: dengan `DUCAD_DATA_DIR` sementara, simpan dan muat sesi, pengaturan chat.
 
 **1.3 Picker yang benar (D3).** Tambah varian `OpenPurpose::{AvatarImage,

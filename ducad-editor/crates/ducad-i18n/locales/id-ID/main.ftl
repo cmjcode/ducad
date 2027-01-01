@@ -548,6 +548,7 @@ file-dxf-filter = AutoCAD DXF
 file-saved-to = Tersimpan ke { $name }
 file-save-failed = Gagal menyimpan: { $error }
 file-opened = Dibuka: { $name }
+file-opened-copy = Dibuka: { $name } (disalin ke folder DUCAD; berkas asli tidak berubah)
 file-open-failed = Gagal membuka: { $error }
 file-oplog-replay-failed = Riwayat parametrik tidak bisa dibangun ulang; body diadopsi sebagai geometri beku
 file-act-open = Buka Berkas
@@ -1764,6 +1765,18 @@ onboard-tour-shapes = Bentuk lain: Revolve, Loft, Sweep, Helix, Boolean, dan tek
 onboard-tour-vector = Mode Vektor dan Tinta untuk kurva Bezier dan coretan bebas.
 onboard-tour-agent = Agent Bridge agar agent AI eksternal memodelkan lewat MCP.
 onboard-tour-reopen = Tutorial ini bisa dibuka lagi kapan saja lewat tombol bantuan di kanan atas atau palet perintah.
+
+# Simpan & ganti dokumen
+save-name-title = Simpan sebagai
+save-name-help = Disimpan di Files > Di iPad Ini > DUCAD. Nama yang sudah dipakai diberi nomor.
+save-name-save = Simpan
+save-cancel = Batal
+unsaved-title = Simpan perubahan dulu?
+unsaved-help = Dokumen ini punya perubahan yang belum disimpan.
+unsaved-save = Simpan
+unsaved-discard = Buang perubahan
+file-open-unsupported = Jenis berkas tidak didukung: { $name }
+account-session-not-saved = Sesi akun tidak bisa disimpan; Anda perlu masuk lagi setelah aplikasi ditutup: { $error }
 
 # Tablet (iPadOS/Android)
 file-restored-autosave = Dokumen dipulihkan dari autosave (aplikasi sebelumnya dihentikan sistem)

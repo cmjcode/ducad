@@ -1234,7 +1234,7 @@ Application Support/DUCAD) agar tutorial tampil seperti pertama kali.
 | B6.7 | Agent Bridge **tidak** tersedia di iPad (memang desktop saja) — pastikan tidak ada tombol yang menyesatkan | ☐ |
 | B6.8 | Ketuk kolom angka (mis. nilai extrude) → keyboard lunak iPadOS muncul, angka masuk; ketuk di luar → keyboard turun | ☐ |
 | B6.9 | Berkas ▸ Buka → picker Files.app muncul (iCloud Drive/penyedia lain); pilih `.ducad` → terbuka. Batal → tidak ada perubahan | ☐ |
-| B6.10 | Ekspor STEP/STL/PDF → berkas tertulis di "Di iPad Ini ▸ DUCAD" dan share sheet muncul otomatis | ☐ |
+| B6.10 | Ekspor STEP/STL/PDF → berkas bernama dokumen (ekspor kedua menjadi "nama 2") tertulis di "Di iPad Ini ▸ DUCAD" dan share sheet muncul otomatis | ☐ |
 | B6.11 | Buat sketsa, tekan Home (app ke latar), tutup paksa dari app switcher, buka lagi → status "dipulihkan dari autosave", sketsa utuh | ☐ |
 | B6.12 | Simpan eksplisit (⌘S) lalu tutup paksa → tidak ada pesan pemulihan (autosave dihapus saat simpan) | ☐ |
 | B6.13 | Pencil 2/Pro: ketuk ganda → tool aktif ↔ Pilih, ada haptik; hover di atas entitas → highlight sebelum ujung menyentuh | ☐ |
@@ -1242,6 +1242,10 @@ Application Support/DUCAD) agar tutorial tampil seperti pertama kali.
 | B6.15 | Buka 3 app berat lain sampai iPadOS memberi peringatan memori → status "cache dibebaskan", DUCAD tidak tertutup | ☐ |
 | B6.16 | Drawer Lighting → **Render Foto** ON di iPad nyata: gambar path-traced muncul, pil status menulis **GPU** (bukan CPU), orbit dengan jari tetap responsif, app tidak ditutup iPadOS. BELUM PERNAH diuji di perangkat — catat model iPad, waktu sampai 192 sampel, dan apakah jatuh ke CPU | ☐ |
 | B6.17 | Mode Render di iPad: **Simpan PNG** → berkas `render.png` di "Di iPad Ini ▸ DUCAD" dan share sheet muncul | ☐ |
+| B6.18 | Simpan dua dokumen baru berurutan → dialog nama muncul, ada dua berkas berbeda di "Di iPad Ini ▸ DUCAD" | ☐ |
+| B6.19 | Masuk akun, tutup paksa, buka lagi → masih masuk; unggah avatar membuka picker berkas | ☐ |
+| B6.20 | Di Files, ketuk `.ducad` di iCloud Drive → DUCAD terbuka (juga saat belum berjalan), status menyebut "disalin ke folder DUCAD" | ☐ |
+| B6.21 | Ubah model lalu ketuk Baru atau Buka → ditanya Simpan / Buang / Batal; ketiganya sesuai | ☐ |
 
 ### B7. Android tablet (kalau ada perangkatnya)
 

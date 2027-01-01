@@ -390,7 +390,7 @@ impl DuCADApp {
     }
 }
 
-/// Folder tujuan ekspor: dialog di desktop, folder data app di tablet.
+/// Folder tujuan ekspor: dialog di desktop, folder Dokumen (Files.app) di tablet.
 fn pick_folder() -> Option<std::path::PathBuf> {
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
@@ -398,7 +398,7 @@ fn pick_folder() -> Option<std::path::PathBuf> {
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
-        Some(crate::platform::data_dir().join("motion"))
+        Some(crate::save_flow::unique_dir(&crate::platform::documents_dir(), "motion"))
     }
 }
 

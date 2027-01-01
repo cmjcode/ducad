@@ -57,6 +57,13 @@ impl DuCADApp {
     }
 
     /// Baca berkas lalu impor (dengan batas ukuran).
+    /// Sisipkan dengan skala dari dialog; dialog ditutup bila berhasil.
+    pub(crate) fn insert_picked_svg(&mut self, path: &Path) {
+        if self.insert_svg_path(path, self.svg_insert.scale) > 0 {
+            self.svg_insert.open = false;
+        }
+    }
+
     pub fn insert_svg_path(&mut self, path: &Path, scale: f64) -> usize {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("berkas.svg").to_string();
         let too_big = std::fs::metadata(path).map(|m| m.len() > MAX_SVG_BYTES).unwrap_or(false);
@@ -101,11 +108,10 @@ impl DuCADApp {
             });
         if pick {
             let filter = ducad_i18n::t!("svg-insert-filter");
-            if let Some(path) = self.pick_open_path(&filter, &["svg"]) {
-                let scale = self.svg_insert.scale;
-                if self.insert_svg_path(&path, scale) > 0 {
-                    self.svg_insert.open = false;
-                }
+            if let Some(path) =
+                self.request_open(crate::mobile::OpenPurpose::SvgInsert, &filter, &["svg"])
+            {
+                self.insert_picked_svg(&path);
             }
         } else if !open {
             self.svg_insert.open = false;
