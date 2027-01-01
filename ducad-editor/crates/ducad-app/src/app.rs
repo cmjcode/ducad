@@ -253,7 +253,6 @@ pub struct DuCADApp {
     pub glass_gpu_ready: bool,
     pub icon_size: f32,
     pub palette: CommandPalette,
-    pub two_finger_tap_press: Option<egui::MultiTouchInfo>,
     /// Seret (tekan-geser-lepas) sedang membuat entitas dua titik; titik
     /// kedua dikunci saat pointer dilepas.
     pub drag_create_active: bool,
@@ -729,7 +728,6 @@ impl DuCADApp {
             glass_gpu_ready: true,
             icon_size: ducad_ui::ICON_SIZE_DEFAULT,
             palette: CommandPalette::default(),
-            two_finger_tap_press: None,
             drag_create_active: false,
             drag_dwell: None,
             canvas_press: None,
@@ -1106,7 +1104,6 @@ impl DuCADApp {
             glass_gpu_ready: false,
             icon_size: ducad_ui::ICON_SIZE_DEFAULT,
             palette: CommandPalette::default(),
-            two_finger_tap_press: None,
             drag_create_active: false,
             drag_dwell: None,
             canvas_press: None,
@@ -1666,6 +1663,14 @@ impl DuCADApp {
     pub fn viewport(&mut self, ui: &mut egui::Ui) {
         let (rect, response) =
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
+        self.mobile.touches.canvas = Some(rect);
+        // Dua jari memiliki kanvas: tool dan gizmo melihat kanvas tanpa
+        // pointer, sementara kamera membaca `multi_touch()` langsung.
+        let response = if self.mobile.touches.multi_touch() {
+            ui.interact(egui::Rect::NOTHING, response.id.with("multi-touch"), egui::Sense::hover())
+        } else {
+            response
+        };
         self.ui_lock_begin_canvas(ui.ctx());
 
         // Di layar sentuh `hover_pos()` sudah kosong pada frame jari/Pencil
@@ -1819,6 +1824,7 @@ impl DuCADApp {
         if self.camera_controls_enabled() {
             self.handle_navigation(ui, &response, rect, allow_primary_orbit);
             self.handle_sketch_input(ui, &response, rect, raw_cursor);
+            self.handle_finger_tap();
         }
 
         let aspect = rect.width() / rect.height().max(1.0);
@@ -5024,8 +5030,9 @@ impl eframe::App for DuCADApp {
 
     /// Ketukan pada keypad ringkas (iPad) diubah jadi ketikan sebelum egui
     /// melihatnya, supaya `TextEdit` yang fokus tidak kehilangan fokus.
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.mobile.keyboard.filter_input(raw_input);
+        self.route_touches(ctx, raw_input);
     }
 }
 

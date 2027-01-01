@@ -2594,6 +2594,10 @@ touch-mode-finger = 👆 Finger Touch (44pt)
 touch-mode-hybrid-desc = Both Apple Pencil and finger can draw; two fingers navigate the canvas.
 touch-mode-pencil-desc = Only Apple Pencil draws; single-finger touch orbits/pans the canvas (Palm Rejection).
 touch-mode-finger-desc = Optimized for finger touch: 44pt HIG targets and wider snap tolerance.
+touch-palm-on = Palm Rejection: Turn On
+touch-palm-off = Palm Rejection: Turn Off
+touch-pressure-on = Pencil Pressure for Ink: Turn On
+touch-pressure-off = Pencil Pressure for Ink: Turn Off
 touch-mode-active = Touch mode active: { $mode }
 touch-mode-tooltip = Touch Mode: { $mode }
 

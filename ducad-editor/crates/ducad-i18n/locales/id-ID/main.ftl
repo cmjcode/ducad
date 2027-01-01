@@ -2606,6 +2606,10 @@ touch-mode-finger = 👆 Sentuh Jari (44pt)
 touch-mode-hybrid-desc = Apple Pencil & Jari keduanya bisa mendesain; 2 jari untuk navigasi kanvas.
 touch-mode-pencil-desc = Khusus Apple Pencil untuk menggambar; sentuhan 1 jari memutar/menggeser kanvas (Palm Rejection).
 touch-mode-finger-desc = Dioptimalkan untuk jari: target sentuh besar (44pt HIG) dan snapping lebih mudah.
+touch-palm-on = Penolakan Telapak: Nyalakan
+touch-palm-off = Penolakan Telapak: Matikan
+touch-pressure-on = Tekanan Pencil pada Tinta: Nyalakan
+touch-pressure-off = Tekanan Pencil pada Tinta: Matikan
 touch-mode-active = Mode Sentuh aktif: { $mode }
 touch-mode-tooltip = Mode Sentuh: { $mode }
 

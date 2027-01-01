@@ -290,6 +290,8 @@ pub enum PaletteAction {
     File(FileOp),
     ClearMeasurements,
     SetTouchDesignMode(ducad_ui::TouchDesignMode),
+    TogglePalmRejection,
+    TogglePencilPressure,
     /// Buka dialog asisten AI lokal (P11.4).
     OpenAssist,
     OpenChat,
@@ -659,6 +661,8 @@ impl PaletteAction {
             | PaletteAction::ToggleStudioLighting
             | PaletteAction::TogglePhotoRender
             | PaletteAction::SetTouchDesignMode(_)
+            | PaletteAction::TogglePalmRejection
+            | PaletteAction::TogglePencilPressure
             | PaletteAction::StartTutorial
             | PaletteAction::CheckForUpdates => PaletteGroup::View,
             PaletteAction::Parity(cmd) => cmd.group(),

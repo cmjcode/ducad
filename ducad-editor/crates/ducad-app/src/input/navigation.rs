@@ -13,6 +13,7 @@ impl DuCADApp {
         let delta = response.drag_delta();
         let modifiers = ui.input(|i| i.modifiers);
 
+        let touch = ui.input(|i| i.multi_touch());
         let is_gizmo_dragging = self.gizmo_pointer_dragging();
 
         // Pada mode PencilOnly, sentuhan 1 jari khusus untuk memutar/navigasi
@@ -43,7 +44,9 @@ impl DuCADApp {
             let aspect = rect.width() / rect.height().max(1.0);
             let cursor_ndc = glam::Vec2::new(ndc_x, ndc_y);
 
-            let pinch = ui.input(|i| i.zoom_delta());
+            // `zoom_delta()` sudah memuat cubit layar sentuh, yang ditangani
+            // cabang `multi_touch` di bawah; di sini hanya trackpad/⌘+roda.
+            let pinch = if touch.is_some() { 1.0 } else { ui.input(|i| i.zoom_delta()) };
             if pinch != 1.0 {
                 self.camera.zoom_at(pinch, cursor_ndc, aspect);
             }
@@ -54,7 +57,7 @@ impl DuCADApp {
             }
         }
 
-        if let Some(touch) = ui.input(|i| i.multi_touch()) {
+        if let Some(touch) = touch.filter(|_| self.mobile.touches.multi_on_canvas()) {
             // Layar sentuh tidak punya klik kanan (pan) maupun Shift. Dua jari
             // di tampilan 3D memutar; saat menggambar sketsa 2D memutar hanya
             // memiringkan bidang gambar, jadi dua jari menggeser. Tiga jari
@@ -118,38 +121,23 @@ impl DuCADApp {
             }
         }
 
-        const TAP_MAX_SECS: f64 = 0.3;
-        const TAP_MOVE_TOLERANCE: f32 = 10.0;
-
-        match ui.input(|i| i.multi_touch()) {
-            Some(t) if t.num_touches == 2 => {
-                self.two_finger_tap_press = Some(t);
-            }
-            _ => {
-                if let Some(t) = self.two_finger_tap_press.take() {
-                    let now = ui.input(|i| i.time);
-                    let elapsed = now - t.start_time;
-                    let drift = t.center_pos.distance(t.start_pos);
-                    if elapsed <= TAP_MAX_SECS && drift <= TAP_MOVE_TOLERANCE {
-                        if let Some(idx) = crate::viewport::pick_inactive_plane_index_at_cursor(
-                            &self.camera,
-                            rect,
-                            t.center_pos,
-                            &all_planes,
-                            self.active_plane_index(),
-                        ) {
-                            self.set_sketch_plane_by_index(idx);
-                            let label = all_planes
-                                .iter()
-                                .find(|(i, _, _)| *i == idx)
-                                .map(|(_, _, n)| n.as_str())
-                                .unwrap_or("Plane");
-                            self.model_status =
-                                Some(format!("Bidang '{}' kini aktif untuk sketsa", label));
-                            return true;
-                        }
-                    }
-                }
+        if let Some(tap) = self.mobile.touches.tap.filter(|t| t.fingers == 2) {
+            if let Some(idx) = crate::viewport::pick_inactive_plane_index_at_cursor(
+                &self.camera,
+                rect,
+                tap.center,
+                &all_planes,
+                self.active_plane_index(),
+            ) {
+                self.mobile.touches.tap = None;
+                self.set_sketch_plane_by_index(idx);
+                let label = all_planes
+                    .iter()
+                    .find(|(i, _, _)| *i == idx)
+                    .map(|(_, _, n)| n.as_str())
+                    .unwrap_or("Plane");
+                self.model_status = Some(format!("Bidang '{}' kini aktif untuk sketsa", label));
+                return true;
             }
         }
 

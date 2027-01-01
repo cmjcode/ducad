@@ -45,7 +45,8 @@ use objc2_ui_kit::{
     UIActivityViewController, UIApplication, UIApplicationDidReceiveMemoryWarningNotification,
     UICoordinateSpace, UIDocumentPickerDelegate, UIDocumentPickerViewController,
     UIGestureRecognizerState, UIHoverGestureRecognizer, UIOpenURLContext, UIPencilInteraction,
-    UIPencilInteractionDelegate, UIScene, UISceneConnectionOptions, UISceneDelegate,
+    UIPencilInteractionDelegate, UIPencilInteractionPhase, UIPencilInteractionSqueeze,
+    UIDevice, UIUserInterfaceIdiom, UIScene, UISceneConnectionOptions, UISceneDelegate,
     UISceneSession, UISelectionFeedbackGenerator, UIView, UIViewController, UIWindow,
     UIWindowScene, UIWindowSceneDelegate,
 };
@@ -441,6 +442,19 @@ define_class!(
             let _ = ivars.tx.send(PencilEvent::DoubleTap);
             ivars.ctx.request_repaint();
         }
+
+        #[unsafe(method(pencilInteraction:didReceiveSqueeze:))]
+        fn did_squeeze(
+            &self,
+            _interaction: &UIPencilInteraction,
+            squeeze: &UIPencilInteractionSqueeze,
+        ) {
+            if squeeze.phase() == UIPencilInteractionPhase::Ended {
+                let ivars = self.ivars();
+                let _ = ivars.tx.send(PencilEvent::Squeeze);
+                ivars.ctx.request_repaint();
+            }
+        }
     }
 );
 
@@ -599,6 +613,13 @@ pub fn set_system_keyboard(on: bool) {
             view.reloadInputViews();
         }
     });
+}
+
+/// Aplikasi berjalan di iPhone (bukan iPad).
+pub fn is_phone() -> bool {
+    MainThreadMarker::new().is_some_and(|mtm| {
+        UIDevice::currentDevice(mtm).userInterfaceIdiom() == UIUserInterfaceIdiom::Phone
+    })
 }
 
 /// Haptik "pilihan berubah" (tool berganti lewat Pencil).

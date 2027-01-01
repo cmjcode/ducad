@@ -75,11 +75,11 @@ impl DuCADApp {
         touch_id: egui::TouchId,
     ) {
         // Palm rejection: mode PencilOnly mengabaikan sentuhan jari (force = None / 0) untuk menggambar.
-        if self.touch_config.mode == TouchDesignMode::PencilOnly {
-            let is_pencil = force.map(|f| f > 0.0).unwrap_or(false);
-            if !is_pencil {
-                return;
-            }
+        if phase == egui::TouchPhase::Start
+            && self.touch_config.mode == TouchDesignMode::PencilOnly
+            && !crate::platform::force_means_pencil(force)
+        {
+            return;
         }
 
         match phase {
@@ -409,6 +409,13 @@ impl DuCADApp {
 
         if !touches.is_empty() {
             for (phase, pt, force, id) in touches {
+                // Jari kedua, atau jari yang mungkin telapak, tidak menggores.
+                if phase == egui::TouchPhase::Start
+                    && (self.mobile.touches.multi_touch() || !self.mobile.touches.may_draw(id))
+                {
+                    continue;
+                }
+                let force = force.filter(|_| self.touch_config.pressure_enabled);
                 self.handle_ink_touch(phase, pt, force, id);
             }
             ui.ctx().request_repaint();

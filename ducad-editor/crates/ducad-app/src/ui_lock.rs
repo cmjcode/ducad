@@ -222,105 +222,11 @@ pub(crate) fn overlay_layer(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_rig::{Rig, SCREEN};
     use crate::viewport::world_to_screen_pos;
     use ducad_kernel::PickRay;
     use ducad_ui::PrimitiveKind;
-    use eframe::App as _;
     use egui::{pos2, Pos2};
-
-    const SCREEN: egui::Rect =
-        egui::Rect { min: Pos2::ZERO, max: Pos2 { x: 1600.0, y: 900.0 } };
-
-    /// Menjalankan `ui()` UTUH tanpa GPU, jadi hit-test antar lapisan ikut teruji.
-    struct Rig {
-        app: DuCADApp,
-        ctx: egui::Context,
-        frame: eframe::Frame,
-        time: f64,
-        screen: egui::Rect,
-    }
-
-    impl Rig {
-        fn new(app: DuCADApp) -> Self {
-            Self::with_screen(app, SCREEN)
-        }
-
-        fn with_screen(app: DuCADApp, screen: egui::Rect) -> Self {
-            let mut r = Self {
-                app,
-                ctx: egui::Context::default(),
-                frame: eframe::Frame::_new_kittest(),
-                time: 0.0,
-                screen,
-            };
-            // Font & gaya asli: lebar HUD harus sama dengan di aplikasi.
-            ducad_ui::apply_theme(&r.ctx, ducad_ui::ThemeMode::Dark);
-            r.settle();
-            r
-        }
-
-        fn step(&mut self, events: Vec<egui::Event>) {
-            // Jeda besar: ketukan beruntun tidak terbaca sebagai klik ganda.
-            self.time += 0.2;
-            let input = egui::RawInput {
-                screen_rect: Some(self.screen),
-                time: Some(self.time),
-                events,
-                ..Default::default()
-            };
-            let (app, frame) = (&mut self.app, &mut self.frame);
-            let mut out = self.ctx.run_ui(input, |ui| app.ui(ui, frame));
-            out.textures_delta.clear();
-        }
-
-        fn settle(&mut self) {
-            for _ in 0..3 {
-                self.step(vec![]);
-            }
-        }
-
-        fn click(&mut self, pos: Pos2) {
-            let button = |pressed| egui::Event::PointerButton {
-                pos,
-                button: egui::PointerButton::Primary,
-                pressed,
-                modifiers: egui::Modifiers::NONE,
-            };
-            self.step(vec![egui::Event::PointerMoved(pos)]);
-            self.step(vec![button(true)]);
-            self.step(vec![button(false)]);
-            self.step(vec![]);
-        }
-
-        fn key(&mut self, key: egui::Key, modifiers: egui::Modifiers) {
-            self.step(vec![egui::Event::Key {
-                key,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers,
-            }]);
-            self.step(vec![]);
-        }
-
-        fn area(&self, id: &str) -> egui::Rect {
-            self.ctx
-                .memory(|m| m.area_rect(egui::Id::unique(id)))
-                .unwrap_or_else(|| panic!("area {id} tidak tergambar"))
-        }
-
-        /// Klik kisi titik di atas sebuah area.
-        fn click_all_over(&mut self, id: &str) {
-            let r = self.area(id).shrink(6.0);
-            let (nx, ny) = ((r.width() / 40.0).ceil().max(1.0), (r.height() / 35.0).ceil().max(1.0));
-            for iy in 0..ny as usize {
-                for ix in 0..nx as usize {
-                    let f = egui::vec2((ix as f32 + 0.5) / nx, (iy as f32 + 0.5) / ny);
-                    self.click(r.min + r.size() * f);
-                }
-            }
-        }
-    }
 
     fn app_with_face() -> (DuCADApp, ducad_core::BodyId) {
         let mut app = DuCADApp::new_for_test();

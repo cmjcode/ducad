@@ -64,6 +64,8 @@ pub mod platform;
 pub mod proposal_ui;
 pub mod recovery;
 pub mod save_flow;
+#[cfg(test)]
+mod test_rig;
 pub mod review_ui;
 pub mod sim_ui;
 pub mod surface_tools;

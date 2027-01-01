@@ -36,6 +36,8 @@ pub enum OpenPurpose {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PencilEvent {
     DoubleTap,
+    /// Badan Pencil Pro ditekan.
+    Squeeze,
     Hover(egui::Pos2),
     HoverEnded,
 }
@@ -62,6 +64,10 @@ pub struct MobileState {
     pub touch_pointer_active: bool,
     /// Sentuhan yang berlangsung berasal dari Apple Pencil (ada tekanan).
     pub pencil_touch_active: bool,
+    /// Pemilih pointer, penolak telapak, dan pengenal gestur banyak jari.
+    pub touches: crate::input::touch_router::TouchRouter,
+    /// Titik pulih untuk tekanan kanvas yang sedang berjalan.
+    pub checkpoint: Option<crate::input::touch_router::InputCheckpoint>,
     /// Tekanan pointer primer terakhir berasal dari layar sentuh (jari atau
     /// Pencil), bukan mouse/trackpad. Tetap benar pada frame pelepasan, saat
     /// `touch_pointer_active` sudah padam — klik egui baru lahir di frame itu.
@@ -74,8 +80,7 @@ pub struct MobileState {
 
 impl MobileState {
     /// Perbarui jenis pointer sentuh dari event egui frame ini. Jari di iPad
-    /// tidak melaporkan tekanan (`force == None`), Pencil melaporkan `> 0`
-    /// sejak ujungnya menyentuh layar.
+    /// tidak melaporkan tekanan (`force == None`), Pencil selalu melaporkannya.
     pub fn observe_touch_events(&mut self, events: &[egui::Event], any_touches: bool) {
         // egui-winit mengirim `Touch{Start}` lalu `PointerButton{pressed}` untuk
         // sentuhan yang sama dalam satu frame; tekanan mouse datang tanpa `Touch`.
@@ -86,12 +91,12 @@ impl MobileState {
                     egui::TouchPhase::Start => {
                         touch_started = true;
                         self.touch_pointer_active = true;
-                        if force.is_some_and(|f| f > 0.0) {
+                        if crate::platform::force_means_pencil(*force) {
                             self.pencil_touch_active = true;
                         }
                     }
                     egui::TouchPhase::Move => {
-                        if force.is_some_and(|f| f > 0.0) {
+                        if crate::platform::force_means_pencil(*force) {
                             self.pencil_touch_active = true;
                         }
                     }
@@ -148,6 +153,7 @@ impl DuCADApp {
     pub fn init_mobile(&mut self, cc: &eframe::CreationContext<'_>) {
         #[cfg(target_os = "ios")]
         {
+            crate::platform::set_phone(crate::apple_ios::is_phone());
             // Jendela winit dibuat tanpa `windowScene`; di bawah siklus hidup
             // UIScene jendela seperti itu tidak pernah tampil di layar.
             crate::apple_ios::attach_window_to_scene(cc);
@@ -352,6 +358,7 @@ impl DuCADApp {
                 PencilEvent::Hover(pos) => self.mobile.pencil_hover = Some(pos),
                 PencilEvent::HoverEnded => self.mobile.pencil_hover = None,
                 PencilEvent::DoubleTap => self.pencil_double_tap(),
+                PencilEvent::Squeeze => self.palette.toggle(),
             }
         }
     }

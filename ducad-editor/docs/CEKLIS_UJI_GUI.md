@@ -1246,6 +1246,9 @@ Application Support/DUCAD) agar tutorial tampil seperti pertama kali.
 | B6.19 | Masuk akun, tutup paksa, buka lagi → masih masuk; unggah avatar membuka picker berkas | ☐ |
 | B6.20 | Di Files, ketuk `.ducad` di iCloud Drive → DUCAD terbuka (juga saat belum berjalan), status menyebut "disalin ke folder DUCAD" | ☐ |
 | B6.21 | Ubah model lalu ketuk Baru atau Buka → ditanya Simpan / Buang / Batal; ketiganya sesuai | ☐ |
+| B6.22 | Tool Line aktif, cubit sepuluh kali → zoom 1:1 mengikuti jari, tidak ada garis atau entri undo baru | ☐ |
+| B6.23 | Mode hibrida: letakkan telapak lalu gambar dengan Pencil → hanya goresan Pencil; angkat Pencil → telapak tidak menambah titik | ☐ |
+| B6.24 | Ketuk dua jari = urungkan, tiga jari = ulangi; tekan badan Pencil Pro → palet perintah | ☐ |
 
 ### B7. Android tablet (kalau ada perangkatnya)
 

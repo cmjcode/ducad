@@ -129,6 +129,29 @@ pub fn take_incoming_files() -> Vec<PathBuf> {
     std::mem::take(&mut *INCOMING_FILES.lock().unwrap_or_else(PoisonError::into_inner))
 }
 
+/// Sentuhan dengan tekanan ini berasal dari stylus. winit iOS melaporkan
+/// tekanan untuk setiap sentuhan Pencil (termasuk nilai 0 di awal kontak) dan
+/// untuk jari hanya di iPhone ber-3D Touch, yang tidak mendukung Pencil.
+/// Di Android jari pun melaporkan tekanan, jadi nilai nol tidak dihitung.
+pub fn force_means_pencil(force: Option<f32>) -> bool {
+    if cfg!(target_os = "android") {
+        force.is_some_and(|f| f > 0.0)
+    } else {
+        force.is_some() && !is_phone()
+    }
+}
+
+static PHONE: AtomicBool = AtomicBool::new(false);
+
+/// Perangkat iPhone; ditetapkan sekali saat start.
+pub fn is_phone() -> bool {
+    PHONE.load(Ordering::Relaxed)
+}
+
+pub fn set_phone(on: bool) {
+    PHONE.store(on, Ordering::Relaxed);
+}
+
 static FILE_COPIED: AtomicBool = AtomicBool::new(false);
 
 /// Berkas dari luar baru saja disalin ke folder Dokumen DUCAD.

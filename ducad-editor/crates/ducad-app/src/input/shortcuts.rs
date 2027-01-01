@@ -400,6 +400,24 @@ impl DuCADApp {
                 PaletteAction::SetTouchDesignMode(ducad_ui::TouchDesignMode::FingerDesign),
             ),
             (
+                if self.touch_config.palm_rejection {
+                    ducad_i18n::t!("touch-palm-off")
+                } else {
+                    ducad_i18n::t!("touch-palm-on")
+                },
+                "Palm".to_string(),
+                PaletteAction::TogglePalmRejection,
+            ),
+            (
+                if self.touch_config.pressure_enabled {
+                    ducad_i18n::t!("touch-pressure-off")
+                } else {
+                    ducad_i18n::t!("touch-pressure-on")
+                },
+                "Pressure".to_string(),
+                PaletteAction::TogglePencilPressure,
+            ),
+            (
                 ducad_i18n::t!("hud-close-objects"),
                 String::new(),
                 PaletteAction::ConvertToClosedObjects,
@@ -580,6 +598,12 @@ impl DuCADApp {
                 self.touch_config.set_mode(m);
                 ducad_ui::apply_with_touch(ctx, self.theme, self.touch_config.touch_target_size);
                 self.model_status = Some(format!("Mode Sentuh aktif: {}", m.label()));
+            }
+            PaletteAction::TogglePalmRejection => {
+                self.touch_config.palm_rejection = !self.touch_config.palm_rejection;
+            }
+            PaletteAction::TogglePencilPressure => {
+                self.touch_config.pressure_enabled = !self.touch_config.pressure_enabled;
             }
             PaletteAction::OpenAssist => self.open_assist_dialog(),
             PaletteAction::OpenChat => self.open_chat(),
