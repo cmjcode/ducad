@@ -360,7 +360,16 @@ define_class!(
             _session: &UISceneSession,
             options: &UISceneConnectionOptions,
         ) {
-            queue_url_contexts(&options.URLContexts());
+            // Header UIKit menandai `URLContexts` nonnull, tetapi iPhone
+            // (iOS 27.2) mengembalikan nil saat dibuka tanpa berkas. Binding
+            // `options.URLContexts()` panik pada nil, dan panik di dalam
+            // callback ObjC berakhir `abort()` — jadi ambil sebagai Option.
+            // SAFETY: selector valid; tipe kembalian `NSSet<UIOpenURLContext> *`.
+            let contexts: Option<Retained<NSSet<UIOpenURLContext>>> =
+                unsafe { msg_send![options, URLContexts] };
+            if let Some(contexts) = contexts {
+                queue_url_contexts(&contexts);
+            }
             let Some(window_scene) = scene.downcast_ref::<UIWindowScene>() else {
                 return;
             };
