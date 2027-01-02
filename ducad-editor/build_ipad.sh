@@ -29,6 +29,8 @@
 #   --sim-name <NAMA>           Nama simulator (bawaan: iPad yang sudah menyala)
 #   --iphone                    Sertakan iPhone (UIDeviceFamily 1,2); run-sim
 #                               memilih simulator iPhone
+#   --iphone-only               Khusus iPhone (UIDeviceFamily 1)
+#   --ipad-only                 Khusus iPad (UIDeviceFamily 2)
 #   --bundle-id <ID>            Timpa APPLE_BUNDLE_ID
 #   --team-id <ID>              Timpa APPLE_TEAM_ID
 #   --help, -h
@@ -38,8 +40,8 @@
 #   APPLE_API_KEY_ID, APPLE_API_ISSUER_ID,
 #   APPLE_API_KEY_PATH                                   kunci API App Store Connect (disarankan)
 #   APPLE_ID, APPLE_PASSWORD                             cadangan: Apple ID + app-specific password
-#   IPAD_BUILD_NUMBER                                    sama dengan --build-number
-#   IPAD_BUILD_DIR                                       folder kerja (bawaan ~/Library/Caches/ducad/ipad-build)
+#   IOS_BUILD_NUMBER / IPAD_BUILD_NUMBER  sama dengan --build-number
+#   IOS_BUILD_DIR / IPAD_BUILD_DIR        folder kerja (bawaan ~/Library/Caches/ducad/ipad-build)
 #
 # Versi:
 #   CFBundleShortVersionString = berkas VERSION (satu sumber dengan desktop).
@@ -99,6 +101,10 @@ APPLE_BUNDLE_ID="${APPLE_BUNDLE_ID:-}"
 APPLE_API_KEY_ID="${APPLE_API_KEY_ID:-}"
 APPLE_API_ISSUER_ID="${APPLE_API_ISSUER_ID:-}"
 APPLE_API_KEY_PATH="${APPLE_API_KEY_PATH:-}"
+APPLE_PROVIDER_PUBLIC_ID="${APPLE_PROVIDER_PUBLIC_ID:-}"
+
+DUCAD_IOS_LABEL="${DUCAD_IOS_LABEL:-iPad}"
+DUCAD_IOS_DEFAULT_FAMILY="${DUCAD_IOS_DEFAULT_FAMILY:-pbxproj}"
 
 # --- 4. Konstanta -------------------------------------------------------------
 APP_NAME="DuCAD"
@@ -114,7 +120,7 @@ DIST_IOS_DIR="$EDITOR_DIR/dist/ios"
 # Arsip & ekspor dikerjakan di volume APFS lokal: di exFAT/SMB macOS menulis
 # berkas AppleDouble `._*` ke dalam bundle dan codesign menolaknya
 # ("resource fork, Finder information, or similar detritus not allowed").
-WORK_DIR="${IPAD_BUILD_DIR:-$HOME/Library/Caches/ducad/ipad-build}"
+WORK_DIR="${IOS_BUILD_DIR:-${IPAD_BUILD_DIR:-$HOME/Library/Caches/ducad/ipad-build}}"
 ARCHIVE_PATH="$WORK_DIR/DUCAD-iOS.xcarchive"
 EXPORT_DIR="$WORK_DIR/export"
 LOG_DIR="$WORK_DIR/logs"
@@ -128,13 +134,13 @@ fi
 
 ACTION="publish"
 BUMP_KIND=""
-BUILD_NUMBER_OVERRIDE="${IPAD_BUILD_NUMBER:-}"
+BUILD_NUMBER_OVERRIDE="${IOS_BUILD_NUMBER:-${IPAD_BUILD_NUMBER:-}}"
 DO_UPLOAD=1
 DO_VALIDATE=1
 DRY_RUN=0
 BUILD_MODE="release"
 CUSTOM_SIM_NAME=""
-WITH_IPHONE=0
+DEVICE_FAMILY_MODE="$DUCAD_IOS_DEFAULT_FAMILY"
 KEY_TMP_DIR=""
 
 # --- 5. Argumen ---------------------------------------------------------------
@@ -166,7 +172,9 @@ while [ $# -gt 0 ]; do
         --dry-run)       DRY_RUN=1; shift ;;
         --debug)         BUILD_MODE="debug"; shift ;;
         --sim-name)      need_value "$@"; CUSTOM_SIM_NAME="$2"; shift 2 ;;
-        --iphone)        WITH_IPHONE=1; shift ;;
+        --iphone)        DEVICE_FAMILY_MODE="universal"; shift ;;
+        --iphone-only)   DEVICE_FAMILY_MODE="iphone"; shift ;;
+        --ipad-only)     DEVICE_FAMILY_MODE="ipad"; shift ;;
         --bundle-id)     need_value "$@"; APPLE_BUNDLE_ID="$2"; shift 2 ;;
         --team-id)       need_value "$@"; APPLE_TEAM_ID="$2"; shift 2 ;;
         --help|-h)       show_help; exit 0 ;;
@@ -427,7 +435,12 @@ do_archive() {
 plist_get() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null || true; }
 
 device_family() {
-    if [ "$WITH_IPHONE" = 1 ]; then echo "1 2"; else pbx_setting TARGETED_DEVICE_FAMILY | tr ',' ' '; fi
+    case "$DEVICE_FAMILY_MODE" in
+        universal) echo "1 2" ;;
+        ipad)      echo "2" ;;
+        iphone)    echo "1" ;;
+        *)         pbx_setting TARGETED_DEVICE_FAMILY | tr ',' ' ' ;;
+    esac
 }
 
 verify_archive() {
@@ -527,6 +540,9 @@ altool_auth_args() {
         apple-id)
             export APPLE_PASSWORD
             AL_AUTH=(-u "$APPLE_ID" -p "@env:APPLE_PASSWORD")
+            if [ -n "$APPLE_PROVIDER_PUBLIC_ID" ]; then
+                AL_AUTH+=(--provider-public-id "$APPLE_PROVIDER_PUBLIC_ID")
+            fi
             ;;
     esac
 }
@@ -569,9 +585,11 @@ do_release() {
     local last_stage="$1"
     resolve_versions
     print_plan
-    if [ "$WITH_IPHONE" = 1 ]; then
-        print_warning "build ini memuat iPhone. Untuk TestFlight internal saja: sekali dirilis di App Store, dukungan iPhone tidak bisa dicabut"
-    fi
+    case " $(device_family) " in
+        *" 1 "*)
+            print_warning "build ini memuat iPhone. Untuk TestFlight internal saja: sekali dirilis di App Store, dukungan iPhone tidak bisa dicabut"
+            ;;
+    esac
     preflight
     if [ "$DRY_RUN" = 1 ]; then
         print_status "dry-run: tidak ada berkas yang ditulis, tidak ada yang dibangun"
@@ -665,7 +683,9 @@ do_run_sim() {
     dev_bundle "$IOS_SIM_TARGET" "true"
     local app="$DIST_IOS_DIR/$APP_NAME-Simulator.app"
     local kind="iPad"
-    [ "$WITH_IPHONE" = 0 ] || kind="iPhone"
+    case "$DEVICE_FAMILY_MODE" in
+        universal|iphone) kind="iPhone" ;;
+    esac
     local id="" uuid_re='[A-F0-9-]\{36\}'
 
     if [ -n "$CUSTOM_SIM_NAME" ]; then
@@ -690,7 +710,7 @@ do_clean() {
 }
 
 # --- 11. Dispatcher -----------------------------------------------------------
-printf '%b%bDUCAD iPad — %s%b\n' "$CYAN" "$BOLD" "$ACTION" "$NC" >&2
+printf '%b%bDUCAD %s — %s%b\n' "$CYAN" "$BOLD" "$DUCAD_IOS_LABEL" "$ACTION" "$NC" >&2
 
 case "$ACTION" in
     publish) do_release publish ;;

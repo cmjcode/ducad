@@ -7,6 +7,7 @@
 .PHONY: all help install-deps clean create-dirs \
         build-macos build-linux build-windows \
         bundle-macos bundle-linux bundle-windows pkg-macos-store \
+        build-ios archive-ios ipa-ios publish-ios \
         build-ipad archive-ipad ipa-ipad publish-ipad publish-all publish-apple-all \
         release build run dev test check fmt info notarize notarize-check \
         install-agent-tools
@@ -49,6 +50,7 @@ help:
 	@echo "  build-macos        Build macOS binary"
 	@echo "  bundle-macos       Create .app & .dmg (codesign/notarize optional)"
 	@echo "  pkg-macos-store    Create signed .pkg (App Store / distribution)"
+	@echo "  publish-ios        Build, archive, validate & upload iOS (iPhone+iPad) ke App Store Connect"
 	@echo "  build-ipad         Build .app iPadOS (pengembangan)"
 	@echo "  android-check      cargo check untuk aarch64-linux-android"
 	@echo "  android-so         Build libducad_android.so ke android/app/src/main/jniLibs"
@@ -260,6 +262,18 @@ bundle-windows: build-windows
 		cd $(WINDOWS_DIR) && zip -r ducad-$(VERSION)-windows-x86_64.zip $(BIN_NAME)-x86_64.exe LICENSE NOTICE; \
 	fi
 	@echo "✅ Windows packaging done."
+
+build-ios: create-dirs
+	@./build_iOS.sh device
+
+archive-ios:
+	@./build_iOS.sh archive
+
+ipa-ios:
+	@./build_iOS.sh ipa
+
+publish-ios:
+	@./build_iOS.sh publish
 
 build-ipad: create-dirs
 	@./build_ipad.sh device
