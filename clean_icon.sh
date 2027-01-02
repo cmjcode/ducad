@@ -7,7 +7,10 @@
 # "D" tanpa pelat: macOS 26+ menaruh ikon tanpa pelat di atas pelat buatannya
 # sendiri, yang hitam di mode gelap.
 #
-# Ikon iPad (icon_ipad.png) terpisah: App Store iOS melarang kanal alfa.
+# Ikon iOS/iPadOS (icon_ipad.png) terpisah dan dirender dari
+# `images/logo_ios.svg`: App Store iOS melarang kanal alfa, dan iOS memotong
+# sudutnya sendiri, jadi latar WAJIB penuh sampai tepi (tanpa pelat, tanpa
+# bingkai gelap).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/ducad-editor"
 
@@ -28,6 +31,9 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$SET" -o assets/DUCAD.icns
 magick "$SRC" -define icon:auto-resize=256,128,64,48,32,24,16 assets/icon.ico
+
+rsvg-convert -w 1024 -h 1024 images/logo_ios.svg -o "$TMP/ios.png"
+magick "$TMP/ios.png" -background white -alpha remove -alpha off PNG24:assets/icon_ipad.png
 
 cp "$SRC" crates/ducad-app/assets/icon.png
 cp assets/DUCAD.icns crates/ducad-app/assets/DUCAD.icns
