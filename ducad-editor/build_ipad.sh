@@ -340,7 +340,7 @@ check_toolchain() {
     if ! command -v cargo >/dev/null 2>&1; then
         fail_check "cargo tidak ditemukan di PATH"
     elif command -v rustup >/dev/null 2>&1 &&
-        ! rustup target list --installed 2>/dev/null | grep -qx "$IOS_ARM_TARGET"; then
+        ! grep -qx "$IOS_ARM_TARGET" <<<"$(rustup target list --installed 2>/dev/null || true)"; then
         if [ "$DRY_RUN" = 1 ] || [ "$ACTION" = "doctor" ]; then
             fail_check "target Rust $IOS_ARM_TARGET belum terpasang (./build_ipad.sh install-deps)"
         else
@@ -462,7 +462,10 @@ verify_archive() {
     local exe
     exe="$app/$(plist_get "$plist" CFBundleExecutable)"
     [ -f "$exe" ] || die "executable tidak ada di arsip: $exe"
-    lipo -archs "$exe" 2>/dev/null | grep -qw arm64 || die "executable bukan arm64: $exe"
+    case " $(lipo -archs "$exe" 2>/dev/null) " in
+        *" arm64 "*) ;;
+        *) die "executable bukan arm64: $exe" ;;
+    esac
 
     [ -f "$app/PrivacyInfo.xcprivacy" ] || die "PrivacyInfo.xcprivacy tidak ada di arsip"
     got="$(plist_get "$plist" UIDeviceFamily | tr -dc '0-9 ' | xargs)"
@@ -473,7 +476,9 @@ verify_archive() {
 
     codesign --verify --strict --deep "$app" 2>/dev/null ||
         die "tanda tangan arsip tidak valid: codesign --verify --strict --deep '$app'"
-    codesign -dv "$app" 2>&1 | grep -q "TeamIdentifier=$APPLE_TEAM_ID" ||
+    local codesign_info
+    codesign_info="$(codesign -dv "$app" 2>&1 || true)"
+    grep -Fq "TeamIdentifier=$APPLE_TEAM_ID" <<<"$codesign_info" ||
         die "arsip tidak ditandatangani oleh tim $APPLE_TEAM_ID (ad-hoc?)"
 }
 
